@@ -38,7 +38,7 @@ const deployAdvice = (i: PolicyInput) => isLocalStand(i.facts)
   ? "build the change into this local stand and restart it (/qa-deploy-pr does not deploy to a local stand)"
   : `/qa-deploy-pr ${i.ticket ?? "<KEY>"}, or wait`;
 /** `--expect` names the storefront theme rather than a module: its repo, its artifact name or the manifest key. */
-export const isThemeId = (id: string) => /^(vc-frontend|vc-theme[\w-]*|theme|themeb2bvue|virtocommerce\.theme)$/i.test(id);
+export const isThemeId = (id: string) => /^(vc-frontend(-next)?|vc-theme[\w-]*|theme|themeb2bvue|virtocommerce\.theme)$/i.test(id);
 const DUP_WINDOW_MIN: Record<ChangeFor, number | null> = { "ticket": 120, "exploratory": 1440, "lifecycle": 1440, "domain-map": null, "ba": null };
 const SECRET = /PASSWORD|TOKEN|SECRET|KEY/;
 
@@ -128,7 +128,8 @@ export function findDuplicate(root: string, f: ChangeFor, opts: { ticket?: strin
   return best;
 }
 
-export interface EnvCheckOptions { healthDown: Status; drift: Status | null }   // drift: null = caller handles drift
+// drift: null = caller handles drift · frontendOutdated: status of an installed module the storefront build needs newer (default WARN)
+export interface EnvCheckOptions { healthDown: Status; drift: Status | null; frontendOutdated?: Status }
 export interface EnvCheckResult { checks: Check[]; deployedUnknown: { who: Who; do: string } | null }
 
 /** The environment rows both policies share: config, health, declared, deployed, drift, ledger, components, storefront. */
@@ -184,6 +185,23 @@ export function envChecks(f: EnvFacts, o: EnvCheckOptions): EnvCheckResult {
       checks.push({ id: "drift", status: o.drift, found: `${f.drift.length} module(s) differ: ${f.drift.slice(0, 3).map((d) => `${d.id} ${d.declared ?? "—"}→${d.deployed ?? "—"}`).join(", ")}`,
         who: "me", do: "wait for the deploy to settle and re-run", diagnose: [`gh run list on vc-deploy-dev for the ${f.env} branch`] });
   }
+
+  // frontend-modules — the storefront build's required module versions vs the installed ones. An outdated one is
+  // what the storefront itself reports on every app start ("outdated backend modules"): the stand is not the one
+  // the storefront was built for, and what is tested on it is not what ships (VCST-6999).
+  const fr = f.frontendRequires;
+  if (isUnknown(fr)) {
+    // No FRONT_URL or no modules API already has its own row; say only what nobody else says.
+    if (!/no-front-url|installed-unknown/.test(fr.unknown))
+      checks.push({ id: "frontend-modules", status: "UNKNOWN", found: `storefront's required module versions not read: ${fr.unknown}`, who: "me",
+        do: "confirm no 'outdated backend modules' message on storefront start before testing", diagnose: ["FRONT_URL entry bundle and its static-import chunks: backend-packages.json Modules[]"] });
+  } else if (fr.outdated.length > 0) {
+    const list = fr.outdated.map((m) => `${m.id} needs ≥ ${m.required}, has ${m.installed}`);
+    checks.push({ id: "frontend-modules", status: o.frontendOutdated ?? "WARN",
+      found: `storefront ${isUnknown(f.deployedTheme) ? "build" : f.deployedTheme} needs newer module(s): ${list.slice(0, 3).join("; ")}${list.length > 3 ? `; +${list.length - 3} more` : ""}`,
+      who: "me, with OK", do: `deploy the required module versions to ${f.env} (npm run deploy:upgrade -- --env=${f.env}, or /qa-deploy-pr for a PR build), or deploy a storefront built against this stand`,
+      diagnose: ["the deployed storefront's backend-packages.json (its build branch)", `vc-deploy-dev backend/packages.json on the ${f.env} branch`] });
+  } else checks.push(ok("frontend-modules", `${fr.required} module version(s) the storefront requires are met`));
 
   // ledger — UNKNOWN (absent, unreadable, unparsed, or freshness undecidable) is a row, never silence
   const ledgerUnknown = isUnknown(f.ledger) ? f.ledger.unknown : f.ledger.stale === null ? `freshness undecidable (generated ${f.ledger.generated ?? "absent"})` : null;
@@ -250,7 +268,7 @@ export function mcpChecks(mcp: PolicyInput["mcp"]): Check[] {
 
 export function buildChecks(i: PolicyInput): Check[] {
   const f = i.facts;
-  const env = envChecks(f, { healthDown: isTicket(i.for) ? "BLOCK" : "WARN", drift: "WARN" });
+  const env = envChecks(f, { healthDown: isTicket(i.for) ? "BLOCK" : "WARN", drift: "WARN", frontendOutdated: isTicket(i.for) ? "BLOCK" : "WARN" });
   const checks: Check[] = [...env.checks];
   const deployedUnknownWho = env.deployedUnknown?.who ?? null, deployedUnknownDo = env.deployedUnknown?.do ?? null;
 

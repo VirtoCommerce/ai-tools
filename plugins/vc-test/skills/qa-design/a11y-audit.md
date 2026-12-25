@@ -31,7 +31,7 @@ Read by `vc-test:ui-ux-expert` before the a11y axis (its body points here). The 
 > **Canonical recipes:** [`wcag-accessibility-checklist.md`](../../knowledge/wcag-accessibility-checklist.md) (in this repository: `.claude/skills/qa-accessibility/wcag-accessibility-checklist.md`) — the Agent Automation Recipes (axe-core injection, keyboard walk, contrast from computed style, target-size measurement; Recipe 2 is retired). Read this file before running an audit; **do not hand-roll axe invocations.**
 
 **Automated layer (catches ~30–57% per Deque):**
-- **axe-core programmatic** — inject `axe.min.js` via `browser_evaluate` (the real-user hook passes `axe.run` / `window.axe`), then `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa'] }, resultTypes: ['violations','incomplete'] })`. **Filter out axe `best-practice` rules** — they're advisory, not WCAG conformance failures. Report `incomplete` results in the "requires manual verification" section.
+- **axe-core programmatic** — inject `axe.min.js` via `browser_evaluate`, then `axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa'] }, resultTypes: ['violations','incomplete'] })`. **Filter out axe `best-practice` rules** — they're advisory, not WCAG conformance failures. Report `incomplete` results in the "requires manual verification" section.
 - **Lighthouse is not on the Playwright lanes** (`lighthouse_audit` is a Chrome DevTools MCP tool), so there is no trend score: axe, Recipe 1, is the automated signal.
 - **Storybook a11y addon** — `@storybook/addon-a11y` for component-isolated runs when auditing in Storybook. Per-story rule config via `parameters.a11y.config.rules`.
 

@@ -1,22 +1,19 @@
 {
-  "runId": "REG-2026-11-17-1509",
+  "runId": "REG-2026-12-24-1433",
   "status": "completed",
-  "startedAt": "2026-11-17T14:09:50.557Z",
-  "env": "virtostart",
-  "frontUrl": "https://virtostart-demo-store.govirto.com",
-  "selection": "122 --ids NXR-014,NXR-017,NXR-032",
+  "env": "vcst",
+  "ticket": "VCST-7308",
+  "selection": "072f --ids (6 cases, PR #816 review fixes)",
+  "startedAt": "2026-12-24T11:34:01.319Z",
   "suites": {
-    "122": {
+    "072f": {
       "status": "done",
       "lane": "browser",
-      "cases": 3,
       "browser": "playwright-chrome",
-      "startedAt": "2026-11-17T14:10:28.334Z",
-      "pass": 1,
+      "pass": 6,
       "fail": 0,
-      "blocked": 2,
-      "finishedAt": "2026-11-17T14:13:49.004Z"
+      "blocked": 0
     }
   },
-  "finishedAt": "2026-11-17T14:14:22.952Z"
+  "finishedAt": "2026-12-24T11:51:16.345Z"
 }

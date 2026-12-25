@@ -131,23 +131,37 @@ Each primitive is a UI-only sequence. No JS shortcuts unless explicitly noted.
 ### DISPOSABLE_CUSTOMER <kind>
 
 **Purpose:** give the case its OWN customer, created for it and deleted after it — no shared account, so no
-other run can lock it (a stale password locks a shared account for everyone), fill its cart or change its
-state. `<kind>` is `personal` (no organization) or `orgMember` (the only member of an organization created
-with it). The one non-UI primitive: it runs a repo script, not the browser.
+other run can lock it (a stale password locks a shared account for everyone), fill its cart, change its
+password or leave a membership locked. The one non-UI primitive: it runs a repo script, not the browser.
+Anything after the kind in the tag is passed to the CLI as flags (`[PRE:DISPOSABLE_CUSTOMER:multiOrg --pin a]`).
+
+| Kind (+ flags) | What exists after create |
+|---|---|
+| `personal` | a customer with no organization |
+| `orgMember` | the only member of an organization created for it; a membership row only with `--role` |
+| `orgMember --org <id\|exact name> [--role employee\|maintainer\|purchasing-agent] [--blocked]` | JOINS that existing org: `contact.organizations=[org]` + a membership row (default employee, status Approved); `--blocked` then locks it (read back). The org is never modified or deleted |
+| `multiOrg [--role-a <r>] [--role-b <r>] [--pin a\|b\|none]` | ONE buyer in TWO organizations created for it, a membership row in each (default A = maintainer, B = employee), both Approved and unlocked; `--pin` sets `contact.currentOrganizationId` and the create FAILS if it does not read back |
 
 **Steps:**
-1. `npm run td:customer -- create --kind <kind>` (TEST_ENV = the run's env). It prints one JSON line:
-   `email`, `userId`, `memberId`, `organizationId` (orgMember) and `passwordKey`. Keep the `email` for the
-   whole case: it is `DISPOSABLE_CUSTOMER` from here on.
+1. `npm run td:customer -- create --kind <kind> [flags]` (TEST_ENV = the run's env). It prints one JSON line:
+   always `email`, `userId`, `memberId` (the CONTACT id — what xAPI `lockOrganizationContact(command:{memberId})`
+   takes), `storeId` (send it as `storeId` on a password grant), `currentOrganizationId`, `passwordKey`;
+   orgMember adds `organizationId`, `organizationName`, `joinedExistingOrg`, `membershipId`, `role`, `blocked`;
+   multiOrg adds `organizationIds`, `pin`, `orgAId`/`orgAName`/`orgARole`/`orgAMembershipId` and the same four
+   for B; both add `organizations[]` (per org: id, name, createdHere, role, membershipId, status, isLocked).
+   Address the fixture by these fields — never by a search. Keep the `email` for the whole case: it is
+   `DISPOSABLE_CUSTOMER` from here on.
 2. Do NOT sign in here. `[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]` (or a Steps line that signs in "as the
    disposable customer") does that: type the `email` as plain text and the password by the NAME
    `passwordKey` names (`DEFAULT_TEST_PASSWORD`), in the form the brief's Passwords slot gives — e.g.
    `DEFAULT_TEST_PASSWORD_VCST` on the combined file ([`browser-lanes.md`](browser-lanes.md) §Browser login secrets).
 3. At Cleanup — also when the case FAILED or was BLOCKED after step 1 — run
-   `npm run td:customer -- delete --email <email>`. It deletes the account, its contact and its organization.
+   `npm run td:customer -- delete --email <email>`. It deletes the account (its membership rows go with it,
+   locked or not — no unlock first), its contact and every organization created FOR it; a joined org is kept.
 
 **Failure handling:** create fails → `BLOCKED` with reason `PRECONDITION_UNMET:DISPOSABLE_CUSTOMER`. A crashed
-run's leftovers (`AGENT-TEST-SPEC-*`) are reclaimed by `npm run td:customer -- sweep`. The Playwright specs get
+run's leftovers (`AGENT-TEST-SPEC-*` accounts and organizations older than 2 h) are reclaimed by
+`npm run td:customer -- sweep`. The Playwright specs get
 the same account from the `disposableCustomer` fixture (regression/lib/fixtures.ts), through the same
 create path (scripts/lib/disposable-customer.mjs).
 
@@ -169,12 +183,17 @@ create path (scripts/lib/disposable-customer.mjs).
 **Purpose:** establish a known authenticated session.
 
 **Steps:**
-1. Detect: is the target user already signed in? Read whoami; compare against `@td(<alias>.email)`. If match → skip.
+1. Detect: is the target user already signed in? Read whoami; compare against the login from step 4. If match → skip.
 2. If a different user is signed in → run `SIGNOUT` first.
 3. Navigate to `/sign-in`.
 4. Resolve credentials:
-   - If the alias entry has `email_env` / `password_env`: read `process.env.<email_env>` and `process.env.<password_env>` from `.env`.
-   - Otherwise use `@td(<alias>.email)` / `@td(<alias>.password)` via the standard resolver.
+   - **Login: `npm run -s persona:login -- <alias>`** — one command for every alias and store name (an alias with
+     `email_env` reads that variable, a store name its login variable, any other alias its `email`). It applies the
+     session's persona set: in a wave bound with `npm run persona:use -- <set>`, a shared persona signs in as that
+     wave's clone ([`../../skills/qa-run/release-folder.md`](../../skills/qa-run/release-folder.md) §7.1). Never
+     read the login off `aliases.json` or a CSV row by hand — that bypasses the set and two waves collide again.
+   - Password: the NAME the alias's password field carries (`{{TEST_USER_PASSWORD}}` → `TEST_USER_PASSWORD`), or its
+     `password_env`. A clone has its original's password, so the name is the same.
 5. Fill the email field with the resolved email.
 6. Fill the password field with the resolved password — on a browser lane, its NAME in the form the brief's Passwords slot gives; on a master stand that is `MASTER_PASSWORD` for every account ([`browser-lanes.md`](browser-lanes.md) §Browser login secrets).
 7. Click the submit button.
@@ -366,7 +385,7 @@ On any `BLOCKED`:
 
 **Runner trace:**
 1. `CLEAR_SESSION` — ensures no leftover B2B org context.
-2. `SIGNIN_AS:USER2` — resolve USER2 alias → read `USER2_EMAIL`/`USER2_PASSWORD` from `.env` (alias has `email_env`/`password_env` references, not literal values). Sign in, verify whoami.
+2. `SIGNIN_AS:USER2` — `npm run -s persona:login -- USER2` prints the login (the alias's `email_env`, `USER2_EMAIL`); the password is the NAME in its `password_env`, `USER2_PASSWORD`. Sign in, verify whoami.
 3. `RESET_CART` — empty the personal cart.
 4. Plain-text check 1 — visit `/account/addresses`, confirm 1 address visible with Albania country.
 5. Proceed to Steps.

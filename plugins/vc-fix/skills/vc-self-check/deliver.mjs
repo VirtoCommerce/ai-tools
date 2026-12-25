@@ -55,6 +55,10 @@ import {
   validateUpstream, fingerprintStruct, findingKey, severityRank, verdictRank, subjectEnum,
 } from "./upstream-reduce.mjs";
 import { loadExpected, findExpected } from "../../hooks/expected.mjs";
+// The probes live at <root>/scripts/lib/probe-lib.mjs in BOTH homes of this file — the plugin
+// (plugins/vc-fix/scripts/lib/) and the in-repo mirror (.claude/scripts/lib/) — so one relative path
+// serves both and the file stays byte-identical. /project-init itself is vc-init's (VCST-6402).
+import { resolveGithubToken, probeGithubUpstream, GITHUB_UPSTREAM_REMEDY } from "../../scripts/lib/probe-lib.mjs";
 
 const PLUGIN_REPO = "VirtoCommerce/ai-tools";
 const ISSUE_TITLE_PREFIX = "[vc-fix self-check]";
@@ -90,22 +94,6 @@ function diagDir() {
 function pluginRootOfThisFile() {
   return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 }
-/** Import the first module of `specs` (relative to this file) that exists; throw when none does. */
-async function importFirst(specs) {
-  for (const spec of specs) {
-    const url = new URL(spec, import.meta.url);
-    if (existsSync(fileURLToPath(url))) return import(url.href);
-  }
-  throw new Error(`deliver.mjs: none of ${specs.join(", ")} exists beside ${fileURLToPath(import.meta.url)}`);
-}
-// probe-lib is resolved by a FIRST-MATCH chain, not a static import, so this file stays byte-identical
-// across its two homes: the plugin keeps the probes at <pluginRoot>/scripts/lib/probe-lib.mjs since
-// /project-init moved to the vc-init plugin (VCST-6402), while the in-repo `.claude/` mirror still finds
-// them beside the root /project-init skill. A static import can name only one of the two.
-const { resolveGithubToken, probeGithubUpstream, GITHUB_UPSTREAM_REMEDY } = await importFirst([
-  "../../scripts/lib/probe-lib.mjs",
-  "../project-init/probe-lib.mjs",
-]);
 /**
  * Every install root a finding's `pluginFile` may be relative to, in priority order: this plugin
  * first, then the vc-init plugin, which owns /project-init since VCST-6402 — a finding about
@@ -273,6 +261,21 @@ function collectEnvDenyValues(root, set) {
       const m = /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.*)$/.exec(line);
       if (!m) continue;
       pushDeny(set, m[1].trim().replace(/^["']|["']$/g, ""));
+    }
+  }
+  // The test-account store (`test-accounts.local.json`, JSON, at the same root) holds what the env files
+  // used to: every password — `master`, the `shared` ones, each account's own — and every login (a named
+  // account's `login`, a seeded fixture's key). A login is a client identifier here, so it is denied too.
+  let store = null;
+  try { store = JSON.parse(readFileSync(join(root, "test-accounts.local.json"), "utf8")); } catch { return; }
+  if (!store || typeof store !== "object") return;
+  pushDeny(set, store.master);
+  for (const level of [store, ...Object.values(store.envs ?? {})]) {
+    for (const v of Object.values(level?.shared ?? {})) pushDeny(set, v);
+    for (const [key, a] of Object.entries(level?.accounts ?? {})) {
+      if (!/^[A-Z][A-Z0-9_]*$/.test(key)) pushDeny(set, key);
+      if (typeof a?.password === "string") pushDeny(set, a.password);
+      if (typeof a?.login === "string") pushDeny(set, a.login);
     }
   }
 }

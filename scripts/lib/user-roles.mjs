@@ -67,6 +67,14 @@ export const USER_ROLES = [
   // 'org' is never provisioned by roleUsers()/adminUsers()). Registered here so td:reconcile's
   // auth-drift guard covers it too.
   { key: 'SALES_REP_NOCUSTOMERS', emailVars: ['SALES_REP_NOCUSTOMERS_EMAIL'], passwordVar: 'SR_REP_PASSWORD', kind: 'org', required: false, purpose: 'Sales rep with the global sales-rep role but no org memberships (ADMITTED to My Customers with zero served orgs — VCST-5494)' },
+  // STANDING back-office (Manager, isAdministrator=false) permission fixtures. kind 'admin' WITHOUT
+  // `provision`: created by seed-backoffice-rbac.mjs (spec platform/backoffice-rbac-specs.mjs), never by the
+  // generic admin path (which would make an administrator). The login is the env-invariant business key
+  // @td(<KEY>.login); <KEY>_EMAIL resolves once the store names the account (envs.<env>.accounts.<KEY>).
+  { key: 'ORD_READONLY_USER', emailVars: ['ORD_READONLY_USER_EMAIL'], passwordVar: 'ORD_READONLY_USER_PASSWORD', kind: 'admin', required: false, purpose: 'Back-office order reader — order:read only, no order/payment write (ORDA-126)' },
+  { key: 'STORE_SCOPED_ADMIN', emailVars: ['STORE_SCOPED_ADMIN_EMAIL'], passwordVar: 'STORE_SCOPED_ADMIN_PASSWORD', kind: 'admin', required: false, purpose: 'Back-office store admin — store:read + store:update scoped to one dedicated store (STORE-076..078)' },
+  { key: 'ORD_MANAGER_USER', emailVars: ['ORD_MANAGER_USER_EMAIL'], passwordVar: 'ORD_MANAGER_USER_PASSWORD', kind: 'admin', required: false, purpose: 'Back-office order manager — global order:read + order:update (VCST-7107 xAPI changeOrderStatus)' },
+  { key: 'ORD_MANAGER_SCOPED_USER', emailVars: ['ORD_MANAGER_SCOPED_USER_EMAIL'], passwordVar: 'ORD_MANAGER_SCOPED_USER_PASSWORD', kind: 'admin', required: false, purpose: 'Back-office order manager — order:update scoped (OrderSelectedStoreScope) to one dedicated store (VCST-7107)' },
 ];
 
 /**

@@ -30,7 +30,7 @@ browser automation with AI agents, **not** traditional `.spec.js` files. The rep
 | [CLAUDE.md](CLAUDE.md) | Project instructions for Claude Code (overrides defaults) |
 | [.claude/ROUTING.md](.claude/ROUTING.md) | "When to use what" — task → command / skill / agent |
 | [.claude/](.claude/) | The project-scoped `vc-qa` surface: agents, skills, commands, rules, knowledge, hooks |
-| [plugins/](plugins/) | The marketplace plugins: [`vc-init`](plugins/vc-init/README.md) · [`vc-fix`](plugins/vc-fix/README.md) · `vc-perf` · [`vc-test`](plugins/vc-test/README.md) (preview) · [`vc-secrets`](plugins/vc-secrets/README.md) · [`vc-frontend`](plugins/vc-frontend/README.md) |
+| [plugins/](plugins/) | The marketplace plugins: [`vc-init`](plugins/vc-init/README.md) · [`vc-fix`](plugins/vc-fix/README.md) · `vc-perf` · [`vc-test`](plugins/vc-test/README.md) (preview) · [`vc-secrets`](plugins/vc-secrets/README.md) · [`vc-frontend`](plugins/vc-frontend/README.md) · [`vc-loadtest`](plugins/vc-loadtest/README.md) (in development) |
 | [config/](config/) | MCP browser configs + `test-suites.json` manifest |
 | [regression/suites/](regression/suites/) | Module-aligned CSV suites (Frontend/ + Backend/) — `npm run suites:lint` prints the totals |
 | [test-data/](test-data/) | `@td()` alias registry + CSV fixtures |
@@ -38,7 +38,7 @@ browser automation with AI agents, **not** traditional `.spec.js` files. The rep
 | [scripts/](scripts/) | Resolvers, GraphQL runner, seeders, deploy, `kb`, sync/lint utilities |
 | [ci/](ci/) | Headless regression / full-cycle / monitoring / suite-audit pipelines (tracked) |
 | [docs/](docs/) | Onboarding, distribution, release/versioning, decisions (`docs/decisions/`) |
-| [templates/](templates/) | Customer-facing config templates (`.env.local.template`, `.env.playwright.local.template`, `.env.{env}.example`, `.mcp.json.example`, `aliases.{env}.json.template`, `bl.schema.json`) |
+| [templates/](templates/) | Customer-facing config templates (`.env.local.template`, `test-accounts.example.json`, `.env.{env}.example`, `.mcp.json.example`, `aliases.{env}.json.template`, `bl.schema.json`) |
 | [vc/](vc/) | **Layer 2** — VC's internal shared data (`vc/shared/`: sprint plans, prompt templates, workshop); customers ignore |
 
 ## Directory Structure
@@ -70,7 +70,8 @@ ai-tools/
 │   ├── vc-perf/                    # three-layer performance loop (depends on vc-init + vc-fix)
 │   ├── vc-test/                    # testing flow per ticket, preview (depends on vc-init + vc-fix)
 │   ├── vc-secrets/                 # secrets launcher for MCP configs
-│   └── vc-frontend/                # theme-fork upstream merges, storefront plugins
+│   ├── vc-frontend/                # theme-fork upstream merges, storefront plugins
+│   └── vc-loadtest/                # load testing, in development (depends on vc-init + vc-secrets)
 │
 ├── config/                         # MCP browser configs + test-suites.json manifest
 │   ├── mcp-playwright-{chrome,firefox,edge,mobile}.config.json
@@ -198,5 +199,5 @@ Full list: `package.json` `scripts`.
 - [knowledge/domain/sitemap.md](.claude/knowledge/domain/sitemap.md) — Storefront sitemap
 - [knowledge/domain/products.md](.claude/knowledge/domain/products.md) — Product types, xAPI fields, configurable sections
 - [test-data/README.md](test-data/README.md) — `@td()` resolver + fixture catalog
-- [docs/onboarding.md](docs/onboarding.md) — Onboarding (incl. Serena)
+- [docs/onboarding.md](docs/onboarding.md) — Onboarding
 - [docs/release-process.md](docs/release-process.md) — Plugin release + tagging

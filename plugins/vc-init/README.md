@@ -11,6 +11,12 @@ Two rules shape it (VCST-6402):
   "run /project-init" when it is missing; there are no silent native-platform defaults. A plugin that
   must persist something writes through `skills/project-init/profile-set.mjs` (`/qa-bug`'s first-run field
   answers, `/perf-init`'s `perf` block).
+- **A short profile for a plugin that needs only a code host.** `skills/project-init/profile-minimal.mjs
+  --for <plugin> --repo-url <url>` (first user: vc-loadtest's `/loadtest-init`): with no profile yet, vc-init
+  writes one with the code host read from the URL (GitHub or Azure Repos), its token axis and
+  `onboarding: { complete: false, by: "<plugin>" }`; an existing profile is left as it is. vc-fix, vc-test and
+  vc-perf stop on a short profile ("run /project-init to complete it"); the full `/project-init` keeps that
+  plugin's block and sets `onboarding.complete: true`.
 - **No token in any file.** GitHub, Azure DevOps and Jira tokens are stored in
   [`vc-secrets`](../vc-secrets/README.md) by the operator, in a terminal, at a hidden prompt — never typed
   into the chat, never written to `.env.local`, `.mcp.json` or a settings `env`. A process receives a token
@@ -46,8 +52,9 @@ What it writes into the project (all gitignored):
 | `project-profile.json` | the deployment profile (`schemaVersion` 3): tracker, code host, repos, `auth.{github,ado,jira}`, `governance` |
 | `.env.<env>` | per-env URLs and identifiers (no secret) |
 | `.env.test-env` | `TEST_ENV=<env>`, the project's default env (below) |
-| `.env.local` | what is the same for every env — the tracker / code-host connection (`JIRA_BASE_URL`, `JIRA_PROJECT_KEY`, `JIRA_EMAIL` / `ADO_ORG`, `ADO_PROJECT`, `CLIENT_REPO_ORG`) — and the test-user passwords of the roles not kept in vc-secrets (below) |
-| `.claude/vc-secrets.local.json` | the vc-secrets declarations: one `local` secret per PAT axis (`github-pat`, `ado-pat`, `jira-token`), the bridge's `vc-init-*` tasks, the GitHub MCP server; with the passwords in vc-secrets also, per env, its password secrets, `vc-init-onboard.<env>`, `vc-init-runner.<env>` and the `playwright-<lane>.<env>` servers <!-- doclint:may-not-exist --> |
+| `.env.local` | what is the same for every env — the tracker / code-host connection (`JIRA_BASE_URL`, `JIRA_PROJECT_KEY`, `JIRA_EMAIL` / `ADO_ORG`, `ADO_PROJECT`, `CLIENT_REPO_ORG`) |
+| `test-accounts.local.json` | the test-account store: per env, every test account's login beside its password (`ADMIN`, `USER`, each `--add-user` user) — passwords of a role kept in vc-secrets excepted (below) |
+| `.claude/vc-secrets.local.json` | the vc-secrets declarations: one `local` secret per PAT axis (`github-pat`, `ado-pat`, `jira-token`), the bridge's `vc-init-*` tasks (with vc-loadtest also `vc-init-loadtest*` and the stand's two password secrets), the GitHub MCP server, the project's own launchables from `config/vc-secrets-uses/*.json` (`skills/project-init/lib/secret-uses.mjs` — e.g. ai-tools' kb, bound to `github-pat`); with the passwords in vc-secrets also, per env, its password secrets, `vc-init-onboard.<env>`, `vc-init-runner.<env>` and the `playwright-<lane>.<env>` servers <!-- doclint:may-not-exist --> |
 | `.mcp.json` + `.claude/settings.local.json` | MCP servers; the settings `env` holds `VC_RUN` and `VC_SECRETS` (paths) and no token |
 
 **`.env.test-env`** decides which env a command uses when it is given none. Every plugin's resolver looks at
@@ -78,9 +85,16 @@ changed. The operator runs them in a terminal and replies "done"; `check-secrets
 `vc-secrets doctor` and names whatever is still missing.
 
 **Test-user passwords** go one of two ways, chosen at the auth question separately for admins and for
-storefront users (typically admins in vc-secrets, users in `.env.local`, which is easier to edit):
+storefront users:
 
-- **vc-secrets (recommended)** — no password in any file. One secret per password per environment
+- **The test-account store (default)** — `test-accounts.local.json`, gitignored, one file: per env each
+  account's login beside its password (`scripts/lib/test-accounts.mjs`). The env loader puts it over every
+  `.env*` file, so a script outside vc-init (vc-fix's module registry, seeders) reads it too. Each Playwright
+  lane in `.mcp.json` runs the bridge (`npx -p <pin> node ${VC_RUN} --playwright …`), which reads the store at
+  start and hands `@playwright/mcp` the passwords in memory — no `--secrets` file. A project onboarded before
+  0.8.0 moves its `.env.<env>` logins and `.env.local` passwords there with `/project-init --check`
+  (`creds-to-store.mjs`: plan, then `--apply`, which proves every env resolves as before, backs up and cleans).
+- **vc-secrets (optional)** — no password in any file. One secret per password per environment
   (`admin-password-<env>`, `user-password-<env>`), stored with `set` like a token. Each Playwright lane in
   `.mcp.json` is `node ${VC_RUN} playwright <lane>`: the bridge picks the current `TEST_ENV` and runs the
   declared vc-secrets server `playwright-<lane>.<env>`, which starts the pinned `@playwright/mcp` in-process
@@ -90,12 +104,14 @@ storefront users (typically admins in vc-secrets, users in `.env.local`, which i
   playwright <spec…>` / `runner node <script>` — the task `vc-init-runner.<env>`, which holds that env's
   passwords and never a token, only for an env the profile's `test` block lists and only on files inside its
   `scriptRoots` (`bridge/runner.mjs`); `runner plugin <name>` starts one of vc-test's own scripts by name
-  (`RUNNER_PLUGIN_SCRIPTS`, from the trusted install — F6's `deployed`). A lane also reads the passwords of the roles kept in `.env.local` for its
-  env straight from that file, so a mixed setup needs no generated file. One declaration per env means an env whose passwords are not stored yet
-  breaks only itself, and switching `TEST_ENV` asks for no new trust.
-- **`.env.local`** — `ADMIN_PASSWORD_<ENV>` …, and `sync-browser-secrets.mjs` generates
-  `.env.playwright.local`, the lanes' `--secrets` file. Use it where a script outside vc-init reads a
-  password from the env files (vc-fix's module registry, seeders): those do not go through the bridge.
+  (`RUNNER_PLUGIN_SCRIPTS`, from the trusted install — F6's `deployed`). A lane also reads the passwords of the roles kept in the store for its
+  env, so a mixed setup needs no generated file. With more than one env, `playwright-<lane>.all-envs` holds every env's
+  passwords as `NAME_<ENV>`, so a session may switch env with no restart; the outer side tries it first and then the
+  current env's server (`bridge/lane-launch.mjs`), so an env whose passwords are not stored yet breaks only itself. When
+  no server starts, the lane answers with one tool, `lane_unavailable`, that names the reason (a secret not set, a
+  locked gpg agent, a declaration not trusted). Each lane leaves `.vc-fix/lanes/<lane>-<pid>.json` (names and salted
+  fingerprints, never a value) for a project hook to read. A project without vc-test gives the runner its folders with
+  `profile-set.mjs --merge 'test=…'` (`RUNNER_SETUP` in `bridge/runner.mjs`; `/project-init` names it at the end).
 
 **The lane HAR keeps no password.** The lane masks a typed password in its responses, but its `recordHar`
 captures the sign-in request's body (`POST /api/platform/security/login`, `POST /connect/token`). Either
@@ -103,7 +119,9 @@ way the HAR is scrubbed (`bridge/har-scrub.mjs`): password-named body fields and
 become `«redacted»`, the rest of the traffic stays — session tokens and cookies included, so a HAR is still not
 a file to share. A bridged lane does it in-process: at start, after each
 `browser_close` and at exit. A lane started straight from `.mcp.json` gets the `hooks/scrub-har.mjs` hook
-after `browser_close` and at session start, with values from `.env.playwright.*` and `.env.local`.
+after `browser_close` and at session start, with values from the store, `.env.playwright.*` and `.env.local`.
+
+**A lane does not outlive its session (0.10.0).** `bridge/lane-watchdog.mjs` ends a lane when a process that was above it at start is gone, or when nothing crossed its stdin/stdout for `VC_LANE_IDLE_HOURS` (default 4, `0` = off) — reconnect it in `/mcp`. `node scripts/lanes-reap.mjs` (dry run; `--apply` stops) lists and stops the lane, chrome-devtools-mcp, serena and vc-secrets stacks whose owner is gone and lanes older than 24 h; the ai-tools repo runs it as `npm run lanes:reap`. Symptom, measurements and the rest: that repo's `.claude/knowledge/execution/browser-lanes.md` §Lanes that pile up.
 
 ## Host-governed projects
 
@@ -145,6 +163,9 @@ node "$VC_RUN" jira edit-comment --key ABC-1 --id …   # vc-fix's Jira CLI (hos
 node "$VC_RUN" deliver …                              # vc-fix self-diagnostics delivery
 node "$VC_RUN" onboard verify-access                  # /project-init's own token-holding scripts
 node "$VC_RUN" playwright chrome                      # a Playwright lane, passwords from vc-secrets (.mcp.json runs it)
+node "$VC_RUN" loadtest-dispatch run --profile smoke …  # vc-loadtest: workflow_dispatch, pinned repo, workflow and default branch
+node "$VC_RUN" loadtest-stand check --profile smoke    # vc-loadtest: the pinned stand's platform API
+node "$VC_RUN" loadtest-publish comment --key ABC-1 …  # vc-loadtest: the run's Jira comment
 node "$VC_RUN" --where                                # what the bridge resolves
 ```
 
@@ -168,6 +189,31 @@ credentials in its URL, an Azure DevOps API base off dev.azure.com / *.visualstu
 The inner side gives gh an empty config directory and git an empty global config, takes the profile from the
 declared project rather than the caller's environment, and finds vc-init through the OS account's home,
 never HOME / USERPROFILE.
+
+**vc-loadtest's three tools** (`loadtest-dispatch`, `loadtest-stand`, `loadtest-publish`) each start one
+vc-loadtest script (`scripts/tools/*.mjs`) and have **no session route**: they run only through their own
+tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the stand's
+`loadtest-admin-password` and `loadtest-account-password`, the only new secrets) and
+`vc-init-loadtest-publish` (the stored `jira-token` again, declared only while Jira is a PAT axis — added on its own
+once the stand task exists and Jira becomes one, since it takes no pin); once the
+golden Inventory ZIP exists, `--loadtest-golden on` also binds its one-time password, `loadtest-golden-password`,
+to the stand task. The same `--loadtest` also declares **vc-loadtest's browser lane**, the vc-secrets server
+`playwright-chrome.loadtest`: the template's chrome lane (with the project's `config/mcp-playwright-chrome.config.json`
+when it has one) run with `--vc-env loadtest` and only `loadtest-account-password`, as `LOADTEST_ACCOUNT_PASSWORD` — the
+script update signs in to the storefront with it, and the pool password stays one secret (0.14.0). **The pins** — the harness repository, the workflow it may dispatch, the harness's default
+branch, the stand host — are
+`--pin` arguments of those task declarations, written by `/loadtest-init` through `write-secrets-decl.mjs
+--loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'` and shown by `vc-secrets trust`; the inner
+side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command line can name none of them (no
+`--repo`, `--workflow`, `--host` or URL; `--ref` only the pinned default branch or `loadtest/sprint-<NN-NN>`, the
+sprint branch — checked on the inner side, where the pins are;
+files only under `test-results/` or `.vc-loadtest/`, relative to the project root — judged again on the inner side
+where they lead: symlinks followed, a link to a missing target and a file with a second hard link refused; the tool
+then runs in the project root, so it opens the file that was checked. A link swapped between that check and the
+tool's open by a process running alongside is not closed — the check stops a link planted by one command before
+the call, see Scope). A directory value (`--state-dir`) is walked too: no link, no second hard link inside. The `base` pin is the clone's default branch, read by `/loadtest-init` — not an
+operator's choice, so there is no test mode: a run starts from that branch or its sprint branch. The pins are never in `project-profile.json`, whose `loadtest` block
+(`profile-set.mjs --merge loadtest=…`) holds the harness repository and the stand URL and admin login.
 
 **Scope.** Like vc-secrets itself, this reduces accidental and prompt-injection leaks — a token printed, a
 token sent to a host the caller picked, a token persisted into `.git/config`. It is not a boundary against

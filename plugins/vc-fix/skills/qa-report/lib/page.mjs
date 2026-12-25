@@ -46,7 +46,7 @@ export function renderPage(shell, m, { images = "ref" } = {}) {
   const parts = [`  <header class="band">
     <div class="eyebrow"><span>${esc(head)}</span><span>${esc(m.env)}</span><span>${esc(m.date)}</span></div>
     <div class="verdict-row"><span class="verdict">${esc(m.verdictLabel)}</span><span class="title">${esc(m.title)}</span></div>
-${m.lede ? `    <p class="lede">${esc(m.lede)}</p>\n` : ""}    <div class="meta"><span>Build <b>${esc(m.build || "—")}</b></span><span>Passed <b>${m.counts.passed}/${m.counts.total}</b></span><span>Bugs <b>${m.bugs.length}</b></span></div>
+${m.lede ? `    <p class="lede">${esc(m.lede)}</p>\n` : ""}${m.operator ? `    <p class="lede">${esc(`Verdict: ${m.operator.label} (operator${m.operator.by ? `, ${m.operator.by}` : ""}) — generated: ${m.operator.generated}, because ${m.operator.reason}`)}</p>\n` : ""}    <div class="meta"><span>Build <b>${esc(m.build || "—")}</b></span><span>Passed <b>${m.counts.passed}/${m.counts.total}</b></span><span>Bugs <b>${m.bugs.length}</b></span></div>
   </header>`];
 
   if (m.kind === "fix") {

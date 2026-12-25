@@ -33,10 +33,9 @@ import {
   ROOT, STORE_ID, BACK_URL, DRY_RUN, VERBOSE, TEARDOWN,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, ensureFulfillmentCenter, buildStoreSeo,
-  syncEnvAliases, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  syncEnvAliases, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
-  authenticate as userAuth, setFlags as setUserFlags, ensureSecurityAccount,
+  authenticate as userAuth, setFlags as setUserFlags, ensureSecurityAccount, accountUnset,
   findUserByEmail, findContactByEmail, resolvePassword, isPasswordDeclared,
 } from '../../lib/user-provision.mjs';
 import {
@@ -510,7 +509,7 @@ async function teardown() {
     productIds.push(p.id);
   }
   if (productIds.length && !DRY_RUN) {
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: productIds, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries(productIds, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`⚠ product delete: ${e.message.slice(0, 120)}`));
     log(`✗ deleted ${productIds.length} product(s)`);
   } else log('– no seeded products found');
@@ -527,10 +526,14 @@ async function teardown() {
 
   // 4. Security account, then the contact (bottom-up).
   const user = await findUserByEmail(REC.email);
+  let userGone = !user?.id;
   if (user?.id && !DRY_RUN) {
-    await api('DELETE', `/api/platform/security/users?names=${encodeURIComponent(REC.email)}`, null, { expectStatus: [200, 204, 404] }).catch((e) => log(`⚠ user delete: ${e.message.slice(0, 120)}`));
-    log(`✗ deleted security account ${REC.email}`);
+    userGone = await api('DELETE', `/api/platform/security/users?names=${encodeURIComponent(REC.email)}`, null, { expectStatus: [200, 204, 404] })
+      .then(() => true, (e) => { log(`⚠ user delete: ${e.message.slice(0, 120)}`); return false; });
+    if (userGone) log(`✗ deleted security account ${REC.email}`);
   }
+  // Forget the store entry only once the account is gone (dry: says what it would remove).
+  if (userGone || DRY_RUN) accountUnset(REC.email);
   if (contactId && !DRY_RUN) {
     await api('DELETE', `/api/members?${idsParam([contactId])}`, null, { expectStatus: [200, 204, 404] }).catch((e) => log(`⚠ contact delete: ${e.message.slice(0, 120)}`));
     log(`✗ deleted contact ${REC.email}`);

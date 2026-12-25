@@ -86,7 +86,7 @@ These fail in the expensive direction: green build, wrong answer, no error anywh
 | B-34 (2026-09-10) | Focus-indicator coverage matrix has been all-`GAP` for 7 weeks; `scope:validate` warns instead of failing. |
 | B-30 (2026-09-10) | A completed C1 run isn't recorded into `history.json`, so `verify:gate` reports `CANNOT EVALUATE` for a run that demonstrably happened. |
 | B-31 (2026-09-10) | The pipeline forbids persisting the AC condition table, then a later gate asks to recompute percentages from it — contradictory rules. |
-| B-27 (2026-09-10) | `suites:review` passes a case whose Steps call a hook-blocked MCP tool; it would BLOCK at execution, not authoring. |
+| B-27 (2026-09-10) | `suites:review` passes a case whose Steps call a hook-blocked MCP tool; it would BLOCK at execution, not authoring. **Resolved 2026-11-30** — the hook was removed (#727). |
 | B-26 (2026-09-11, recurrence 3) | The visual lane (`4v`) is structurally guaranteed `SKIPPED` for any authenticated or mobile surface — third recurrence. |
 | B-21 (2026-09-10) | `tc:scaffold --check` green-lights a case bound to a `@td()` alias that doesn't exist. |
 | B-24 | `seed:membership-lock:verify` exits 1 for a state the run deliberately seeded, so nobody trusts a red exit anymore. |

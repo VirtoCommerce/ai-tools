@@ -31,7 +31,7 @@ screenshots (`reports/test-lifecycle/TLC-YYYY-MM-DD-HHMM/`, screenshots only). P
 | 2. Sync | test-management-specialist | Done/Skipped | N stale updated, M broken addressed |
 | 3. Analyze & Generate | test-management-specialist | Done/Skipped | N gaps found, M cases created |
 | 4. Review & Fix | test-management-specialist | Done | N findings (B: X, C: Y, H: Z, M: W) |
-| 5. Verify | /qa-regression (5a) + qa-testing-expert (5b) | Done/Skipped | RUN_ID(s); N pass, F fail, B blocked; 5b: X changed, Y broken |
+| 5. Verify | /qa-regression (5a) + qa-testing-expert (5b) | Done/Skipped | RUN_ID(s); N pass, F fail, B blocked; D deferred, E edited not run; 5b: X changed, Y broken |
 | 6. Verdict | orchestrator | **VERDICT** | Gates: N/M passed |
 
 ## Change Inventory (if change-driven)
@@ -64,10 +64,14 @@ screenshots (`reports/test-lifecycle/TLC-YYYY-MM-DD-HHMM/`, screenshots only). P
 
 ## Environment Verification (if Phase 5 ran)
 
-**Scoped run(s) (5a)** — every target, with the `RUN_ID` that last executed it (what promotion uses):
+**Scoped run(s) (5a)** — every new case that ran, with the `RUN_ID` that last executed it (what promotion uses):
 
 | Case ID | Suite | RUN_ID | Verdict | Harvested (5c) | Bug candidate |
 |---------|-------|--------|---------|----------------|---------------|
+
+**Not executed** — one line each, never counted as verified: *deferred* new cases (over the cap; still `Draft`)
+and *edited* cases (synced, rewritten, enriched, re-pointed — static gates only), by ID with the suite and the ready
+command `/qa-regression <suites> --ids <ids> --no-promote`.
 
 **Residual check (5b)** — UNCHECKED items (a cap ran out in every round) are listed by ID, never counted as verified:
 

@@ -1,7 +1,13 @@
 {
   "_meta": {
     "description": "Test data aliases for @td() references in suite CSVs. Syntax: @td(ALIAS.field) or @td(file, filter, column)",
-    "version": "1.5.72",
+    "version": "1.5.78",
+    "changelog_1_5_78": "TECHFLOW_COPY_EMPLOYEE + TECHFLOW_COPY_MAINTAINER (json personas/org-members): two of the static members seed:wave-personas gives every persona set's copy of TechFlow (the org behind ORG_USER / TECHFLOW_ADMIN) — names and role only, for the /company/members roster cases (search by name, role filter). They exist only inside a persona set's copy, never in the original organization.",
+    "changelog_1_5_77": "ORD_MANAGER_USER + ORD_MANAGER_SCOPED_USER + ORD_MANAGER_ORDER + ORD_SCOPE_ORDER_IN/OUT (VCST-7107: global and OrderSelectedStoreScope-scoped order:update; three dedicated status-fixture orders, each OWNED by the manager that probes it, in two dedicated stores) and ORD_READONLY_USER + STORE_SCOPED_ADMIN (seed:rbac, guard td:validate:rbac): STANDING back-office accounts (no AGENT-TEST- prefix) for ORDA-126 (order:read only, delete-free) and STORE-076..078 (store:read + store:update scoped to the dedicated QA-SCOPED-ADMIN-OWN store; QA-SCOPED-ADMIN-FOREIGN is the divergent foreign store).",
+    "changelog_1_5_76": "ORD_DATE_FILTER_BUYER (seed:order-date-filter, guard td:validate:order-date-filter): dedicated personal buyer for the /account/orders date-range filter cases of suite 014 — a 6-order day and a 1-order day, placed on two real seed days.",
+    "changelog_1_5_75": "WL_EMPTY_RECORD + WL_USER_DEFAULT_EMPTY_RECORD + WL_USER_EMPTY_RECORD_MAINTAINER (FR-1/FR-2, seed:white-labeling), WL_DISPOSABLE_ORG + WL_DISPOSABLE_MAINTAINER (FR-3, per-run, seed:white-labeling:disposable), STORE_WITHOUT_WL (FR-4, discovered), WL_ASSET_* over white-labeling/test-assets (FR-5); guard td:validate:white-labeling. WL_* .logo/.secondary_logo/.favicon now come from the live record via aliases.<env>.json (organizations.csv *_url columns blanked: they held a stale relative path with an org GUID).",
+    "changelog_1_5_74": "SIZE_RUN_MASTER (seed:size-run, guard td:validate:size-run): single-group Size picker XS,S,M,L,XL on the B2C template for B2C-VAR-001 (suite 009); sibling of VARIANT_PICKER_MASTER, which is unchanged.",
+    "changelog_1_5_73": "SB_THEME_B2B + SB_STORE_EDITOR + SB_THEME_EDITOR_NOPUBLISH (seed:site-builder), SB_LEGACY_HEADER_PAGE (seed:cms-pages), SB_WL_ORG_BUYER + SB_PERSONAL_BUYER (reuse combos): the Site Builder fixtures the VCST-6571/6572 runs lacked.",
     "changelog_1_5_72": "DEMO_RETURNS_BUYER + DEMO_NO_ORDERS_CUSTOMER: demo-profile storefront personas (virtostart). Login = the spec contact email, password = the {{SR_DEMO_BUYER_PASSWORD}} token. Spec DEMO_PERSONAS in sales-rep-demo-specs.mjs; guard td:validate:sales-rep-demo [8].",
     "changelog_1_5_71": "ORG_EMPTY gains platform_id (organizations.csv column), so SR-GQL-184 can use an ACTIVE unserved organization instead of ORG_SUSPENDED.",
     "changelog_1_5_70": "VCST-6255 customer sales report: added SR_MTD_ORDER_{WEST_1,WEST_2,TECH_1,FLAG_CANCELLED,STATUS_CANCELLED,OTHER_CREATOR} \u2014 current-month orders that make each statistics branch falsifiable (attribution by ApplicationUser id, IsCancelled flag isolated from status, status-only Cancelled, per-customer AOV divergence). Opt-in family `--only MTD` of seed-sales-rep-stats.mjs, spec sales-rep-mtd-specs.mjs, guarded by td:validate:sales-rep-stats.",
@@ -75,6 +81,16 @@
     "changelog_1_5_67": "VCST-5884 FIXTURE-GAP ORG_RET_OTHER_STORE_RETURN closed: registered ORG_RET_OTHER_STORE_RETURN (seed:returns:org) — ORG_RET_BUYER submits a return in STORE_ID on its last spare order, then an administrator PUT /api/return moves it to STORE_ID_SECONDARY (mechanism observed by 050o RET-ORG-011); no store setting is touched. RETURNS_LEGACY_STORELESS remains a FIXTURE-GAP.",
     "changelog_1_5_68": "Registered RUN_USER — the binding of the env's storefront run persona ({{USER_EMAIL}} / {{USER_PASSWORD}} on {{STORE_ID}}), values only in the layered .env, like ADMIN_USER. No account is created or changed: the alias exists so test-data/models/auth.data-model.json (data.auth.account.store-contact) can address the persona through @td() instead of a bare {{VAR}}.",
     "changelog_1_5_69": "VCST-6256 Call a customer: SR_REP_CALL (dedicated rep) + 11 inline ORG_SR_CALL_* org aliases (V1 multi-phone, V2 cross-source duplicate + masked org phone, V3 org-only, V4 ownerless with an older rep member, V5 no number, V6 extension, V7 address-distinct, V8 org+address duplicate, 2 fillers, PAGE2). Seeder seed:sales-rep-call, guard td:validate:sr-call."
+  },
+  "TECHFLOW_COPY_EMPLOYEE": {
+    "json": "personas/org-members",
+    "fields": { "first_name": "orgs.ORG_TECHFLOW.0.firstName", "last_name": "orgs.ORG_TECHFLOW.0.lastName", "role": "orgs.ORG_TECHFLOW.0.role", "key": "orgs.ORG_TECHFLOW.0.key" },
+    "notes": "Static Organization employee of every persona set's copy of TechFlow (@td(ORG_TECHFLOW.name) under a bound set), Approved, login agent-test-wave-<set>-member-<key>@test-agent.com, password DEFAULT_TEST_PASSWORD (npm run seed:wave-personas). Its first- and last-name 3-letter prefixes match no other member of that copy (checked by the seeder), so a roster search for either narrows to this one row. Not a member of the original TechFlow: a case using it needs a persona set bound."
+  },
+  "TECHFLOW_COPY_MAINTAINER": {
+    "json": "personas/org-members",
+    "fields": { "first_name": "orgs.ORG_TECHFLOW.2.firstName", "last_name": "orgs.ORG_TECHFLOW.2.lastName", "role": "orgs.ORG_TECHFLOW.2.role", "key": "orgs.ORG_TECHFLOW.2.key" },
+    "notes": "Static Organization maintainer of every persona set's copy of TechFlow, beside the cloned admin ({{ORG_USER_EMAIL}} under a bound set) — Approved, login agent-test-wave-<set>-member-<key>@test-agent.com, password DEFAULT_TEST_PASSWORD (npm run seed:wave-personas). Not a member of the original TechFlow: a case using it needs a persona set bound."
   },
   "COMPLETED_ORDER": {
     "json": "orders/completed-order",
@@ -2038,6 +2054,20 @@
       "alias_name": "alias_name"
     }
   },
+  "WL_EMPTY_RECORD": {
+    "file": "white-labeling/organizations",
+    "filter": {
+      "org_id": "WL-ORG-F"
+    },
+    "fields": {
+      "name": "org_name",
+      "record_state": "record_state",
+      "id": "org_id",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-1/FR-2: organization whose white-labeling record is ENABLED but EMPTY (no logo, secondary logo, favicon, preset, main menu or footer). .id is the CSV key; the platform GUID is only in WL_EMPTY_RECORD_PLATFORM_ID (aliases.<env>.json, written by npm run seed:white-labeling)."
+  },
   "WL_USER_ELECTRONICS": {
     "file": "white-labeling/users",
     "filter": {
@@ -2115,6 +2145,110 @@
       "roles": "roles",
       "alias_name": "alias_name"
     }
+  },
+  "WL_USER_DEFAULT_EMPTY_RECORD": {
+    "file": "white-labeling/users",
+    "filter": {
+      "user_id": "WL-USER-07"
+    },
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "org_id": "org_id",
+      "roles": "roles",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-1 persona (FWL-003): Organization employee of WL_EMPTY_RECORD. Password var TEST_USER_PASSWORD (lane types TEST_USER_PASSWORD_<ENV>)."
+  },
+  "WL_USER_EMPTY_RECORD_MAINTAINER": {
+    "file": "white-labeling/users",
+    "filter": {
+      "user_id": "WL-USER-08"
+    },
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "org_id": "org_id",
+      "roles": "roles",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-2 persona (FWL-075 second half): Organization maintainer of WL_EMPTY_RECORD, an organization with no logo of its own (isOrganizationLogoUploaded false). Password var TEST_USER_PASSWORD."
+  },
+  "WL_DISPOSABLE_ORG": {
+    "_inline": true,
+    "name": "",
+    "record_id": "",
+    "fields": {
+      "name": "name",
+      "record_id": "record_id"
+    },
+    "seed": "seed:white-labeling:disposable",
+    "_notes": "FR-3 (FWL-077), PER RUN: a fresh AGENT-TEST-WL-Disposable-<ts> organization with a DISABLED white-labeling record (record_id). Empty here; aliases.<env>.json carries the armed round. Re-arm right before the case with npm run seed:white-labeling:disposable (it tears the previous round down first); npm run seed:white-labeling:disposable:teardown clears it. The organization's platform GUID is WL_DISPOSABLE_ORG_PLATFORM_ID. Records have no REST delete (KB-52D2F554): each round leaves its record(s) disabled and orphaned."
+  },
+  "WL_DISPOSABLE_MAINTAINER": {
+    "_inline": true,
+    "email": "",
+    "password": "{{TEST_USER_PASSWORD}}",
+    "id": "",
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "id": "id"
+    },
+    "seed": "seed:white-labeling:disposable",
+    "_notes": "FR-3 persona: Organization maintainer (Approved, B2B-store) of WL_DISPOSABLE_ORG. email/id from aliases.<env>.json after a re-arm; empty when torn down."
+  },
+  "STORE_WITHOUT_WL": {
+    "_inline": true,
+    "id": "",
+    "name": "",
+    "fields": {
+      "id": "id",
+      "name": "name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-4: an Open store whose GET /api/white-labeling/store/{id} returns no record, other than {{STORE_ID}}. Discovered at seed time (white-labeling-specs.mjs pickStoreWithoutWl: sticky, non-AGENT-TEST, lowest id) and written to aliases.<env>.json; the seeder never writes to the store."
+  },
+  "WL_ASSET_LOGO_OK_FAVICON_REJECTED": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-GIF"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 GIF under test-data/ (path relative to test-data/, as the *_source columns of white-labeling/organizations). Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-GIF, file)."
+  },
+  "WL_ASSET_FAVICON_OK_LOGO_REJECTED": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-JPEG"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 JPEG. Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-JPEG, file)."
+  },
+  "WL_ASSET_REJECTED_BY_BOTH": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-ICO"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 ICO. Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-ICO, file)."
   },
   "LANG_EN": {
     "file": "localization/languages",
@@ -2210,6 +2344,18 @@
     "query": "kitchen",
     "category": "Home > Kitchen",
     "notes": "Kitchen-domain search term for SMK-006 / SMK-023, which require a term that returns MULTIPLE results with a facet panel. Live-verified 2026-08-17 via POST {BACK_URL}/graphql products(storeId:\"B2B-store\", query:\"kitchen\", first:3) on BOTH shared QA envs: vcptcore-qa totalCount=31, vcst-qa totalCount=159, in-stock items present on both. Was previously CSV-backed at top-50-amazon SQ-AM-023 (\"coffee maker\"). That corpus is a reference list of real Amazon queries — it never claimed its terms exist in OUR catalog, and the multi-word phrase requires every term to match: on vcptcore-qa \"coffee maker\"=0 while \"coffee\"=3 and \"kitchen\"=31 (vcst-qa \"coffee maker\"=35, so the mismatch was vcptcore-only and invisible from the primary env). That blocked SMK-006/023 in REG-2026-08-17-1030. Made inline — the SEARCH_QUERY precedent below — because the must-return-results contract belongs to the ALIAS, not to the untouched query corpus. Counts are a verification snapshot, NOT an assertion target: per feedback_env_resilience, cases assert >=1 result + a facet panel, never an exact count. Single-word and lowercase so it round-trips through URL/query-string/CSV unescaped. Re-verify with the same query before repointing."
+  },
+  "CATALOG_VENDOR_PRODUCT_A": {
+    "_inline": true,
+    "code": "895012",
+    "vendor_name": "Decathlon",
+    "notes": "Vendor-resolving product, Vendor member A (Decathlon). Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
+  },
+  "CATALOG_VENDOR_PRODUCT_B": {
+    "_inline": true,
+    "code": "JEX-60639126",
+    "vendor_name": "VirtoCommerce1",
+    "notes": "Vendor-resolving product, Organization member B (VirtoCommerce1), a vendor DIFFERENT from CATALOG_VENDOR_PRODUCT_A. Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
   },
   "SEARCH_FITNESS": {
     "file": "search-queries/top-50-amazon",
@@ -4636,6 +4782,164 @@
     "role": "AGENT-TEST-Catalog-Read-Only",
     "excluded_permission": "catalog:create",
     "user_type": "Manager"
+  },
+  "ORD_READONLY_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for ORDA-126 (VCST-7115): isAdministrator=false, exactly ONE role \"QA Order reader\" = order:read (global, unscoped) and NOTHING else - no order:delete/update/create, no payment write, no order-management write. ORDA-126 asserts 403 on DELETE api/order/payments?ids=... and that the payment survives; seed:rbac --verify reads the role back (exactly [order:read], no scope), checks /currentuser carries none of excluded_permissions, and probes DELETE with a dummy id -> 403. Sign in (REST): password grant with login + the {{ORD_READONLY_USER_PASSWORD}} secret, WITHOUT storeId (platform REST refuses a storeId-scoped token). Playwright lane NAME: ORD_READONLY_USER_PASSWORD_<ENV>. Single source of truth: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only ORD_READONLY_USER --verify; drift guard: npm run td:validate:rbac; teardown (explicit only): npm run seed:rbac:teardown -- --only ORD_READONLY_USER. Runtime platform_id/user_id/role_id resolve from aliases.<env>.json.",
+    "email": "qa-order-reader@test.virtocommerce.com",
+    "login": "qa-order-reader@test.virtocommerce.com",
+    "password": "{{ORD_READONLY_USER_PASSWORD}}",
+    "password_env": "ORD_READONLY_USER_PASSWORD",
+    "password_var": "ORD_READONLY_USER_PASSWORD",
+    "role": "QA Order reader",
+    "permissions": [
+      "order:read"
+    ],
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:update",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "STORE_SCOPED_ADMIN": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for STORE-076..078 (VCST-7106): isAdministrator=false, exactly ONE role \"QA Store-scoped admin\" = store:read + store:update, BOTH scoped (StoreSelectedScope) to own_store_id only; no store:create/delete. own_store_id and foreign_store_id are two DEDICATED stores seed:rbac owns (copies of the env store catalog/language/currency, non-live URL) - a real divergent pair, and a broken gate can never overwrite a shared store. Expect: PATCH api/stores/{own_store_id} 204, PATCH api/stores/{foreign_store_id} 403, GET foreign 403; the cases patch a harmless field and restore it. seed:rbac --verify reads the role back (each permission scoped to exactly [own_store_id]), the user (one role, storeId=own_store_id) and probes GET + PATCH (no-op name replace) own 200/2xx vs foreign 403/403. Sign in (REST): password grant with login + {{STORE_SCOPED_ADMIN_PASSWORD}}, WITHOUT storeId. Playwright lane NAME: STORE_SCOPED_ADMIN_PASSWORD_<ENV>. Single source of truth: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only STORE_SCOPED_ADMIN --verify; drift guard: npm run td:validate:rbac; teardown (explicit only, deletes both stores too): npm run seed:rbac:teardown -- --only STORE_SCOPED_ADMIN. Runtime platform_id/user_id/role_id resolve from aliases.<env>.json.",
+    "email": "qa-store-scoped-admin@test.virtocommerce.com",
+    "login": "qa-store-scoped-admin@test.virtocommerce.com",
+    "password": "{{STORE_SCOPED_ADMIN_PASSWORD}}",
+    "password_env": "STORE_SCOPED_ADMIN_PASSWORD",
+    "password_var": "STORE_SCOPED_ADMIN_PASSWORD",
+    "role": "QA Store-scoped admin",
+    "permissions": [
+      "store:read",
+      "store:update"
+    ],
+    "scoped_permissions": "store:read@QA-SCOPED-ADMIN-OWN, store:update@QA-SCOPED-ADMIN-OWN",
+    "own_store_id": "QA-SCOPED-ADMIN-OWN",
+    "own_store_name": "QA Scoped Admin - own store",
+    "foreign_store_id": "QA-SCOPED-ADMIN-FOREIGN",
+    "foreign_store_name": "QA Scoped Admin - foreign store",
+    "excluded_permission": "store:delete",
+    "excluded_permissions": [
+      "store:create",
+      "store:delete"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_MANAGER_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for VCST-7107 (050c ORD-GQL, xAPI changeOrderStatus): isAdministrator=false, exactly ONE role \"QA Order manager\" = order:read + order:update, both GLOBAL (unscoped); no order:create/delete, no payment write. Not the stand's built-in \"Order Manager\" (that one also holds order:create + order:delete). Owns ORD_MANAGER_ORDER (customerId = this user: on x-order a non-administrator reaches only an own or own-organization order, whatever its order permissions). Expect on a VCST-7107 build (vc-module-x-order >= 3.1020.0): changeOrderStatus New -> Processing on ORD_MANAGER_ORDER succeeds. seed:rbac --verify reads the role back (exactly [order:read, order:update], no scope), checks the ownership and runs that change through /graphql with the runner-style token, restoring New; on an XOrder build without VCST-7107 it reports UNPROVEN. GraphQL runner ([AUTH role=<alias>]): email from this alias + password_env, token minted with storeId={{STORE_ID}} (scripts/lib/graphql-auth.ts); REST: password grant WITHOUT storeId. Playwright lane NAME: ORD_MANAGER_USER_PASSWORD_<ENV>. Spec: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only ORD_MANAGER_USER,ORD_MANAGER_SCOPED_USER --verify; guard: npm run td:validate:rbac; teardown (explicit only): npm run seed:rbac:teardown -- --only ORD_MANAGER_USER. Runtime platform_id/user_id/role_id from aliases.<env>.json.",
+    "email": "qa-order-manager@test.virtocommerce.com",
+    "login": "qa-order-manager@test.virtocommerce.com",
+    "password": "{{ORD_MANAGER_USER_PASSWORD}}",
+    "password_env": "ORD_MANAGER_USER_PASSWORD",
+    "password_var": "ORD_MANAGER_USER_PASSWORD",
+    "role": "QA Order manager",
+    "permissions": [
+      "order:read",
+      "order:update"
+    ],
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_MANAGER_SCOPED_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING back-office Manager account for VCST-7107: isAdministrator=false, exactly ONE role \"QA Order manager (store-scoped)\" = order:read GLOBAL + order:update scoped (OrderSelectedStoreScope) to in_scope_store_id ONLY. Owns ORD_SCOPE_ORDER_IN (in in_scope_store_id) and ORD_SCOPE_ORDER_OUT (in out_of_scope_store_id) — two dedicated stores and two dedicated orders seed:rbac owns. Expect on a stock VCST-7107 build (vc-module-x-order >= 3.1020.0): New -> Processing is REFUSED (ValidationError, status stays) on BOTH orders — x-order checks order:update as a GLOBAL permission and a store-scoped one gets the storefront transitions only (PR #60; a solution may honour the scope by overriding CanChangeOrderStatusAuthorizationHandler.CanChangeAnyStatusAsync, and only then does IN vs OUT diverge); New -> Cancelled on ORD_SCOPE_ORDER_IN SUCCEEDS (the order is reachable, the refusal is the transition rule). The discriminating pair on a stock build is this account vs ORD_MANAGER_USER on the same transition. seed:rbac --verify reads the role back (order:update → exactly [in_scope_store_id], type OrderSelectedStoreScope; order:read unscoped), checks ownership and runs the probes through /graphql, restoring New; on an XOrder build without VCST-7107 it reports UNPROVEN. GraphQL runner ([AUTH role=<alias>]): email from this alias + password_env, token minted with storeId={{STORE_ID}} (scripts/lib/graphql-auth.ts); REST: password grant WITHOUT storeId. Playwright lane NAME: ORD_MANAGER_SCOPED_USER_PASSWORD_<ENV>. Teardown (explicit only, also deletes both orders and both stores): npm run seed:rbac:teardown -- --only ORD_MANAGER_SCOPED_USER.",
+    "email": "qa-order-manager-scoped@test.virtocommerce.com",
+    "login": "qa-order-manager-scoped@test.virtocommerce.com",
+    "password": "{{ORD_MANAGER_SCOPED_USER_PASSWORD}}",
+    "password_env": "ORD_MANAGER_SCOPED_USER_PASSWORD",
+    "password_var": "ORD_MANAGER_SCOPED_USER_PASSWORD",
+    "role": "QA Order manager (store-scoped)",
+    "permissions": [
+      "order:read",
+      "order:update"
+    ],
+    "scoped_permissions": "order:update@QA-ORDER-SCOPE-IN (OrderSelectedStoreScope)",
+    "in_scope_store_id": "QA-ORDER-SCOPE-IN",
+    "out_of_scope_store_id": "QA-ORDER-SCOPE-OUT",
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_SCOPE_ORDER_IN": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (in-scope side of ORD_MANAGER_SCOPED_USER's order:update scope): order QA-ORDSCOPE-IN-001 in the dedicated store QA-ORDER-SCOPE-IN, owned by ORD_MANAGER_SCOPED_USER (customerId = that user, so x-order lets it reach the order; ownership grants the storefront transitions only), no line, no organization. Stock VCST-7107 build: New -> Processing refused, New -> Cancelled allowed. Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER) also resets it. Guard the start: status != start_status before the step ⇒ BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDSCOPE-IN-001",
+    "store_id": "QA-ORDER-SCOPE-IN",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_SCOPED_USER",
+    "probe_status": "Processing",
+    "expect_probe": "refused",
+    "storefront_status": "Cancelled",
+    "expect_storefront": "changed"
+  },
+  "ORD_SCOPE_ORDER_OUT": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (out-of-scope side of ORD_MANAGER_SCOPED_USER's order:update scope): order QA-ORDSCOPE-OUT-001 in the dedicated store QA-ORDER-SCOPE-OUT, owned by ORD_MANAGER_SCOPED_USER (customerId = that user), no line, no organization. Stock VCST-7107 build: New -> Processing refused (same as IN — no store scope is honoured by default). Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER) also resets it. Guard the start: status != start_status before the step ⇒ BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDSCOPE-OUT-001",
+    "store_id": "QA-ORDER-SCOPE-OUT",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_SCOPED_USER",
+    "probe_status": "Processing",
+    "expect_probe": "refused"
+  },
+  "ORD_MANAGER_ORDER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (global side of the order-manager pair): order QA-ORDMGR-001 in the dedicated store QA-ORDER-SCOPE-OUT, owned by ORD_MANAGER_USER (customerId = that user, so x-order lets it reach the order), no line, no organization. Stock VCST-7107 build (vc-module-x-order >= 3.1020.0): New -> Processing by ORD_MANAGER_USER succeeds (global order:update may set any Order.Status value) - the same transition ORD_MANAGER_SCOPED_USER is refused on ORD_SCOPE_ORDER_IN/_OUT. Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER,ORD_MANAGER_USER) also resets it. Guard the start: status != start_status before the step => BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDMGR-001",
+    "store_id": "QA-ORDER-SCOPE-OUT",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_USER",
+    "probe_status": "Processing",
+    "expect_probe": "changed"
   },
   "RESTRICTED_ADMIN_SALESREP_READONLY": {
     "_inline": true,
@@ -8561,6 +8865,119 @@
     "notes": "VCST-6027 configurable PDP Price-and-delivery checklist fixture (CFG-034, a cake). 8 sections in order: LAY Layers (Product, REQUIRED root, NO default; BOTH options are long AGENT-TEST-CHK-Layers Top … products, 118 and 122 chars — option order is not controllable, so whichever is selected on load overflows the clamp) · TXT Text (Text, REQUIRED root, maxLength 50) · PHO Photo for the cake topper (File, REQUIRED root) · FIL Filling (Product, REQUIRED, dependsOn LAY; short options — the unclamped Done contrast) · ICE Icing / DEC Decoration (Product, optional) · MSG Message (Text, optional, presets + custom, maxLength 100) · ART a 73-char section name (File, optional). The only fixture with all three REQUIRED link variants (Text / File / Product) on one page and a label long enough to overflow the 2-line clamp — td:validate:cfg FAILS if a Layers label shrinks, a required type disappears, Filling options grow long or Layers gains a default. Section GUIDs resolve per env as @td(CFG_CHECKLIST_ALLTYPES.sections.<KEY>) (LAY/TXT/PHO/FIL/ICE/DEC/MSG/ART) from aliases.<env>.json. Seeded by scripts/seed-data/products/seed-configurable.mjs --only CFG-034. NAVIGATE VIA {{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url).",
     "_status": "seeded-20261006"
   },
+  "CFG_LONG_LIST": {
+    "_inline": true,
+    "file": "products/configurable-products",
+    "filter": {
+      "product_id": "CFG-035"
+    },
+    "fields": {
+      "productId": "product_id_guid",
+      "configurationId": "configuration_id",
+      "sections": "section_ids",
+      "tyreSectionId": "default_section_id",
+      "chosenOptionId": "default_option_id"
+    },
+    "seed": "seed:configurable:longlist",
+    "productAlias": "CFG-035",
+    "productName": "AGENT-TEST-CFG-Long-Option-List",
+    "slug": "agent-test-cfg-long-option-list",
+    "url": "/products-with-options/cfg-parents/agent-test-cfg-long-option-list",
+    "fullUrl_template": "{{FRONT_URL}}/products-with-options/cfg-parents/agent-test-cfg-long-option-list",
+    "basePrice": 400,
+    "currency": "USD",
+    "facts": {
+      "sectionName": "Tyre",
+      "optionCount": 20,
+      "propertyNames": "Brand | Rim | Size",
+      "chosen": "AGENT-TEST-Desert Fox",
+      "chosenPrice": 21,
+      "filterDialog": {
+        "Brand": "Continental (4) | Maxxis (7) | Pirelli (1) | Schwalbe (5) | Vittoria (3)",
+        "Rim": "26 (4) | 27.5 (7) | 29 (9)",
+        "Size": "2.25 (3) | 2.35 (6) | 2.4 (7) | 2.6 (4)",
+        "Price": "included (4) | extra (16)"
+      },
+      "narrowCombo": {
+        "filters": "Brand=Maxxis + Rim=29",
+        "count": 3,
+        "rows": "AGENT-TEST-Fast Line | AGENT-TEST-Trail Grip 9 | AGENT-TEST-Trail Grip 10",
+        "chosenMatches": false,
+        "visibleRows": 4
+      },
+      "zeroCombo": {
+        "filters": "Brand=Pirelli + Rim=26",
+        "count": 0,
+        "rows": "",
+        "chosenMatches": false,
+        "visibleRows": 1
+      },
+      "search": {
+        "byName": {
+          "term": "Gravel",
+          "count": 3,
+          "rows": "AGENT-TEST-Gravel Dash | AGENT-TEST-Gravel Dash Pro | AGENT-TEST-Gravel King Lite",
+          "chosenMatches": false,
+          "visibleRows": 4
+        },
+        "byBrand": {
+          "term": "Vittoria",
+          "count": 3,
+          "rows": "AGENT-TEST-Desert Fox | AGENT-TEST-Sand Rider | AGENT-TEST-Sand Rider XC",
+          "chosenMatches": true,
+          "visibleRows": 3
+        },
+        "bySize": {
+          "term": "2.25",
+          "count": 3,
+          "rows": "AGENT-TEST-Fast Line | AGENT-TEST-Gravel Dash | AGENT-TEST-Storm Edge",
+          "chosenMatches": false,
+          "visibleRows": 4
+        }
+      },
+      "searchThenFilter": {
+        "term": "Vittoria",
+        "filters": "Rim=27.5",
+        "count": 2
+      },
+      "priceSort": {
+        "includedCount": 4,
+        "ascFirstPriced": "AGENT-TEST-Storm Edge",
+        "ascFirstPricedPrice": 12,
+        "ascLast": "AGENT-TEST-Scorpion Line",
+        "descFirst": "AGENT-TEST-Scorpion Line",
+        "maxPrice": 64
+      },
+      "nameSort": {
+        "ascFirst": "AGENT-TEST-Cloud Tread",
+        "descFirst": "AGENT-TEST-Trail Grip 10",
+        "descSecond": "AGENT-TEST-Trail Grip 9"
+      },
+      "tileSectionName": "Valve",
+      "tileSectionOptions": 2
+    },
+    "notes": "VCST-7308 (vc-frontend PR 2780) — the configurator LONG option list. A REQUIRED Product section \"Tyre\" with 20 option products (>= 10 renders a sortable table with search, a Filters dialog grouped by the option products' Brand / Rim / Size properties plus Price (Included / Extra cost) with counts, chips + Reset filters, the chosen option pinned in its normal position) and an optional 2-option \"Valve\" section (tiles). NAVIGATE VIA {{FRONT_URL}}@td(CFG_LONG_LIST.url). Everything under `facts` is DERIVED from the seeder spec (scripts/seed-data/products/configurable-specs.mjs longListAliasFacts, which applies the storefront's own search / filter / natural-sort rules) and td:validate:cfg FAILS if a literal here drifts from it — never edit a fact by hand, edit the spec. Lists are joined with \" | \" in the order the storefront shows them; filterDialog values are \"<value> (<count>)\" in dialog order, and the Price group uses the value ids included / extra (the UI labels are the locale's). narrowCombo / zeroCombo: apply both filters at once; `count` is the matching rows, `visibleRows` adds the chosen option, which stays listed when it does not match (chosenMatches false). search.byName / byBrand / bySize hit DIFFERENT rows through different fields (name only / brand only / size only). STATED LIMITS: the 4 Included rows tie at 0 on a price sort and option order is not controllable (KB-A1498A0F), so the order inside that block is undefined — assert priceSort.ascFirstPriced at position includedCount+1, ascLast / descFirst, never the first ascending row. Runtime ids (productId, configurationId, sections.TYR / sections.VLV, tyreSectionId, chosenOptionId) live only in aliases.<env>.json. Seed: npm run seed:configurable:longlist (or seed:configurable); teardown: node scripts/seed-data/products/seed-configurable.mjs --teardown --only CFG-035 --with-options.",
+    "_status": "authored-20261218"
+  },
+  "CFG_SALE_OPTIONS": {
+    "file": "products/configurable-products",
+    "filter": {
+      "product_id": "CFG-014"
+    },
+    "fields": {
+      "id": "product_id_guid",
+      "configurationId": "configuration_id",
+      "name": "product_name",
+      "slug": "product_slug",
+      "url": "storefront_url",
+      "price": "base_price",
+      "salePrice": "sale_price",
+      "sections": "section_ids"
+    },
+    "seed": "seed:configurable",
+    "notes": "CFG-014 sale configurable (AGENT-TEST-Config-Sale-Bike): the parent has list 250 / sale 200 and the one optional Product section \"Handlebars\" (@td(CFG_SALE_OPTIONS.sections.A)) has two options that each carry a list AND a lower sale price (Standard 50/40, Drop Bar 100/80 — configurable-specs.mjs CFG-014), so an option tile shows a struck list price + discount badge and the parent price block shows a sale. The only seeded configurable whose OPTIONS are on sale. NAVIGATE VIA {{FRONT_URL}}@td(CFG_SALE_OPTIONS.url). Business fields resolve from products/configurable-products.csv (td:validate:cfg keeps them equal to the spec); runtime ids live only in aliases.<env>.json.",
+    "_status": "authored-20261218"
+  },
   "ORG_LOY_A": {
     "_inline": true,
     "email": "agent-test-orgloy-a@test-agent.com",
@@ -11621,13 +12038,175 @@
     "categoryId": "",
     "ffcId": ""
   },
+  "PUNCHOUT_PRODUCT_C": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S1 (×3). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_C.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-C-001",
+    "code": "AGENT-TEST-PO-C-001",
+    "name": "AGENT-TEST-Punchout Product C",
+    "measureUnit": "",
+    "price_usd": "7.00",
+    "price_eur": "6.25",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_D": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S2 (×1). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_D.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-D-001",
+    "code": "AGENT-TEST-PO-D-001",
+    "name": "AGENT-TEST-Punchout Product D",
+    "measureUnit": "",
+    "price_usd": "31.00",
+    "price_eur": "27.40",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_E": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S2 (×2). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_E.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-E-001",
+    "code": "AGENT-TEST-PO-E-001",
+    "name": "AGENT-TEST-Punchout Product E",
+    "measureUnit": "",
+    "price_usd": "9.50",
+    "price_eur": "8.15",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_F": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — single line of multi-session S3 (×1). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_F.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-F-001",
+    "code": "AGENT-TEST-PO-F-001",
+    "name": "AGENT-TEST-Punchout Product F",
+    "measureUnit": "",
+    "price_usd": "45.00",
+    "price_eur": "39.90",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_G": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — spare — in no session; the extra line an update case (UPD-05/UPD-06 style) adds. Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_G.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-G-001",
+    "code": "AGENT-TEST-PO-G-001",
+    "name": "AGENT-TEST-Punchout Product G",
+    "measureUnit": "",
+    "price_usd": "17.25",
+    "price_eur": "14.60",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_COMBO_MULTISESSION": {
+    "_inline": true,
+    "_notes": "VCST-6764 COMBINATION for the multi-session OrderRequest cases of suite 113 — three sessions of one buyer with disjoint products: S1 = PLAIN×2, UOM×1, C×3; S2 = D×1, E×2; S3 = F×1; G spare (extra line for an update case). Every line is flat: s<N>_l<M>_product (the product alias), _sku, _qty, _price_usd/_price_eur (unit), _total_usd/_total_eur (line), _id (runtime product id, per env); per session s<N>_line_count, s<N>_skus, s<N>_total_usd/_eur; spare_* for the extra line. A case reads e.g. @td(PUNCHOUT_COMBO_MULTISESSION.s1_l3_id) and @td(PUNCHOUT_COMBO_MULTISESSION.s1_l3_qty) — never a literal sku or id. Session totals differ per currency; the one stated limit is in `limits`. Products are buyer-agnostic — pair them with @td(PUNCHOUT_MAPPING_REQUISITION) or @td(PUNCHOUT_MAPPING_SECOND). Every non-id field is DERIVED from punchout-specs.mjs comboFields() and checked by the guard; the _id fields are written by the seeder (same ids as the product aliases). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sessions": "S1,S2,S3",
+    "s1_l1_product": "PUNCHOUT_PRODUCT_PLAIN",
+    "s1_l1_sku": "AGENT-TEST-PO-PLAIN-001",
+    "s1_l1_qty": "2",
+    "s1_l1_price_usd": "12.00",
+    "s1_l1_price_eur": "10.75",
+    "s1_l1_total_usd": "24.00",
+    "s1_l1_total_eur": "21.50",
+    "s1_l2_product": "PUNCHOUT_PRODUCT_UOM",
+    "s1_l2_sku": "AGENT-TEST-PO-UOM-001",
+    "s1_l2_qty": "1",
+    "s1_l2_price_usd": "24.00",
+    "s1_l2_price_eur": "21.50",
+    "s1_l2_total_usd": "24.00",
+    "s1_l2_total_eur": "21.50",
+    "s1_l3_product": "PUNCHOUT_PRODUCT_C",
+    "s1_l3_sku": "AGENT-TEST-PO-C-001",
+    "s1_l3_qty": "3",
+    "s1_l3_price_usd": "7.00",
+    "s1_l3_price_eur": "6.25",
+    "s1_l3_total_usd": "21.00",
+    "s1_l3_total_eur": "18.75",
+    "s1_line_count": "3",
+    "s1_skus": "AGENT-TEST-PO-PLAIN-001,AGENT-TEST-PO-UOM-001,AGENT-TEST-PO-C-001",
+    "s1_total_usd": "69.00",
+    "s1_total_eur": "61.75",
+    "s2_l1_product": "PUNCHOUT_PRODUCT_D",
+    "s2_l1_sku": "AGENT-TEST-PO-D-001",
+    "s2_l1_qty": "1",
+    "s2_l1_price_usd": "31.00",
+    "s2_l1_price_eur": "27.40",
+    "s2_l1_total_usd": "31.00",
+    "s2_l1_total_eur": "27.40",
+    "s2_l2_product": "PUNCHOUT_PRODUCT_E",
+    "s2_l2_sku": "AGENT-TEST-PO-E-001",
+    "s2_l2_qty": "2",
+    "s2_l2_price_usd": "9.50",
+    "s2_l2_price_eur": "8.15",
+    "s2_l2_total_usd": "19.00",
+    "s2_l2_total_eur": "16.30",
+    "s2_line_count": "2",
+    "s2_skus": "AGENT-TEST-PO-D-001,AGENT-TEST-PO-E-001",
+    "s2_total_usd": "50.00",
+    "s2_total_eur": "43.70",
+    "s3_l1_product": "PUNCHOUT_PRODUCT_F",
+    "s3_l1_sku": "AGENT-TEST-PO-F-001",
+    "s3_l1_qty": "1",
+    "s3_l1_price_usd": "45.00",
+    "s3_l1_price_eur": "39.90",
+    "s3_l1_total_usd": "45.00",
+    "s3_l1_total_eur": "39.90",
+    "s3_line_count": "1",
+    "s3_skus": "AGENT-TEST-PO-F-001",
+    "s3_total_usd": "45.00",
+    "s3_total_eur": "39.90",
+    "spare_product": "PUNCHOUT_PRODUCT_G",
+    "spare_sku": "AGENT-TEST-PO-G-001",
+    "spare_price_usd": "17.25",
+    "spare_price_eur": "14.60",
+    "limits": "In S1 the PLAIN×2 and UOM×1 lines have EQUAL line totals (24.00 USD / 21.50 EUR) — tell those two lines apart by sku, quantity or unit price, never by line total alone. Unit prices and session totals are all distinct.",
+    "s1_l1_id": "",
+    "s1_l2_id": "",
+    "s1_l3_id": "",
+    "s2_l1_id": "",
+    "s2_l2_id": "",
+    "s3_l1_id": "",
+    "spare_id": ""
+  },
   "PUNCHOUT_PRICELIST_USD": {
     "_inline": true,
-    "_notes": "VCST-5887 OWNED USD price list, assigned by STORE (unconditional) to config 0's store and config 1's store; it prices ONLY the two AGENT-TEST-PO-* products, so no other product's price moves. storeIds / assignmentIds are per env. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "_notes": "VCST-5887 OWNED USD price list, assigned by STORE (unconditional) to config 0's store and config 1's store; it prices ONLY the AGENT-TEST-PO-* punchout products (listed in `products`), so no other product's price moves. storeIds / assignmentIds are per env. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
     "seed": "seed:punchout",
     "name": "AGENT-TEST-Punchout-USD",
     "currency": "USD",
-    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN",
+    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN,PUNCHOUT_PRODUCT_C,PUNCHOUT_PRODUCT_D,PUNCHOUT_PRODUCT_E,PUNCHOUT_PRODUCT_F,PUNCHOUT_PRODUCT_G",
     "owned_by_seeder": true,
     "id": "",
     "storeIds": "",
@@ -11635,11 +12214,11 @@
   },
   "PUNCHOUT_PRICELIST_EUR": {
     "_inline": true,
-    "_notes": "VCST-5887 OWNED EUR price list, assigned by STORE (unconditional) to config 0's store only; it prices ONLY the two AGENT-TEST-PO-* products (price_eur on each product alias) and, being EUR, cannot touch any USD price. A cart in EUR for @td(PUNCHOUT_MAPPING_REQUISITION) prices both lines from it. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "_notes": "VCST-5887 OWNED EUR price list, assigned by STORE (unconditional) to config 0's store only; it prices ONLY the AGENT-TEST-PO-* punchout products (listed in `products`) (price_eur on each product alias) and, being EUR, cannot touch any USD price. A cart in EUR for @td(PUNCHOUT_MAPPING_REQUISITION) prices both lines from it. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
     "seed": "seed:punchout",
     "name": "AGENT-TEST-Punchout-EUR",
     "currency": "EUR",
-    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN",
+    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN,PUNCHOUT_PRODUCT_C,PUNCHOUT_PRODUCT_D,PUNCHOUT_PRODUCT_E,PUNCHOUT_PRODUCT_F,PUNCHOUT_PRODUCT_G",
     "owned_by_seeder": true,
     "id": "",
     "storeIds": "",
@@ -11996,9 +12575,48 @@
       "slug": "master.slug",
       "url": "master.url",
       "layoutProperty": "layoutProperty.name",
+      "layoutValue": "layoutProperty.value",
+      "var1Color": "variations.0.properties.Color",
+      "var1Size": "variations.0.properties.Size",
+      "var1Sku": "variations.0.sku",
+      "var1Price": "variations.0.listPrice",
+      "var2Color": "variations.1.properties.Color",
+      "var2Size": "variations.1.properties.Size",
+      "var2Sku": "variations.1.sku",
+      "var2Price": "variations.1.listPrice",
+      "var3Color": "variations.2.properties.Color",
+      "var3Size": "variations.2.properties.Size",
+      "var3Sku": "variations.2.sku",
+      "var3Price": "variations.2.listPrice",
+      "var4Color": "variations.3.properties.Color",
+      "var4Size": "variations.3.properties.Size",
+      "var4Sku": "variations.3.sku",
+      "var4Price": "variations.3.listPrice"
+    },
+    "notes": "B2C-VAR-002/003/009/012 (suite 009) read the fixture's variations by position (varN = the Nth entry of variations[] in products/variant-picker.json): the case asserts the colour, size, SKU and price the fixture declares, never a typed value. A11Y-VCP-001 (suite 045): the master whose PDP renders the storefront VcVariantPicker (vc-frontend options.vue on the B2C product template). Carries VirtoFrontend_UI_Layout=B2C (exact case - the theme compares with ===); 4 stocked, distinctly priced variations over Color x Size with a deliberately NON-full matrix, so picking Black makes Size L unavailable (the disabled state is reachable). Open {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url). Seeded by scripts/seed-data/products/seed-variant-picker.mjs (npm run seed:variant-picker); guard npm run td:validate:variant-picker; runtime id only in aliases.<env>.json."
+  },
+  "SIZE_RUN_MASTER": {
+    "json": "products/size-run",
+    "seed": "seed:size-run",
+    "fields": {
+      "id": "id",
+      "selectedVariationId": "selectedVariationId",
+      "sku": "master.sku",
+      "name": "master.name",
+      "slug": "master.slug",
+      "url": "master.url",
+      "price": "master.listPrice",
+      "sizes": "sizes",
+      "variationCount": "variations.length",
+      "selectedSize": "selection.size",
+      "selectedSku": "selection.sku",
+      "selectedName": "selection.name",
+      "selectedPrice": "selection.listPrice",
+      "currency": "currency",
+      "layoutProperty": "layoutProperty.name",
       "layoutValue": "layoutProperty.value"
     },
-    "notes": "A11Y-VCP-001 (suite 045): the master whose PDP renders the storefront VcVariantPicker (vc-frontend options.vue on the B2C product template). Carries VirtoFrontend_UI_Layout=B2C (exact case - the theme compares with ===); 4 stocked, distinctly priced variations over Color x Size with a deliberately NON-full matrix, so picking Black makes Size L unavailable (the disabled state is reachable). Open {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url). Seeded by scripts/seed-data/products/seed-variant-picker.mjs (npm run seed:variant-picker); guard npm run td:validate:variant-picker; runtime id only in aliases.<env>.json."
+    "notes": "B2C-VAR-001 (suite 009): a B2C PDP (VirtoFrontend_UI_Layout=B2C, exact case) whose variant picker has ONE group, Size, with exactly @td(SIZE_RUN_MASTER.sizes); 5 stocked variations with strictly distinct SKUs and prices, master price distinct from all, so a wrong variation for the selected size shows a different SKU and price. Picking @td(SIZE_RUN_MASTER.selectedSize) alone resolves @td(SIZE_RUN_MASTER.selectedSku) @ @td(SIZE_RUN_MASTER.selectedPrice) @td(SIZE_RUN_MASTER.currency). Open {{FRONT_URL}}@td(SIZE_RUN_MASTER.url). LIMIT: a single-property family - it cannot show the unavailable-combination state (that is VARIANT_PICKER_MASTER's job); option ORDER on screen is the theme's, not guaranteed by the fixture. Seeded by scripts/seed-data/products/seed-size-run.mjs (npm run seed:size-run); guard npm run td:validate:size-run; runtime ids (id, selectedVariationId) only in aliases.<env>.json."
   },
   "L10N_COLLISION_CATEGORY": {
     "file": "catalogs/locale-slug-categories",
@@ -12015,6 +12633,99 @@
       "seoLanguages": "seo_languages"
     },
     "notes": "L10N-ROUTE-001/002 (suite 046): a TOP-LEVEL storefront category whose slug starts with a supported 2-letter locale code (de), with the SAME slug in every store language so a language switch keeps the slug and only the prefix changes - the slug-eating defect (VCST-5144) is then the only way the URL can differ. Seeded by scripts/seed-data/catalog/seed-locale-slug-category.mjs (npm run seed:locale-slug); guard npm run td:validate:locale-slug; category_id only in aliases.<env>.json."
+  },
+  "SCOPE_CHIP_PARENT": {
+    "seed": "seed:scope-chip",
+    "file": "catalogs/scope-chip-categories",
+    "filter": {
+      "fixture_key": "SCOPE_CHIP_PARENT"
+    },
+    "fields": {
+      "id": "category_id",
+      "name": "category_name",
+      "code": "category_code",
+      "slug": "slug",
+      "url": "url"
+    },
+    "notes": "SRCH-025 (suite 004, VCST-5817): a TOP-LEVEL storefront category with exactly one visible child (@td(SCOPE_CHIP_CHILD)), named so short that the search-bar scope chip settles at its 5rem minimum width, and strictly shorter-named than every other top-level category with a child (the seeder proves it per store language), so the case's shortest-named-first walk reaches it first. Open {{FRONT_URL}}@td(SCOPE_CHIP_PARENT.url). LIMIT: no products in the pair - a scoped search inside it returns nothing; the chip width itself is measured by the case, never by the fixture. Seeded by scripts/seed-data/catalog/seed-scope-chip-categories.mjs (npm run seed:scope-chip); guard npm run td:validate:scope-chip; category_id only in aliases.<env>.json."
+  },
+  "SCOPE_CHIP_CHILD": {
+    "seed": "seed:scope-chip",
+    "file": "catalogs/scope-chip-categories",
+    "filter": {
+      "fixture_key": "SCOPE_CHIP_CHILD"
+    },
+    "fields": {
+      "id": "category_id",
+      "name": "category_name",
+      "code": "category_code",
+      "slug": "slug",
+      "url": "url"
+    },
+    "notes": "SRCH-025: the only child of @td(SCOPE_CHIP_PARENT), also short enough for the chip to settle at the 5rem minimum; its name differs from the parent's and neither contains the other, so 'settled chip contains {parent_category_name}' cannot pass while the chip still names the child. Open {{FRONT_URL}}@td(SCOPE_CHIP_CHILD.url). Seeded by npm run seed:scope-chip; guard npm run td:validate:scope-chip; category_id only in aliases.<env>.json."
+  },
+  "PAY_NOPERM": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-NoPerm: store:access + store:read + store:update, NO payment:read / payment:update. Opens Stores > store and sees the Payment methods widget; the list opens empty with Error 403 (suite 034 STORE-070). Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-NoPerm",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "store:update"
+    ],
+    "excluded_permissions": [
+      "payment:read",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "PAY_READONLY": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-ReadOnly: store:access + store:read + store:update + payment:read, NO payment:update. The method detail blade opens but Save is not usable although store:update is held (STORE-071 negative). Differs from PAY_NOPERM on payment:read and from PAY_EDITOR on payment:update AND store:update. Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-ReadOnly",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "store:update",
+      "payment:read"
+    ],
+    "excluded_permissions": [
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "PAY_EDITOR": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-Editor: store:access + store:read + payment:read + payment:update, NO store:update. Save on the method detail blade is usable (STORE-071 positive) — lacking store:update is what makes \"Save follows payment:update, not store:update\" decidable. Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-Editor",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "payment:read",
+      "payment:update"
+    ],
+    "excluded_permissions": [
+      "store:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
   },
   "RESTRICTED_USER": {
     "seed": "seed:rbac",
@@ -12143,8 +12854,8 @@
     "variant": "V6",
     "name": "AGENT-TEST-SR-Call-06-Extension",
     "expected_phone_count": "1",
-    "expected_default_href": "tel:+1555040506045",
-    "expected_hrefs": "tel:+1555040506045",
+    "expected_default_href": "tel:+15550405060,45",
+    "expected_hrefs": "tel:+15550405060,45",
     "expected_labels": "AGENT-TEST-SR-Call-06-Owner",
     "expected_primary_contact": "AGENT-TEST-SR-Call-06-Owner",
     "id": "",
@@ -12152,7 +12863,7 @@
     "primary_contact_id": "",
     "contact_V6C": "",
     "default_href": "",
-    "_notes": "VCST-6256 V6. EXTENSION: owner phone \"+1-555-040-5060 x45\". Stored text is shown as-is; the href is the normalized digits, which FOLDS the extension into the dial string (tel:+1555040506045). expected_* fields are DERIVED from sales-rep-call-specs.mjs expectedPhones() (the storefront buildCustomerPhones() rule) — td:validate:sr-call fails if they drift. Runtime GUIDs only in aliases.<env>.json."
+    "_notes": "VCST-6256 V6. EXTENSION: owner phone \"+1-555-040-5060 x45\". Stored text is shown as-is; the href dials the extension after a pause (tel:+15550405060,45) — VCST-6794; before it the digits were glued (tel:+1555040506045). expected_* fields are DERIVED from sales-rep-call-specs.mjs expectedPhones() (the storefront buildCustomerPhones() rule) — td:validate:sr-call fails if they drift. Runtime GUIDs only in aliases.<env>.json."
   },
   "ORG_SR_CALL_ADDR": {
     "_inline": true,
@@ -12236,6 +12947,23 @@
     "contact_P2C": "",
     "default_href": "",
     "_notes": "VCST-6256 P2. PAGE 2: the 11th org by name (the rep has no orders, so the default rule ties and the handler orders by name) — the only row on page 2 at 10 per page, with an owner phone +1-555-110-1100. Backs \"numbers reloaded when the page changes\". expected_* fields are DERIVED from sales-rep-call-specs.mjs expectedPhones() (the storefront buildCustomerPhones() rule) — td:validate:sr-call fails if they drift. Runtime GUIDs only in aliases.<env>.json."
+  },
+  "ORG_SR_CALL_EXTONLY": {
+    "_inline": true,
+    "seed": "seed:sales-rep-call",
+    "variant": "V12",
+    "name": "AGENT-TEST-SR-Call-12-ExtOnly",
+    "expected_phone_count": "0",
+    "expected_default_href": "",
+    "expected_hrefs": "",
+    "expected_labels": "",
+    "expected_primary_contact": "AGENT-TEST-SR-Call-12-Owner",
+    "id": "",
+    "platform_id": "",
+    "primary_contact_id": "",
+    "contact_V12C": "",
+    "default_href": "",
+    "_notes": "VCST-6794 V12. EXTENSION ONLY: the owner's only phone is \"x45\" (an extension with no number), no org or address phone. Expect 0 numbers: the disabled 'No phone number' control and no Phone row. expected_* fields are DERIVED from sales-rep-call-specs.mjs expectedPhones() — td:validate:sr-call fails if they drift. Runtime GUIDs only in aliases.<env>.json."
   },
   "MCP_OPERATOR": {
     "seed": "seed:mcp-security",
@@ -12347,6 +13075,19 @@
     ],
     "is_administrator": false,
     "user_type": "Manager"
+  },
+  "ORD_DATE_FILTER_BUYER": {
+    "password_env": "DEFAULT_TEST_PASSWORD",
+    "json": "orders/order-date-filter",
+    "seed": "seed:order-date-filter",
+    "fields": {
+      "email": "buyer.email",
+      "passwordVar": "buyer.passwordVar",
+      "store": "buyer.store",
+      "currency": "buyer.currency",
+      "orderPrefix": "orderPrefix"
+    },
+    "notes": "VCST-5097 /account/orders date-range filter (suite 014 ORD-084/085/086/088/089/091/094). Dedicated personal buyer (no org) whose list is only this fixture: a MULTI day with 6 orders and a SINGLE day with exactly 1, >= 24 h apart, same calendar month. Sign in with the email + the password NAME in passwordVar. createdDate is server-assigned (KB-971BC129), so the days are real seed days placed one per run: aliases.<env>.json carries status (complete | pending), nextRunFrom, multiDay/singleDay (UTC YYYY-MM-DD), multiCount/singleCount/totalCount, multiOrderNumbers/singleOrderNumbers (comma-joined), month/monthFrom/monthTo, user_id, and days.<GROUP>.orders.<KEY>.{id,number,createdDate} — npm run seed:order-date-filter."
   },
   "BD_STATS": {
     "password_env": "DEFAULT_TEST_PASSWORD",
@@ -12519,5 +13260,148 @@
       "org_role": "org_role"
     },
     "notes": "DEMO profile persona for a customer who has never ordered: Sofia Navarro, Purchasing agent at Wingtip Electrical Supply. No order, cart or list in the sales-rep, returns or loyalty-missions demo names her (td:validate:sales-rep-demo [1] + [8], td:validate:returns-demo [1]), so xAPI orders and the dashboard's My recent orders read 0 for her. Her ORGANIZATION has orders (James Whitfield's), so organization-wide figures are not zero. Spec: DEMO_PERSONAS in scripts/seed-data/sales-rep/sales-rep-demo-specs.mjs (contact DCT-WT-2). Seeded by npm run seed:demo, or for her alone npm run seed:sales-rep-demo -- --only DCT-WT-2; exists only on an env holding the demo profile (virtostart). Sign in with @td(DEMO_NO_ORDERS_CUSTOMER.email); the Playwright lane types the password NAME SR_DEMO_BUYER_PASSWORD (SR_DEMO_BUYER_PASSWORD_<ENV> in .env.playwright.all). A case that places an order as her consumes the persona for every later run: do not."
+  },
+  "SB_THEME_B2B": {
+    "_inline": true,
+    "seed": "seed:site-builder",
+    "_comment": "VCST-6571/6572 (Site Builder Release #1): a PUBLISHED theme on B2B-store that visibly differs from the storefront's built-in templates — an announcement bar in the header (palette tokens only), a palette generated from two brand colours (AA-checked before publish), and a product template rule: products of rule.product_type open template.key, whose text section shows template.marker; a product of rule.control_product_type does not. Seed: `TEST_ENV=vcst npm run seed:site-builder -- --only SB_THEME_B2B`; needs the store's schema catalog (open B2B-store once in the Site Builder designer so the storefront preview uploads it). Teardown (`npm run seed:site-builder:teardown -- --only SB_THEME_B2B`) puts every touched file back as FOUND (absent files deleted through the Content API) and publishes once more — publications are append-only, so the restored state is a NEW publication number. Runtime (aliases.<env>.json): publication_before/after/restored, catalog_hash, rule_product_* / control_product_* (live-discovered through xAPI). B2B-store's store-level white-labeling overrides the palette and logo for every visitor, so the palette is observable in the designer Theme tab and in the theme snapshot, not on the storefront (see SB_WL_ORG_BUYER and SB_PERSONAL_BUYER).",
+    "store_id": "B2B-store",
+    "theme": "default",
+    "announcement": {
+      "text": "AGENT-TEST-SB announcement bar",
+      "background": "color_accent_700",
+      "color": "color_additional_50",
+      "section_id": "agenttestsbannouncementbar",
+      "block_id": "agenttestsbannouncement"
+    },
+    "palette": {
+      "primary": "#1e6b52",
+      "secondary": "#7a1fa2"
+    },
+    "template": {
+      "key": "product.agent-test-sb",
+      "name": "AGENT-TEST-SB product template",
+      "marker": "AGENT-TEST-SB product template marker",
+      "text": "Shown only on products the AGENT-TEST-SB template rule matches."
+    },
+    "rule": {
+      "id": "agent-test-sb",
+      "product_type": "Digital",
+      "control_product_type": "Physical"
+    },
+    "rules_when_absent": {
+      "_provenance": "The storefront's built-in product rule, applied while a store has no config/template_rules.json — vc-module-site-builder 28d00e0, src/VirtoCommerce.SiteBuilder.Web/vue/src/modules/designer/rules.ts DEFAULT_RULES. Kept so writing the file does not drop it; re-check when the module version changes.",
+      "product": [
+        {
+          "id": "default-b2c",
+          "template": "product.b2c",
+          "when": {
+            "property": {
+              "name": "VirtoFrontend_UI_Layout",
+              "equals": "B2C"
+            }
+          }
+        }
+      ]
+    },
+    "fields": {
+      "store_id": "store_id",
+      "announcement_text": "announcement.text",
+      "template_key": "template.key",
+      "template_marker": "template.marker",
+      "rule_product_type": "rule.product_type",
+      "control_product_type": "rule.control_product_type",
+      "palette_primary": "palette.primary"
+    }
+  },
+  "SB_STORE_EDITOR": {
+    "_inline": true,
+    "seed": "seed:site-builder",
+    "_comment": "VCST-6571 AC-8: back-office Site Builder editor scoped to ONE store — builder:read and builder:shared-components:read carry a StoreSelectedScope on B2B-store; page create/update/delete are global; NO builder:theme, builder:templates or builder:publish. Expect on B2B-store: page reads + page draft save 200, theme file save / palette 403, publish 403; on other_store every Site Builder read and write 403 (@kb(KB-4FEABEDD)). Sign in as login; the Playwright lane types the password NAME password_var (<VAR>_VCST). The seed verifies that with probes that change nothing. Runtime role_id/user_id in aliases.<env>.json. Teardown deletes the user and the role.",
+    "login": "agent-test-sb-store-editor",
+    "email": "agent-test-sb-store-editor@test.virtocommerce.com",
+    "role": "AGENT-TEST-SB store editor",
+    "permissions": "builder:access, builder:read@B2B-store, builder:shared-components:read@B2B-store, builder:create, builder:update, builder:delete",
+    "other_store": "Electronics",
+    "user_type": "Manager",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "fields": {
+      "login": "login",
+      "email": "email",
+      "role": "role",
+      "other_store": "other_store",
+      "password_var": "password_var"
+    }
+  },
+  "SB_THEME_EDITOR_NOPUBLISH": {
+    "_inline": true,
+    "seed": "seed:site-builder",
+    "_comment": "VCST-6571 AC-8: SB_STORE_EDITOR plus builder:theme and builder:templates, still WITHOUT builder:publish and still scoped to B2B-store — the pair that tells \"may edit the theme\" from \"may publish it\": palette check 200, theme/publish and page publishing 403. Same sign-in rules and teardown as SB_STORE_EDITOR.",
+    "login": "agent-test-sb-theme-editor",
+    "email": "agent-test-sb-theme-editor@test.virtocommerce.com",
+    "role": "AGENT-TEST-SB theme editor no publish",
+    "permissions": "builder:access, builder:read@B2B-store, builder:shared-components:read@B2B-store, builder:create, builder:update, builder:delete, builder:theme, builder:templates",
+    "other_store": "Electronics",
+    "user_type": "Manager",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "fields": {
+      "login": "login",
+      "email": "email",
+      "role": "role",
+      "other_store": "other_store",
+      "password_var": "password_var"
+    }
+  },
+  "SB_LEGACY_HEADER_PAGE": {
+    "_inline": true,
+    "seed": "seed:cms-pages",
+    "_comment": "VCST-6571 AC-7: a B2B-store page written the LEGACY way (grouped content endpoint) with page settings header = header and hideBreadcrumbs = true; header differs from the page name and from its title block. A case re-saves it in the Site Builder designer and checks the storefront H1 still reads header and no breadcrumbs show. Seed: `TEST_ENV=vcst npm run seed:cms-pages -- --only SB_LEGACY_HEADER_PAGE` (content in test-data/cms/page-content.json; the seeder rewrites drifted content). Teardown archives it (`npm run seed:cms-pages:teardown -- --only SB_LEGACY_HEADER_PAGE`). Runtime group_id in aliases.<env>.json.",
+    "name": "AGENT-TEST SB Legacy Header Page",
+    "permalink": "/agent-test-sb-legacy-header",
+    "url": "/agent-test-sb-legacy-header",
+    "culture": "en-US",
+    "header": "AGENT-TEST SB page-settings header",
+    "hide_breadcrumbs": true,
+    "expect_status": "Published",
+    "fields": {
+      "name": "name",
+      "permalink": "permalink",
+      "url": "url",
+      "header": "header",
+      "hide_breadcrumbs": "hide_breadcrumbs"
+    }
+  },
+  "SB_WL_ORG_BUYER": {
+    "_inline": true,
+    "combo": "SB-WL-01",
+    "org": "WL_ELECTRONICS",
+    "buyer": "WL_USER_ELECTRONICS",
+    "_comment": "VCST-6571 AC-12 / B8 (REUSED, nothing new seeded): a buyer whose organization has its OWN white-labeling (logo, secondary logo, favicon, menus, theme preset Watermelon) — ORG_USER's org has none. Org @td(WL_ELECTRONICS.name), buyer @td(WL_USER_ELECTRONICS.email) on B2B-store; provisioned by npm run seed:white-labeling (checked live on vcst 2026-11-19: org config isEnabled, buyer a Customer of B2B-store in that org). Expect the org's logo and colours over the theme on the storefront, and the overridden fields marked in the designer Theme tab."
+  },
+  "SB_PERSONAL_BUYER": {
+    "_inline": true,
+    "combo": "SB-WL-02",
+    "buyer": "PERSONAL_NON_ORG_USER",
+    "_comment": "VCST-6571 AC-12 / B9 (REUSED): a personal B2B-store buyer with no organization — sign in with @td(PERSONAL_NON_ORG_USER.email). On B2B-store the STORE-level white-labeling still applies to this buyer, so 'theme logo and palette shown' needs a store without store-level white-labeling, which vcst cannot serve (one storefront host, bound to B2B-store): a case either disables B2B-store's store white-labeling (isEnabled=false) as its own step and restores it in Cleanup, or stays BLOCKED."
+  },
+  "PROD_VAR_ONE_ENTRY": {
+    "file": "compare/compare-products",
+    "filter": {
+      "cmp_id": "CMP-060"
+    },
+    "fields": {
+      "sku": "sku",
+      "name": "product_name",
+      "category": "category_path",
+      "price": "price",
+      "slug": "product_slug",
+      "url": "storefront_url",
+      "id": "platform_id",
+      "stock": "stock_qty",
+      "variationCount": "variation_count",
+      "minVariationPrice": "min_variation_price"
+    },
+    "notes": "One-entry variations parent for suite 001 CAT-082 (VCST-6046): an in-stock master with exactly ONE variation, which is out of stock. The storefront card's variations button counts in-stock-and-buyable master + variations with Show in stock on (here 1, the singular form) and variations.length + 1 with it off (here 2), and the panel lists the master as a row, so with the default filter the panel lists exactly one entry. Search it by @td(PROD_VAR_ONE_ENTRY.name) or open {{FRONT_URL}}@td(PROD_VAR_ONE_ENTRY.url). Seeded by scripts/seed-data/compare/seed-compare.mjs (alone in the Compare Fixtures > Group D tab); runtime id in aliases.<env>.json only.",
+    "_status": "authored-20261120"
   }
 }

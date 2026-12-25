@@ -8,7 +8,7 @@ release that collects the *What's new* sections of the window's ticket documents
 
 **Input.** Every ticket of the window (the sprint's tickets, or the tickets whose *Shipped in* names the
 version) and, per ticket, its document `reports/ba/<Domain>/<ticket>-<slug>-guide.md` and its run's
-`documentation.json`. A ticket document exists only for a ticket that was Tested or Done when it was written
+`documentation.json`. A ticket document exists only for a ticket whose run's `PASS` rows back it
 ([`rules.md`](rules.md) §Evidence bar).
 
 **Included** — a ticket whose document exists and whose *Shipped in* is resolved (not `UNKNOWN`).
@@ -31,3 +31,12 @@ is fixed:
 
 [`rules.md`](rules.md) §Truth guardrail and §Payload hygiene bind every line; when the file is written,
 record its path in each included run's `documentation.json` as `aggregated_into`.
+
+**In the sprint mode** ([`sprint.md`](sprint.md)) the same aggregate carries two more parts: a **Shown on
+slides / film, no ticket document** group between *What's new* and *Not included* (one line per story the
+mode captured on a stand: key, title, stand), and a **Slides** / **Film** link line for what that run
+made; a story listed in that group is not repeated under *Not included*. The plain `release --sprint` /
+`--version` invocation adds neither.
+
+*Not included* may group tickets by reason, keys comma-separated — one line per reason, not per ticket —
+so a large window stays within the cap; every ticket is still named.

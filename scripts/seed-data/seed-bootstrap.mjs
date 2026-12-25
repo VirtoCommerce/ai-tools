@@ -73,10 +73,15 @@ const TEARDOWN_STEPS = [
   // VCST-6078 buyer dashboard: its own AGENT-TEST-BD buyers, orgs, orders and layout preferences (+ the
   // temporary XTS currency) — orders reference products + users, so it goes with the order steps.
   { name: 'buyer-dashboard', script: 'orders/seed-buyer-dashboard.mjs', args: ['--teardown'], required: false },
+  // VCST-5097 /account/orders date-filter buyer (AGENT-TEST-ODF-* orders + its personal user). Teardown only:
+  // its two days are real seed days placed one per run, so it is seeded on purpose with seed:order-date-filter.
+  { name: 'order-date-filter', script: 'orders/seed-order-date-filter.mjs', args: ['--teardown'], required: false },
   { name: 'white-labeling', script: 'white-labeling/seed-white-labeling.mjs', args: ['--teardown'] },
   { name: 'rbac', script: 'platform/seed-backoffice-rbac.mjs', args: ['--teardown'] },
   // VCST-6155 MCP back-office accounts — deletes the four AGENT-TEST-mcp-* users and the AGENT-TEST-MCP-* roles only.
   { name: 'mcp-security', script: 'platform/seed-mcp-security.mjs', args: ['--teardown'] },
+  // VCST-7086 payment-permission accounts — deletes the three AGENT-TEST-pay-* users and AGENT-TEST-Payment-* roles only.
+  { name: 'payment-security', script: 'platform/seed-payment-security.mjs', args: ['--teardown'] },
   // VCST-5886 punchout: the OWNED mapping AGENT-TEST-PO-200 + two AGENT-TEST back-office roles/accounts.
   // Before company-users, whose MULTI_ORG persona the mapping points at. Skips (exit 0) where the module is absent.
   { name: 'punchout', script: 'punchout/seed-punchout.mjs', args: ['--teardown'] },
@@ -214,6 +219,9 @@ const STEPS = [
   // VCST-6155 MCP back-office accounts (platform/mcp-security-specs.mjs). Independent; optional — skips
   // (exit 0) where the MCP / System Operations permissions are not registered.
   { name: 'mcp-security', script: 'platform/seed-mcp-security.mjs', required: false, priority: 136 },
+  // VCST-7086 payment-permission back-office accounts (platform/payment-security-specs.mjs). Independent;
+  // optional — skips (exit 0) where payment:read / payment:update are not registered.
+  { name: 'payment-security', script: 'platform/seed-payment-security.mjs', required: false, priority: 136 },
   // VCST-5886 punchout cXML fixtures — after company-users (100): the mappings point at the USER_EMAIL /
   // MULTI_ORG personas. Optional: VirtoCommerce.Punchout is deployed on vcptcore_qa1 only; elsewhere the
   // seeder prints one skip line and exits 0. Registers (never creates) the /qa-test-owned AGENT-TEST-PO-100.

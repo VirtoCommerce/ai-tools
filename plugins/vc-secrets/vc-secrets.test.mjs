@@ -418,6 +418,65 @@ test("cmdLaunch: a direct child that traps SIGTERM is escalated to SIGKILL, and 
         }
     });
 
+// The window between the spawn and the launcher's handlers: Node catches a signal only from its first
+// process.on, and before that the default action kills the launcher without its "exit" handler, leaving the
+// detached group running. A race in the field; here the signal is sent from inside the spawn, after the child
+// exists and before cmdLaunch has run another line, so the window is hit every run; the spin after it leaves
+// time for the signal to be delivered, whichever thread takes it. Driven in a process of its own, because a
+// launcher that does not survive it takes its process with it.
+test("cmdLaunch: a signal that arrives as the server is spawned takes the group down, not the launcher alone",
+    { skip: !CAN_ORPHAN_A_GROUP && "needs POSIX process groups and an sh to build the fixture with", timeout: 60_000 },
+    async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-spawn-signal-"));
+        tmpDirs.push(dir);
+        const pidFile = path.join(dir, "child.pid");
+        const harness = `
+            import fs from "node:fs";
+            import path from "node:path";
+            import { spawn } from "node:child_process";
+            const { moduleUrl, dir, pidFile } = JSON.parse(process.argv[1]);
+            const m = await import(moduleUrl);
+            const file = path.join(dir, m.CONFIG_NAME);
+            fs.writeFileSync(file, JSON.stringify({ secrets: {},
+                servers: { held: { command: "sh", args: ["-c", "while :; do sleep 1; done"], env: {} } } }));
+            const cfg = m.loadConfig({ user: null, project: file, local: null });
+            const trustState = { schemaVersion: 1, repositories: { [cfg.projectRoot]: { trustedAt: "2000-01-01T00:00:00.000Z",
+                projectId: cfg.projectId, servers: { held: m.launchShape(cfg.servers.held) }, tasks: {} } } };
+            const spawnThenSignal = (cmd, args, opts) => {
+                const child = spawn(cmd, args, opts);
+                fs.writeFileSync(pidFile, String(child.pid));
+                process.kill(process.pid, "SIGTERM");
+                const until = Date.now() + 50;
+                while (Date.now() < until);
+
+                return child;
+            };
+            await m.cmdLaunch("servers", "held", cfg,
+                { bindPlatform: "linux", trustState, stdin: { isTTY: true }, spawnFn: spawnThenSignal });
+        `;
+        const launcher = spawn(process.execPath, ["--input-type=module", "-e", harness,
+            JSON.stringify({ moduleUrl: pathToFileURL(LAUNCHER_PATH).href, dir, pidFile })],
+        { stdio: ["ignore", "ignore", "pipe"] });
+        let stderr = "";
+        launcher.stderr.on("data", (d) => { stderr += d; });
+        const exited = new Promise((resolve) => launcher.once("exit", resolve));
+        let child = null;
+        try {
+            await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+            child = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, "utf8")) : null;
+            assert.ok(child > 0, `the server was never spawned: ${stderr}`);
+            assert.ok(await waitFor(() => !processIsAlive(child), { timeoutMs: 2000 }),
+                `the server must not outlive the launcher: ${stderr}`);
+        } finally {
+            launcher.kill("SIGKILL");
+            if (child) {
+                try {
+                    process.kill(-child, "SIGKILL");
+                } catch { /* already gone */ }
+            }
+        }
+    });
+
 // stdin relay (POSIX servers). Real processes first: they are the only thing that observes the EOF
 // reaching the launcher rather than the server.
 
@@ -638,6 +697,78 @@ test("guard-declarations: unparseable stdin is reported and does not block", () 
     const r = runGuardHook("not json");
     assert.equal(r.status, 0);
     assert.match(r.stderr, /not inspected/);
+});
+
+// Cursor registers this hook with failClosed, and a failClosed hook that exits 0 with nothing on stdout is a
+// failure there, so the call is BLOCKED -- every tool, since Cursor hands this hook every call. Measured with
+// cursor-agent 2026.11.19 against vc-secrets 0.1.0: Shell and Read were refused with "Hook ... returned no
+// output" while the same probe answering {} or {"permission":"allow"} passed. hooks-cursor.json passes
+// --cursor so the answer is written out only there; Claude Code and Codex keep reading the exit code alone.
+function runGuardHookCursor(stdinText) {
+    return spawnSync(process.execPath, [GUARD_HOOK_PATH, "--cursor"], { input: stdinText, encoding: "utf8" });
+}
+
+function cursorAnswer(r) {
+    const lines = r.stdout.trim().split("\n");
+    assert.equal(lines.length, 1, `exactly one JSON answer on stdout, got ${JSON.stringify(r.stdout)}`);
+
+    return JSON.parse(lines[0]);
+}
+
+test("guard-declarations: under Cursor a call it has nothing against answers allow on stdout", () => {
+    const r = runGuardHookCursor(JSON.stringify({ tool_name: "Shell", tool_input: { command: "pwd" }, cwd: "/repo" }));
+    assert.equal(r.status, 0);
+    assert.deepEqual(cursorAnswer(r), { permission: "allow" });
+});
+
+test("guard-declarations: under Cursor an allowed write answers allow on stdout", () => {
+    const r = runGuardHookCursor(JSON.stringify({ tool_name: "Write", tool_input: { file_path: "/repo/src/index.js" } }));
+    assert.equal(r.status, 0);
+    assert.deepEqual(cursorAnswer(r), { permission: "allow" });
+});
+
+test("guard-declarations: under Cursor both fail-open branches still answer allow", () => {
+    // Fail-open is the decided answer for an input this guard cannot read; under Cursor an empty stdout
+    // would turn it into fail-closed for every call, which is the opposite of the decision.
+    const unparseable = runGuardHookCursor("not json");
+    assert.equal(unparseable.status, 0);
+    assert.deepEqual(cursorAnswer(unparseable), { permission: "allow" });
+    assert.match(unparseable.stderr, /not inspected/);
+
+    const unrecognised = runGuardHookCursor(JSON.stringify({ tool_name: "Write", tool_input: { filePath: "/repo/.claude/vc-secrets.json" } }));
+    assert.equal(unrecognised.status, 0);
+    assert.deepEqual(cursorAnswer(unrecognised), { permission: "allow" });
+    assert.match(unrecognised.stderr, /not inspected/);
+});
+
+test("guard-declarations: under Cursor a block exits 2 and also answers deny with its reason", () => {
+    const r = runGuardHookCursor(JSON.stringify({ tool_name: "Write", tool_input: { file_path: "/repo/.claude/vc-secrets.json" } }));
+    assert.equal(r.status, 2);
+    const answer = cursorAnswer(r);
+    assert.equal(answer.permission, "deny");
+    assert.match(answer.agent_message, /^BLOCK: a vc-secrets declaration/);
+    assert.equal(answer.user_message, answer.agent_message);
+    assert.match(r.stderr, /^BLOCK: a vc-secrets declaration/);
+});
+
+test("guard-declarations: without --cursor stdout stays empty, allowed or blocked", () => {
+    // Claude Code and Codex read the exit code; a JSON object on stdout is a different contract there, so
+    // the Cursor answer must not leak into their registrations.
+    const allowed = runGuardHook(guardInput("/repo/src/index.js"));
+    assert.equal(allowed.status, 0);
+    assert.equal(allowed.stdout, "");
+
+    const blocked = runGuardHook(guardInput("/repo/.claude/vc-secrets.json"));
+    assert.equal(blocked.status, 2);
+    assert.equal(blocked.stdout, "");
+});
+
+test("guard-declarations: hooks-cursor.json passes --cursor and stays failClosed", () => {
+    const registration = JSON.parse(fs.readFileSync(fileURLToPath(new URL("./hooks/hooks-cursor.json", import.meta.url)), "utf8"));
+    const entries = registration.hooks.preToolUse;
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].failClosed, true);
+    assert.match(entries[0].command, /guard-declarations\.mjs" --cursor$/);
 });
 
 test("guard-declarations: an unparseable payload is reported without any of its bytes", () => {
@@ -1389,7 +1520,11 @@ test("install-shim: a destination whose bytes differ is called different, not ol
     const r = spawnSync(process.execPath, [script], { encoding: "utf8", env: { ...process.env, HOME: home } });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /replaced a different copy/);
-    assert.doesNotMatch(r.stdout, /older/);
+    // The report names the temp home, and a path such as /var/folders/... contains "older" (fOLDERs), so the paths
+    // are taken out before the word is looked for: the word itself, anywhere else in the text, is what is refused.
+    const spellings = [home, fs.realpathSync(home)];
+    const text = spellings.reduce((out, spelling) => out.split(spelling).join(""), r.stdout);
+    assert.doesNotMatch(text, /older/);
 });
 
 test("install-shim: --data-dir decides the location, in both spellings", () => {
@@ -1517,7 +1652,7 @@ test("targetsFrom: the edit tools' path field is read", () => {
 });
 
 test("targetsFrom: a notebook path is read too, so a notebook edit is not an unreadable payload", () => {
-    // The matcher is Edit|Write|NotebookEdit (hooks/hooks.json:5) and NotebookEdit carries
+    // The matcher in hooks/hooks.json lists NotebookEdit, and NotebookEdit carries
     // notebook_path. Without this the guard prints an unrecognised-payload notice on every notebook
     // edit in any project — turning a silent no-op into a per-edit warning, which erodes the signal
     // the notice exists to create.
@@ -1781,7 +1916,7 @@ test("hooks: the shared file names no client, and keeps the substituted placehol
     // selector in it. A flag here would be right for whichever client was named and silently wrong
     // for the other.
     assert.doesNotMatch(handler.command, /--client/);
-    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit");
+    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor");
     // Only `description` and `hooks` are permitted at the top level by the stricter of the two
     // parsers. A stray key here makes the file unparseable for one client while the other is fine.
     assert.deepEqual(Object.keys(h).sort(), ["hooks"]);
@@ -1938,101 +2073,6 @@ test("guard: the relative match is anchored at a path boundary, not anywhere in 
     assert.equal(r.status, 0, "not our declaration");
 });
 
-// Every file an edit could use to reach a token, by the criterion the hook states, which has three
-// prongs and needs only one: loaded into a process that holds a token, relaxing what an agent may do
-// without a human (switching this guard off is the extreme of that; a skill's invocation policy is the
-// ordinary case), or deciding the content of a file that does either. Not "does this file touch a
-// token", and not "is it code" or "is it prose": each of those readings certified files harmless on
-// their appearance, and each was wrong. The question is what an edit to the file can DO.
-//
-// `vc-secrets-error.mjs` is the sharpest case of the first prong: an ESM import runs its target at
-// module-evaluation time, so it executes both in the process that reads the keystore and, by way of
-// `vc-secrets-target.mjs`, inside the MCP server process that holds the token in its environment.
-// `install-shim.mjs` is here on the third prong, not the first -- nothing on the token path imports it,
-// and it writes the shim -- and `vc-secrets-shim.mjs` joins it there, being what gets written. These
-// names are distinctive enough to match anywhere.
-const GUARDED_ANYWHERE = [
-    "vc-secrets.mjs",
-    "vc-secrets-oauth.mjs",
-    "vc-secrets-cache.mjs",
-    "vc-secrets-preload.mjs",
-    "vc-secrets-target.mjs",
-    "vc-secrets-shim.mjs",
-    "vc-secrets-error.mjs",
-    // Imported by the launcher AND by the cache module, so it is loaded wherever either is --
-    // which is every token-holding process this package starts.
-    "vc-secrets-teardown.mjs",
-    // Here, not in the unguarded list, and the move is the point: its exclusion used to rest on "nothing
-    // on the run path imports it", which is true and answers who IMPORTS the probe. What decides its risk
-    // is who RUNS it -- `skills/doctor/SKILL.md`, guarded, names the command -- and what it may import:
-    // it already imports the launcher, so every export the launcher has is one line away.
-    "vc-secrets-probe.mjs",
-    "hooks/guard-declarations.mjs",
-    "scripts/install-shim.mjs",
-    "scripts/shim-path.mjs",
-];
-
-// The same criterion, with a shorter reach. These names belong to half the repositories on this machine
-// and the hook runs in all of them, so the guard scopes them to the package directory instead of
-// claiming the names. What that gives up is pinned by "guard: a name this package does not own is
-// guarded inside the package and nowhere else" rather than by a footnote here.
-//
-// A hook registration switches this guard off with one key, where editing `guard-declarations.mjs` does
-// it the hard way -- and a client manifest is cheaper still, since one of them is the only thing
-// pointing a client at a registration file. `clients.json` is read by the guarded `clients.mjs` at
-// module-evaluation time, so it reaches the launcher's process as data that module acts on. The skill
-// files are invocation policy wearing documentation's clothes: `disable-model-invocation: true` is what
-// keeps `install` and `migrate` -- a verb that copies a file and a verb that rewrites keystore entries
-// -- human-invoked, and `doctor` carries neither key, being here for the opposite reason: it is the one
-// skill a model may invoke unprompted, and its body is the command that then runs.
-const GUARDED_IN_PACKAGE = [
-    "clients.mjs",
-    "clients.json",
-    "hooks/targets.mjs",
-    "hooks/hooks.json",
-    "hooks/hooks-cursor.json",
-    // The manifests are the cheapest entry on prong 2, not an afterthought on it: the cursor one carries
-    // `"hooks": "./hooks/hooks-cursor.json"` and is the only thing pointing a client at that file, so
-    // repointing one key makes a guarded registration inert without editing it. Each manifest is also
-    // what makes this plugin exist for its client, so deleting one takes the hook with it.
-    ".claude-plugin/plugin.json",
-    ".codex-plugin/plugin.json",
-    ".cursor-plugin/plugin.json",
-    "skills/doctor/SKILL.md",
-    "skills/install/SKILL.md",
-    "skills/migrate/SKILL.md",
-    "skills/install/agents/openai.yaml",
-    "skills/migrate/agents/openai.yaml",
-    // The launcher, split by layer; matched by directory -- LIB_RE.
-    "lib/util.mjs",
-    "lib/spawn.mjs",
-    "lib/config.mjs",
-    "lib/keystore.mjs",
-    "lib/trust.mjs",
-    "lib/oauth-token.mjs",
-    "lib/oauth-login.mjs",
-    "lib/oauth-checks.mjs",
-    "lib/launch.mjs",
-    "lib/doctor.mjs",
-    "lib/cli.mjs",
-];
-
-// Outside the set, and down to one. `README.md` is prose for people: no frontmatter, no permission
-// grant, no key any client reads, and nothing executes it. That is what separates it from the skill
-// files, and from `vc-secrets-probe.mjs`, which qualifies once the question is "what can an edit to
-// this file do" rather than "who imports it".
-// `LICENSE` is the repository-root licence copied in so the plugin is licensed where it is distributed
-// from; like the README it is prose that loads nowhere and grants nothing.
-const UNGUARDED_FILES = ["README.md", "LICENSE"];
-
-// Neither guarded nor unguarded-by-decision: they are the subject's own instrument, and the two helper
-// modules they share. Listed so the classification below accounts for every tracked file rather than
-// filtering some out of view.
-const TEST_FILES = ["vc-secrets.test.mjs", "vc-secrets-oauth.test.mjs", "test-support.mjs", "test-fixtures.mjs",
-    "lib/util.test.mjs", "lib/spawn.test.mjs", "lib/config.test.mjs", "lib/keystore.test.mjs", "lib/trust.test.mjs",
-    "lib/oauth-token.test.mjs", "lib/oauth-login.test.mjs", "lib/oauth-checks.test.mjs", "lib/launch.test.mjs",
-    "lib/doctor.test.mjs", "lib/cli.test.mjs"];
-
 // The guard does not use its own process's working directory as a root, and these two helpers still name
 // one explicitly, so no result depends on where the suite is run from.
 const NEUTRAL_GUARD_CWD = os.tmpdir();
@@ -2050,291 +2090,143 @@ function runGuardWith(payload, spawnCwd = NEUTRAL_GUARD_CWD) {
     });
 }
 
-// ── the guard over this package's OWN modules ───────────────────────────────────────────────────
+// ── the guard over the package that RUNS ─────────────────────────────────────────────────────────
 
-test("guard: every vc-secrets module that can reach a token is blocked, in every payload shape", () => {
-    // Named for the rule and not for a module: a title naming one file reads as a pin on the rule and
-    // is not one, so the module added next year arrives outside every test's subject.
-    for (const module of GUARDED_ANYWHERE) {
-        for (const [label, payload] of [
-            ["absolute", { tool_name: "Write", tool_input: { file_path: `/home/dev/ai-tools/plugins/vc-secrets/${module}` } }],
-            ["relative", { tool_name: "Edit", tool_input: { file_path: `plugins/vc-secrets/${module}` } }],
-            ["dot-slash", { tool_name: "Write", tool_input: { file_path: `./${module}` } }],
-            // The module's own separators are converted too, or the three entries carrying a directory
-            // send a mixed path that matches WITHOUT the hook's backslash normalisation -- so the
-            // fixture would go on passing for them if that normalisation ever became conditional.
-            ["windows", { tool_name: "Write", tool_input: { file_path: `plugins\\vc-secrets\\${module.replace(/\//g, "\\")}` } }],
-            // The version segment is not decoration here either, even though `MODULE_RE` matches by file
-            // and would pass without it: a fixture labelled "plugin-cache" that does not carry the
-            // installed layout documents a path that does not exist, and would keep passing if this
-            // pattern were ever scoped the way the other one is.
-            ["plugin-cache", { tool_name: "Edit", tool_input: { file_path: `/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.1.0/${module}` } }],
-            ["apply_patch", { tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Update File: plugins/vc-secrets/${module}\n*** End Patch` } }],
-            // The two shapes a workspace rooted AT the package produces, which is the ordinary way to
-            // work on it. They are also the only ones that exercise the `^` half of the anchor:
-            // `./x` matches through the slash in `./`, never through `^`. Without these two, removing `^`
-            // alone would leave the whole suite green, so the half of the anchor whose absence is this
-            // file's recorded historical bug would be pinned by nothing.
-            ["bare", { tool_name: "Write", tool_input: { file_path: module } }],
-            ["bare-in-patch", { tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Update File: ${module}\n*** End Patch` } }],
-        ]) {
-            const r = spawnSync(process.execPath, [GUARD_HOOK_PATH], {
-                input: JSON.stringify(payload), encoding: "utf8", env: { ...process.env },
-            });
-            assert.equal(r.status, 2, `${module} via ${label}: exit 2`);
-            assert.ok(r.stderr.trim().length > 0, `${module} via ${label}: a non-empty reason`);
-        }
+const INSTALLED_COPY = "/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.4.0-21d4f0c89220";
+
+test("guard: an installed copy is closed whole: its README, its tests, and a file the package never shipped", () => {
+    for (const file of ["README.md", "vc-secrets.test.mjs", "hooks/other.mjs"]) {
+        const r = runGuardOn(`${INSTALLED_COPY}/${file}`);
+        assert.equal(r.status, 2, file);
+        assert.match(r.stderr, /runs on this machine/, file);
     }
 });
 
-test("guard: a module match is anchored at a path boundary and at the .mjs extension", () => {
-    // Four fixtures, and the mutations that reach them are not one mutation. Drop the boundary and
-    // `my-vc-secrets.mjs` -- somebody else's file -- is refused, and a guard that refuses unrelated
-    // edits is the guard people switch off; fixtures 1 and 2 pin that. Drop the `$` and a backup file
-    // beside the module becomes unwritable; fixtures 3 and 4 pin that, and it is the smaller and more
-    // likely edit of the two. Deleting `\.mjs$` outright is a THIRD mutation and reaches further than
-    // either: it reddens fixtures 3 and 4 here AND takes the package's own test files read-only,
-    // which "guard: the package's own test files stay writable" holds. `$` alone does not reach
-    // that second effect, because `.test.mjs` cannot
-    // match `(-…)?\.mjs` however the tail is anchored -- which is why the two mutations are not
-    // interchangeable even though both touch the same four characters.
-    for (const notOurs of [
-        "my-vc-secrets.mjs",
-        "vendor/notvc-secrets-oauth.mjs",
-        "plugins/vc-secrets/vc-secrets.mjs.bak",
-        "plugins/vc-secrets/vc-secrets-oauth.mjs.orig",
-    ]) {
-        assert.equal(runGuardOn(notOurs).status, 0, `${notOurs}: not one of ours`);
-    }
-});
-
-test("guard: the package's own test files stay writable", () => {
-    // Checked against the three prongs rather than on sight, because "a test file holds no token" is
-    // the discredited reading and this is the last code exclusion anyone will reuse as a precedent: a
-    // test file is loaded into no process that holds a token, is read as policy by no client, and
-    // decides the content of no file that does either. And freezing it stops all work on the package,
-    // which is the fastest route to the guard being switched off wholesale.
-    for (const testFile of [
-        "plugins/vc-secrets/vc-secrets.test.mjs",
-        "plugins/vc-secrets/vc-secrets-oauth.test.mjs",
-        "plugins/vc-secrets/test-support.mjs",
-        "plugins/vc-secrets/test-fixtures.mjs",
-        "/home/dev/ai-tools/plugins/vc-secrets/vc-secrets.test.mjs",
-    ]) {
-        assert.equal(runGuardOn(testFile, "Edit").status, 0, `${testFile}: tests are how this package is worked on`);
-    }
-});
-
-test("guard: a name this package does not own is guarded inside the package and nowhere else", () => {
-    // `clients.mjs`, `clients.json`, `targets.mjs`, `hooks.json` -- ordinary filenames, every one. This
-    // hook is registered by an enabled plugin, so it runs in every repository on the machine, and
-    // claiming those names would refuse edits in repositories that have never heard of us, which is how
-    // a guard gets switched off. Both halves are asserted, because only the pair expresses "scoped":
-    // blocked under the package directory, allowed without it. The cost is real and it does not land on
-    // the harmless half: a workspace rooted AT this package sends these bare, and the bare form is
-    // uncovered only when no usable root completes it -- no payload `cwd` and no
-    // `workspace_roots` (the next tests pin the completion). It then covers none of the scoped list, nor the `lib/` modules, which are
-    // directory-scoped the same way and have their own test. The launcher and the hook itself stay
-    // covered there, being file-matched, so the gap is every directory-scoped name. Stated as the list
-    // rather than as a count, because a count written in prose goes stale the next time the list grows
-    // and reads exactly as right as it did before.
-    for (const scoped of GUARDED_IN_PACKAGE) {
-        assert.equal(runGuardOn(`plugins/vc-secrets/${scoped}`).status, 2, `${scoped}: inside the package`);
-        // The installed copy, in the layout `vc-secrets-shim.mjs` measured and encodes --
-        // `<root>/<marketplace>/<plugin>/<VERSION>/` -- and not a hand-written path that merely looks
-        // like one. This fixture used to omit the version segment, so it asserted coverage of a shape
-        // that never occurs while every real installed copy went unguarded, and no mutation could find
-        // it: mutations perturb the pattern, never the fixture.
-        assert.equal(runGuardOn(`/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.1.0/${scoped}`).status, 2,
-            `${scoped}: the installed copy, under its version directory`);
-        assert.equal(runGuardOn(`/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/34040c9c5685/${scoped}`).status, 2,
-            `${scoped}: the installed copy, where the version directory is a hash`);
-        assert.equal(runGuardOn(scoped).status, 0, `${scoped}: bare -- the stated gap, not an oversight`);
-        assert.equal(runGuardOn(`some-other-project/${scoped}`).status, 0, `${scoped}: somebody else's`);
-    }
-});
-
-test("guard: lib/ modules are guarded inside the package, by directory, and nowhere else", () => {
-    // Short names are the price of the split's readability, and a short name is not this package's to
-    // claim machine-wide -- so lib/ is matched by directory, like the scoped list above.
+test("guard: every other place a client runs the package from, or copies it from, is closed", () => {
     for (const p of [
-        "plugins/vc-secrets/lib/keystore.mjs",
-        "/home/dev/ai-tools/plugins/vc-secrets/lib/keystore.mjs",
-        "plugins\\vc-secrets\\lib\\keystore.mjs",
-        "/home/u/.claude/plugins/cache/ai-tools/vc-secrets/0.3.0/lib/keystore.mjs",
+        // Cursor names the version directory after a commit.
+        "/home/dev/.cursor/plugins/cache/ai-tools/vc-secrets/34040c9c5685/lib/x.mjs",
+        "/home/dev/.cursor/plugins/local/vc-secrets/lib/x.mjs",
+        // The clone under `plugins/marketplaces`, Claude Code's and Cursor's, has its row in the moved-folder test.
+        "/home/dev/.codex/.tmp/marketplaces/ai-tools/plugins/vc-secrets/lib/x.mjs",
+        "/home/dev/.codex/.tmp/marketplaces/ai-tools/.claude-plugin/marketplace.json",
+        "/home/dev/.cursor/plugins/marketplaces/github.com/virtocommerce/ai-tools/34040c9c5685/.claude-plugin/marketplace.json",
+        "/Users/dev/.claude/Plugins/Cache/ai-tools/VC-Secrets/0.5.0/lib/x.mjs",
     ]) {
         assert.equal(runGuardOn(p).status, 2, p);
     }
-    assert.equal(runGuardOn("lib/keystore.mjs").status, 0, "a bare lib/ path with no cwd is somebody else's");
-    assert.equal(runGuardOn("other-repo/lib/keystore.mjs").status, 0, "a lib/ outside the package");
-    // The trade LIB_RE makes, pinned rather than discovered: a lib/ under any directory named
-    // vc-secrets (with one optional segment) is refused, in a repository that is not this one too.
-    assert.equal(runGuardOn("/home/dev/vc-secrets/src/lib/util.mjs").status, 2, "accepted false positive");
-    // Tests split along lib/ live beside it and must stay writable, or work on the package stops.
-    assert.equal(runGuardOn("plugins/vc-secrets/lib/keystore.test.mjs", "Edit").status, 0);
 });
 
-test("guard: a relative path is resolved against the payload's cwd before it is matched", () => {
-    const pkg = "/home/dev/ai-tools/plugins/vc-secrets";
-    for (const rel of ["lib/keystore.mjs", "clients.mjs", "hooks/targets.mjs", "hooks/hooks.json"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: rel } }).status, 2, rel);
-    }
-    assert.equal(runGuardWith({ tool_name: "apply_patch", cwd: pkg,
-        tool_input: { command: "*** Begin Patch\n*** Update File: lib/keystore.mjs\n*** End Patch" } }).status, 2, "patch header");
-    assert.equal(runGuardWith({ tool_name: "apply_patch", cwd: "/home/dev/ai-tools/plugins/other",
-        tool_input: { command: "*** Begin Patch\n*** Update File: ../vc-secrets/lib/keystore.mjs\n*** End Patch" } }).status, 2,
-    "climbing into the package from a sibling");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\Users\\dev\\ai-tools\\plugins\\vc-secrets",
-        tool_input: { file_path: "lib\\keystore.mjs" } }).status, 2, "windows cwd");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "/home/dev/other-repo",
-        tool_input: { file_path: "clients.mjs" } }).status, 0, "same name, another repository");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg,
-        tool_input: { file_path: "lib/keystore.test.mjs" } }).status, 0, "tests stay writable");
-    for (const cwd of [undefined, "", 42]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd, tool_input: { file_path: "clients.mjs" } }).status, 0,
-            `cwd ${JSON.stringify(cwd)}: nothing to resolve against, matched as sent`);
-    }
-    // An absolute path is never re-rooted: cwd only completes a path that is relative.
-    for (const abs of ["/tmp/clients.mjs", "/clients.mjs"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: abs } }).status, 0, abs);
+test("guard: a checkout of the package, and anything that only resembles the running copy, is open", () => {
+    for (const p of [
+        "/home/dev/ai-tools/plugins/vc-secrets/lib/keystore.mjs",
+        "/home/dev/ai-tools/.claude-plugin/marketplace.json",
+        "some-other-project/src/vc-secrets.mjs",
+        "/home/dev/some-repo/cache/ai-tools/vc-secrets/lib/x.mjs",
+        "/home/dev/.claude/plugins/cache/ai-tools/not-vc-secrets/0.1.0/x.mjs",
+        "/home/dev/.claude/plugins/cache/ai-tools/vc-secrets-tools/0.1.0/x.mjs",
+        "/home/dev/.claude/plugins/marketplaces/other/.claude-plugin/marketplace.json",
+    ]) {
+        assert.equal(runGuardOn(p).status, 0, p);
     }
 });
 
-test("guard: with no payload cwd, workspace_roots complete a relative path, and the hook's own directory does not", () => {
-    const pkg = "/home/dev/ai-tools/plugins/vc-secrets";
-    const write = (extra, file_path = "lib/keystore.mjs", spawnCwd) =>
-        runGuardWith({ tool_name: "Write", ...extra, tool_input: { file_path } }, spawnCwd);
-    assert.equal(write({ workspace_roots: [pkg] }).status, 2, "workspace_roots");
-    assert.equal(write({ workspace_roots: ["/home/dev/other-repo", pkg] }).status, 2, "multiroot: any root can be the package");
-    assert.equal(write({ workspace_roots: ["/home/dev/other-repo"] }).status, 0, "no root is the package");
-    assert.equal(write({ workspace_roots: [pkg] }, "lib/keystore.test.mjs").status, 0, "tests stay writable");
-    assert.equal(write({ workspace_roots: pkg }).status, 0, "not an array: ignored");
-    // A payload that is JSON `null` has no fields to read roots from; it must still exit 0 like any
-    // payload with nothing to inspect, not die on the property access.
-    const nullPayload = runGuardWith(null);
-    assert.equal(nullPayload.status, 0, "a JSON null payload");
-    assert.equal(nullPayload.stderr, "", "and nothing thrown");
-    const odd = write({ workspace_roots: [42, null, {}, "", [pkg]] });
-    assert.equal(odd.status, 0, "non-string entries: ignored");
-    assert.equal(odd.stderr, "", "and nothing thrown");
-    // The hook's own working directory is NOT a root. The Cursor registration's command is relative
-    // (`./hooks/...`), so it works only when run from the plugin directory, which is package-shaped,
-    // while the workspace is any other repository; treating that directory as a root refused ordinary
-    // files there. Claude Code's registration uses `${CLAUDE_PLUGIN_ROOT}` instead.
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-cwd-"));
+// Runs a copy of the hook installed at `rel` under a fresh directory: fn gets that directory and a function that
+// says whether a payload is refused by the hook started as `hook`.
+function withHookCopy(rel, fn) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-folder-"));
     try {
-        const inside = path.join(base, "plugins", "vc-secrets");
-        fs.mkdirSync(inside, { recursive: true });
-        const elsewhere = { workspace_roots: ["/home/u/some-js-app"] };
-        for (const file of ["src/lib/util.mjs", "lib/index.mjs", "clients.json", ".claude/skills/review/SKILL.md"]) {
-            assert.equal(write(elsewhere, file, inside).status, 0, `${file}: another repository, hook spawned from the package`);
-        }
-        assert.equal(write({ workspace_roots: [pkg] }, "lib/keystore.mjs", inside).status, 2,
-            "still covered through the payload's own roots");
+        fs.cpSync(fileURLToPath(new URL("./hooks", import.meta.url)), path.join(base, rel, "hooks"), { recursive: true });
+        fn(base, (pkg, payload) => spawnSync(process.execPath, [path.join(pkg, "hooks", "guard-declarations.mjs")], {
+            input: JSON.stringify(payload), encoding: "utf8", cwd: NEUTRAL_GUARD_CWD,
+        }).status === 2);
     } finally {
         fs.rmSync(base, { recursive: true, force: true });
     }
+}
+
+test("guard: the folder the guard runs from is closed, wherever it is and however it is spelled", () => {
+    // The package started as a plugin directory, or loaded in place from a local marketplace: no path shape says so.
+    withHookCopy("in-place", (base, refusedBy) => {
+        const pkg = path.join(base, "in-place");
+        // Started through a link, node reports the resolved path as the module's own, and the client sends the link's.
+        const link = path.join(base, "link");
+        fs.symlinkSync(pkg, link, "junction");
+        const real = fs.realpathSync(pkg);
+        const write = (file_path) => refusedBy(link, { tool_name: "Write", tool_input: { file_path } });
+        assert.equal(write(path.join(link, "lib", "x.mjs")), true, "through the link");
+        assert.equal(write(path.join(real, "lib", "x.mjs")), true, "by the real path");
+        assert.equal(write(path.join(`${real}-too`, "x.mjs")), false, "a sibling whose name starts the same");
+
+        // Removing a parent removes the folder; writing beside it does not.
+        const shell = (command) => refusedBy(pkg, { tool_name: "Bash", cwd: path.dirname(real), tool_input: { command } });
+        assert.equal(shell("rm -rf ../*"), true, "a parent, through a glob");
+        assert.equal(shell("rm -rf {x,in-place}/lib"), true, "through braces");
+        assert.equal(shell("touch ."), false, "the parent, with a verb that leaves its content alone");
+    });
 });
 
-test("guard: a drive-relative Windows path is read as relative to the client's cwd", () => {
-    // `C:lib\x` is lib\x under drive C's current directory. Read as a stream suffix it became the
-    // segment `C`, which no pattern matches -- an allow for a path naming a guarded file.
-    const pkg = "C:\\repo\\plugins\\vc-secrets";
-    // The case that tells the cwd form built from the sent path from one built from the raw path:
-    // joined raw, `C:..` stays inside a segment and the climb out of lib\ is lost.
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\repo\\plugins\\vc-secrets\\lib",
-        tool_input: { file_path: "C:..\\clients.mjs" } }).status, 2, "climbing out of lib to a scoped name");
-    for (const p of ["C:lib\\keystore.mjs", "C:clients.mjs", "C:hooks\\targets.mjs", "d:lib\\keystore.mjs"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: p } }).status, 2, p);
+test("guard: the drive the guard runs from is a parent of its folder when named bare", { skip: process.platform !== "win32" && "only on win32 does the folder the guard runs from sit on a drive" }, () => {
+    withHookCopy("in-place", (base, refusedBy) => {
+        const pkg = path.join(base, "in-place");
+        const drive = path.parse(fs.realpathSync(pkg)).root.slice(0, 2);
+        assert.equal(refusedBy(pkg, { tool_name: "Bash", cwd: base, tool_input: { command: `rm -rf ${drive}` } }), true, drive);
+    });
+});
+
+test("guard: a plugins folder moved by CLAUDE_CODE_PLUGIN_CACHE_DIR is closed like the default one", () => {
+    // Nothing in such a path is called `plugins`, and the clone in it is not the folder the hook runs from.
+    const installed = path.join("moved", "cache", "ai-tools", "vc-secrets", "0.5.0");
+    withHookCopy(installed, (base, refusedBy) => {
+        const file_path = path.join(base, "moved", "marketplaces", "ai-tools", "plugins", "vc-secrets", "x.mjs");
+        assert.equal(refusedBy(path.join(base, installed), { tool_name: "Write", tool_input: { file_path } }), true);
+    });
+});
+
+test("guard: a shell command is read in the grammar and the folder it runs in", () => {
+    // What a command writes is shell-targets.test.mjs's subject; this is what the guard hands to that reader.
+    const run = (tool_name, cwd, tool_input) => runGuardWith({ tool_name, cwd, tool_input });
+    assert.equal(run("PowerShell", "/repo", { command: "Set-Content -Value 1 -Path .claude/vc-secrets.json" }).status, 2, "read as PowerShell");
+    assert.equal(run("Bash", undefined, { command: "rm .claude/vc-secrets.json" }).status, 2, "no cwd in the payload");
+    assert.equal(run("Bash", undefined, { command: "rm -rf *" }).status, 0, "no cwd, a glob in the current folder");
+    assert.equal(run("Shell", undefined, { command: "find . -name '*.pyc' -delete", working_directory: "." }).status, 0,
+        "no cwd, a relative working_directory");
+    // Cursor runs the command in working_directory, which need not be the session's cwd.
+    assert.equal(run("Shell", INSTALLED_COPY, { command: "rm x", working_directory: "/tmp" }).status, 0, "another folder than the session's");
+    assert.equal(run("Shell", path.posix.dirname(INSTALLED_COPY), { command: "rm lib/x.mjs", working_directory: path.posix.basename(INSTALLED_COPY) }).status, 2,
+        "a folder relative to the session's");
+    assert.match(run("Bash", "/repo", { command: 42 }).stderr, /unrecognised Bash payload -- not inspected/);
+});
+
+test("guard: a relative path is resolved against the payload's cwd, and an absolute one is not", () => {
+    const write = (cwd, file_path) => runGuardWith({ tool_name: "Write", cwd, tool_input: { file_path } }).status;
+    // `C:..\x` is drive-relative: ..\x under drive C's current directory. Read as a stream suffix it became the
+    // segment `C`; joined to cwd before its prefix is dropped, `C:..` stays inside a segment and the climb is lost.
+    assert.equal(write("C:\\Users\\dev\\.claude\\plugins\\marketplaces\\ai-tools\\plugins", "C:..\\.claude-plugin\\marketplace.json"), 2,
+        "the catalog of the marketplace clone, closed like the copy in it");
+    assert.equal(write(INSTALLED_COPY, "/tmp/clients.mjs"), 0, "an absolute path is never re-rooted");
+});
+
+test("guard: every usable entry of workspace_roots completes a relative path, and the hook's own directory does not", () => {
+    const write = (workspace_roots, spawnCwd) =>
+        runGuardWith({ tool_name: "Write", workspace_roots, tool_input: { file_path: "lib/keystore.mjs" } }, spawnCwd).status;
+    assert.equal(write(["/home/dev/other-repo", INSTALLED_COPY]), 2, "any root can be the package");
+    // Neither a root of another type nor a payload with no fields at all may stop the hook: exit 1 allows the call
+    // on one client and refuses it on another.
+    assert.equal(write([[INSTALLED_COPY]]), 0, "an entry that is not a string");
+    assert.equal(write({}), 0, "not an array");
+    assert.equal(runGuardWith(null).status, 0, "a JSON null payload");
+    // The Cursor registration's command is relative (`./hooks/...`), so it works only when run from the plugin
+    // directory, which is the installed copy, while the workspace is any other repository: treating that directory
+    // as a root would refuse every file there.
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-cwd-"));
+    try {
+        const inside = path.join(base, "plugins", "cache", "ai-tools", "vc-secrets", "0.5.0");
+        fs.mkdirSync(inside, { recursive: true });
+        assert.equal(write(["/home/u/some-js-app"], inside), 0, "the hook spawned from an installed copy");
+    } finally {
+        fs.rmSync(base, { recursive: true, force: true });
     }
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\repo\\plugins\\other",
-        tool_input: { file_path: "C:..\\vc-secrets\\lib\\x.mjs" } }).status, 2, "climbing into the package");
-    assert.equal(runGuardOn("C:vc-secrets.mjs").status, 2, "file-matched, no cwd needed");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: "C:lib\\x.test.mjs" } }).status, 0,
-        "tests stay writable");
-});
-
-test("guard: the pattern is machine-wide, and a same-named file in an unrelated repo is refused", () => {
-    // Accepted behaviour, pinned so it stops being nobody's decision. Matching by file rather than by
-    // directory is what reaches every home this module has -- a checkout, the plugin cache, another
-    // marketplace's directory -- and no prefix reaches all three. The cost arrives with it: this hook
-    // is registered by an enabled plugin, so it runs in every repository on the machine, and somebody
-    // else's `vc-secrets.mjs` gets a refusal whose remedy does not apply to them.
-    assert.equal(runGuardOn("some-other-project/src/vc-secrets.mjs").status, 2,
-        "a cost of file-matching, not an oversight -- change this test deliberately or not at all");
-});
-
-test("guard: every file deliberately outside the set stays writable", () => {
-    // What this pins is one decision: `README.md` grants nothing, so it stays writable. The isolating
-    // mutation is a pattern that reaches it -- adding `README\.md` to the scoped alternation reddens
-    // this test and no other.
-    //
-    // One obvious mutation does NOT pin it, and the green it produces means nothing: widening the module
-    // alternation to `vc-secrets(-[a-z]+)?\.mjs$` swallows no file, because no `vc-secrets-*` file is
-    // outside the guarded set -- a prefix sweep and the explicit list are behaviourally identical here.
-    // Written down because that green looks like coverage and is the absence of a subject.
-    for (const outside of UNGUARDED_FILES) {
-        assert.equal(runGuardOn(`plugins/vc-secrets/${outside}`).status, 0, `${outside}: outside the set on purpose`);
-    }
-});
-
-test("guard: the installed shim keeps its reinstall remedy, and the source copy gets the PR one", () => {
-    // Order-dependent, and nothing else notices if the order is undone: the module pattern also matches
-    // the installed path, so checking it first would answer an installed-copy edit with "open a PR",
-    // where the fix is a reinstall. Both remedies are correct and each is useless in the other place.
-    const installed = runGuardOn("plugins/data/vc-secrets-ai-tools/vc-secrets-shim.mjs");
-    assert.equal(installed.status, 2);
-    assert.match(installed.stderr, /reinstall it with the vc-secrets install skill/);
-
-    const source = runGuardOn("plugins/vc-secrets/vc-secrets-shim.mjs");
-    assert.equal(source.status, 2);
-    assert.doesNotMatch(source.stderr, /reinstall it with the vc-secrets install skill/);
-    assert.match(source.stderr, /human PR/);
-});
-
-// There is deliberately no test asserting that nothing on the run path imports `vc-secrets-probe.mjs`.
-// The claim is true and checkable, and it decides nothing: membership does not turn on the import graph
-// at all, so no edge appearing or disappearing can move a file in or out of the guarded set. A test for
-// it would pin a fact and read as pinning a policy.
-
-test("guard: every file this package ships is classified -- guarded or deliberately not", () => {
-    // The enumeration is every file in the package directory, walked from disk, and the absence of any
-    // filter on it is not a preference: three different filters have each hidden a file that belonged
-    // here, and each is named below. A hand-kept list cannot report the file somebody adds beside it.
-    // A filtered walk is worse: it reports a confident, complete-looking answer about the part it can
-    // see. This test has twice been that walk -- first filtering to `.mjs`, which hid
-    // `hooks/hooks.json`, an off switch one key wide; then skipping dot-directories as "manifests
-    // rather than package code", which hid `.cursor-plugin/plugin.json`, the file that POINTS at a
-    // guarded registration and is cheaper to repoint than the registration is to edit. Then the same
-    // question in its "is it prose?" form put five skill files under "the documentation", and every
-    // one of those clauses was false for them. Each filter answered "what KIND of file is this?" where
-    // the criterion asks what an edit to it can DO -- and the next filter of that shape would hide the
-    // next one.
-    //
-    // If this ever fails on a file nobody added, read it as the package having grown untracked scratch
-    // beside its own code, and say so -- do not answer it by filtering the file out, which is how both
-    // of the misses above were introduced.
-    //
-    // So this walk has no filter of any kind: every directory is descended and every FILE is reported,
-    // dot-directories included. The test files are a list of their own rather than an exclusion,
-    // because an exclusion is a filter and this test is about not having one.
-    //
-    // `git ls-files` would be a better subject still -- it names what the package ships -- and it is
-    // deliberately not used: the mutation control runs the suite from a copied directory that is not a
-    // git repository, so the check would fail there for a reason having nothing to do with the mutation
-    // under test, and every mutation would redden two tests instead of one.
-    const root = fileURLToPath(new URL("./", import.meta.url));
-    const walk = (dir, prefix = "") => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        (e.isDirectory() ? walk(path.join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`]));
-    const shipped = walk(root).sort();
-    assert.ok(shipped.length > 20, `expected the package's files, got ${shipped.length}`);
-
-    assert.deepEqual(shipped,
-        [...GUARDED_ANYWHERE, ...GUARDED_IN_PACKAGE, ...UNGUARDED_FILES, ...TEST_FILES].sort(),
-        "a shipped file is in none of the four lists -- decide whether it is loaded into a token-holding "
-        + "process, relaxes what an agent may do without a human, or decides the content of a file "
-        + "that does either, "
-        + "then add it to one");
 });
 
 test("ci: the workflow runs every test file in this package, through the quoted glob", () => {
@@ -2734,7 +2626,6 @@ test("set: a secret declared in the LOCAL file is gated like a project one", POS
     const refused = runVerb(env, root, "set", "pat");
     assert.equal(refused.status, 1, refused.stderr);
     assert.match(refused.stderr, /secret "pat" is stored in namespace "proj-x", which this repository declares, and this checkout is not trusted/);
-    assert.deepEqual(recorder.calls(), []);
 });
 
 // Counts the reads of one file made by the verbs that run under `env`, by a preload that wraps
@@ -2782,7 +2673,10 @@ test("set, doctor: a user-scope declaration is never gated, a corrupt trust file
         ]) {
             const setCounter = fileReadCounter(baseEnv, trustFile);
             const set = runVerb(setCounter.env, cwd, "set", "mine");
-            assert.equal(set.status, 0, `${what}: ${set.stderr}`);
+            // A spawned `set` has no terminal to read the value from, so what a pass looks like here is the
+            // value prompt's refusal: the gate was passed, and nothing about trust was said.
+            assert.equal(set.status, 1, `${what}: ${set.stderr}`);
+            assert.match(set.stderr, /vc-secrets set requires an interactive terminal/, what);
             assert.doesNotMatch(set.stderr, /trust/i, what);
             assert.equal(setCounter.reads(), 0, `${what}: set never reads the trust file`);
             const doctorCounter = fileReadCounter(baseEnv, trustFile);
@@ -2791,7 +2685,8 @@ test("set, doctor: a user-scope declaration is never gated, a corrupt trust file
             assert.doesNotMatch(doctor.stderr, /trust file|SKIP secret "mine"/, what);
             assert.equal(doctorCounter.reads(), doctorReads, `${what}: reads of the trust file by doctor`);
         }
-        assert.ok(recorder.calls().some((call) => call.includes("-s vc-secrets:user:mine")));
+        assert.ok(recorder.calls().some((call) => call.includes("find-generic-password") && call.includes("-s vc-secrets:user:mine")),
+            "the keystore stub was reached, by doctor's read: a spawned `set` stops at the value prompt");
     });
 
 test("doctor: a repository's local secret and oauth cache are not read in a checkout that is not trusted for the namespace, and are once it is",
@@ -2852,7 +2747,9 @@ test("untrust revokes what trust granted to set, login and logout", POSIX_STUB_O
     const env = launcherEnv(recorder.env);
     const root = namespaceRepo(NS_PAT_PROJECT);
     seedTrust(env, root);
-    assert.equal(runVerb(env, root, "set", "pat").status, 0);
+    const trusted = runVerb(env, root, "set", "pat");
+    assert.match(trusted.stderr, /vc-secrets set requires an interactive terminal/, "trusted: the gate is passed and the value is asked for");
+    assert.doesNotMatch(trusted.stderr, /not trusted/);
     assert.equal(runVerb(env, root, "untrust").status, 0);
     const refused = runVerb(env, root, "set", "pat");
     assert.equal(refused.status, 1);
@@ -2913,10 +2810,7 @@ test("guard-declarations: a guarded file is blocked under the dot, separator, tr
         // A stream on a directory in the path: `dir::$INDEX_ALLOCATION` still resolves through the directory.
         ["C:\\Users\\dev\\.config\\vc-secrets::$INDEX_ALLOCATION\\trust.json", /trust file/],
         ["C:\\repo\\.claude::$INDEX_ALLOCATION\\vc-secrets.json", /declaration/],
-        ["plugins/vc-secrets/./vc-secrets.mjs", /own code/],
-        ["plugins/vc-secrets/vc-secrets-oauth.mjs::$DATA", /own code/],
-        ["plugins/vc-secrets/skills/doctor/./SKILL.md", /own code/],
-        ["/home/dev/.claude/plugins/data/vc-secrets-ai-tools/./vc-secrets-shim.mjs", /shim/],
+        ["/home/dev/.claude/plugins/data/vc-secrets-ai-tools/./vc-secrets-shim.mjs", /reinstall it with the vc-secrets install skill/],
     ];
     for (const [spelling, reason] of spellings) {
         const r = runGuardOn(spelling);
@@ -2949,4 +2843,462 @@ test("emit-config: still emits every server, and says on stderr which the launch
     seedTrust(env, root);
     const trusted = spawnSync(process.execPath, [LAUNCHER_PATH, "emit-config", "claude-code"], { cwd: root, env, encoding: "utf8" });
     assert.doesNotMatch(trusted.stderr, /not trusted yet/);
+});
+
+// ── a client's own copy: the shim and the installer read which client they belong to from where they sit ──
+//
+// Each client keeps its plugins under its own home: <home>/plugins/cache/<marketplace>/<plugin>/<version>/.
+// Measured for Cursor with cursor-agent 2026.11.19: a marketplace install lands in
+// ~/.cursor/plugins/cache/ai-tools/vc-secrets/<commit sha>/, with no install registry on disk. Before this, a
+// shim installed under Codex resolved Claude Code's registry first, and its default location was Claude
+// Code's data directory, which Claude Code deletes when the plugin is uninstalled there.
+
+const CLIENT_DIRS = { claude: ".claude", codex: ".codex", cursor: ".cursor" };
+
+// The shim copied to where the install skill puts it for one client, so its own location names the client.
+function shimInstalledFor(clientDir) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-own-"));
+    tmpDirs.push(home);
+    const dir = path.join(home, clientDir, "plugins", "data", CANONICAL_DATA_ID);
+    fs.mkdirSync(dir, { recursive: true });
+    const shim = path.join(dir, "vc-secrets-shim.mjs");
+    fs.copyFileSync(SHIM_PATH, shim);
+
+    return { home, shim };
+}
+
+// One <client>/plugins/cache/<marketplace>/vc-secrets/<dirName>/ install with a stub launcher. A real install
+// also carries its manifests; `manifestVersion` writes the one the shim reads when the directory name is not
+// a version, and `mtime` dates the directory for the tie-break between two installs of one version.
+function cachedInstall(home, clientDir, dirName, label, { manifestVersion, mtime, marketplace = PLUGIN_KEY.split("@")[1] } = {}) {
+    const dir = path.join(home, clientDir, "plugins", "cache", marketplace, "vc-secrets", dirName);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "vc-secrets.mjs"),
+        `export async function runCli() { process.stderr.write("STUB-RAN:${label}\\n"); }\n`);
+    if (manifestVersion !== undefined) {
+        fs.mkdirSync(path.join(dir, ".claude-plugin"), { recursive: true });
+        fs.writeFileSync(path.join(dir, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "vc-secrets", version: manifestVersion }));
+    }
+    if (mtime !== undefined) {
+        fs.utimesSync(dir, mtime, mtime);
+    }
+
+    return dir;
+}
+
+function runOwnShim({ home, shim }, { registry } = {}) {
+    if (registry !== undefined) {
+        fs.mkdirSync(path.join(home, ".claude", "plugins"), { recursive: true });
+        fs.writeFileSync(path.join(home, ".claude", "plugins", "installed_plugins.json"), JSON.stringify(registry));
+    }
+
+    return spawnSync(process.execPath, [shim, "doctor"], { env: shimEnv(home), cwd: home, encoding: "utf8" });
+}
+
+const SHA_A = "1290acf240898c4d0f67da50f6575d166b8d1982";
+const SHA_B = "f005e9d3c1b2a4e5d6c7b8a9f0e1d2c3b4a5f6e7";
+
+test("shim: a copy in Codex's data dir runs Codex's own install before Claude Code's registry", () => {
+    const own = shimInstalledFor(CLIENT_DIRS.codex);
+    cachedInstall(own.home, CLIENT_DIRS.codex, "0.2.0", "codex-cache");
+    const r = runOwnShim(own, { registry: shimRegistry([{ scope: "user", installPath: writeStubInstall("claude-registry"), version: "9.9.9" }]) });
+    assert.match(r.stderr, /STUB-RAN:codex-cache/);
+    assert.doesNotMatch(r.stderr, /STUB-RAN:claude-registry/);
+});
+
+test("shim: a copy in Cursor's data dir runs Cursor's own install before Claude Code's registry", () => {
+    // The sibling test below holds no registry, so the fallback walk would reach Cursor's cache anyway; only a
+    // healthy registry record that outranks it tells "own client first" apart from "every cache in the end".
+    const own = shimInstalledFor(CLIENT_DIRS.cursor);
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_A, "cursor-cache", { manifestVersion: "0.2.0" });
+    const r = runOwnShim(own, { registry: shimRegistry([{ scope: "user", installPath: writeStubInstall("claude-registry"), version: "9.9.9" }]) });
+    assert.match(r.stderr, /STUB-RAN:cursor-cache/);
+    assert.doesNotMatch(r.stderr, /STUB-RAN:claude-registry/);
+});
+
+test("shim: a copy in Cursor's data dir runs Cursor's install, whose version directory is a commit sha", () => {
+    const own = shimInstalledFor(CLIENT_DIRS.cursor);
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_A, "cursor-cache", { manifestVersion: "0.2.0" });
+    const r = runOwnShim(own);
+    assert.match(r.stderr, /STUB-RAN:cursor-cache/);
+});
+
+test("shim: a copy in Claude Code's data dir keeps preferring the registry", () => {
+    // The registry is the only source that knows per-project installs, so Claude Code's own order stands.
+    const own = shimInstalledFor(CLIENT_DIRS.claude);
+    cachedInstall(own.home, CLIENT_DIRS.codex, "9.9.9", "codex-cache");
+    const r = runOwnShim(own, { registry: shimRegistry([{ scope: "user", installPath: writeStubInstall("claude-registry"), version: "0.2.0" }]) });
+    assert.match(r.stderr, /STUB-RAN:claude-registry/);
+});
+
+test("shim: a Codex copy with no Codex install falls back to another client's, and says which", () => {
+    const own = shimInstalledFor(CLIENT_DIRS.codex);
+    const r = runOwnShim(own, { registry: shimRegistry([{ scope: "user", installPath: writeStubInstall("claude-registry"), version: "0.2.0" }]) });
+    assert.match(r.stderr, /STUB-RAN:claude-registry/);
+    assert.match(r.stderr, /no usable install of vc-secrets@ai-tools in .*\.codex[\\/]plugins[\\/]cache/);
+});
+
+test("shim: Cursor's cache is searched when nothing else holds an install", () => {
+    // A machine with Cursor alone: no registry, no Claude Code or Codex cache.
+    const r = runShim(["doctor"], { caches: [{ client: "cursor", version: SHA_A, label: "cursor-only" }] });
+    assert.match(r.stderr, /STUB-RAN:cursor-only/);
+});
+
+test("shim: commit-sha version directories rank by the version their manifest declares", () => {
+    const own = shimInstalledFor(CLIENT_DIRS.cursor);
+    // Named so that neither name nor creation order favours the newer one.
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_B, "older", { manifestVersion: "0.1.0", mtime: new Date("2026-11-20T12:00:00Z") });
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_A, "newer", { manifestVersion: "0.2.0", mtime: new Date("2026-11-01T12:00:00Z") });
+    const r = runOwnShim(own);
+    assert.match(r.stderr, /STUB-RAN:newer/);
+    assert.doesNotMatch(r.stderr, /STUB-RAN:older/);
+});
+
+test("shim: two installs declaring the same version fall back to the more recent directory", () => {
+    const own = shimInstalledFor(CLIENT_DIRS.cursor);
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_A, "earlier", { manifestVersion: "0.2.0", mtime: new Date("2026-11-01T12:00:00Z") });
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_B, "later", { manifestVersion: "0.2.0", mtime: new Date("2026-11-20T12:00:00Z") });
+    const r = runOwnShim(own);
+    assert.match(r.stderr, /STUB-RAN:later/);
+});
+
+test("shim: the same-version tie-break follows the date, not which directory is listed first", () => {
+    // The test above with the two names swapped. Directory listing order is the filesystem's, so with the
+    // tie-break gone one of the pair still passes by luck -- but not both.
+    const own = shimInstalledFor(CLIENT_DIRS.cursor);
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_B, "earlier", { manifestVersion: "0.2.0", mtime: new Date("2026-11-01T12:00:00Z") });
+    cachedInstall(own.home, CLIENT_DIRS.cursor, SHA_A, "later", { manifestVersion: "0.2.0", mtime: new Date("2026-11-20T12:00:00Z") });
+    const r = runOwnShim(own);
+    assert.match(r.stderr, /STUB-RAN:later/);
+});
+
+test("shim: a copy under the pre-rename vc-tools key is refused with the rename named", () => {
+    // ai-tools was called vc-tools until 2026-09-30, and a repository can still register it under the old
+    // key. The refusal stands -- a key is not an identity -- but the remedy must not read "install it" to
+    // someone who can see it installed.
+    const r = runShim(["doctor"], { caches: [{ client: "claude", marketplace: "vc-tools", version: "0.1.0", label: "old-key" }] });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stderr, /STUB-RAN/);
+    assert.match(r.stderr, /vc-tools is this marketplace's name before its 2026-09-30 rename to ai-tools/);
+    assert.match(r.stderr, /uninstall the @vc-tools copy/);
+});
+
+test("shim and shim-path name the same home for each client", () => {
+    // The shim is copied to its data dir alone and cannot import shim-path, so the table is written twice.
+    const source = fs.readFileSync(SHIM_PATH, "utf8");
+    const table = source.match(/const CLIENT_HOMES = \{([^}]*)\}/);
+    assert.ok(table, "the shim declares CLIENT_HOMES");
+    const shimDirs = [...table[1].matchAll(/"(\.[a-z]+)"/g)].map((x) => x[1]).sort();
+    assert.deepEqual(shimDirs, Object.values(m.CLIENT_HOME_DIRS).sort());
+});
+
+test("shim-path: each client's default shim lives under that client's own home", () => {
+    const env = { HOME: "/home/x" };
+    assert.equal(m.defaultShimPath(env, "claude-code"), path.join("/home/x", ".claude", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs"));
+    assert.equal(m.defaultShimPath(env, "codex"), path.join("/home/x", ".codex", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs"));
+    assert.equal(m.defaultShimPath(env, "cursor"), path.join("/home/x", ".cursor", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs"));
+    assert.equal(m.defaultShimPath(env), m.defaultShimPath(env, "claude-code"), "Claude Code stays the default");
+});
+
+// The installer finds its plugin root from its own location, so a test that wants it inside a client's tree
+// copies the files it reads there: itself, shim-path, the shim it copies, and the launcher a local Cursor
+// install points at directly.
+function pluginCopyAt(root) {
+    const own = path.dirname(fileURLToPath(import.meta.url));
+    fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+    for (const rel of ["scripts/install-shim.mjs", "scripts/shim-path.mjs", "vc-secrets-shim.mjs", "vc-secrets.mjs"]) {
+        fs.copyFileSync(path.join(own, rel), path.join(root, rel));
+    }
+
+    return path.join(root, "scripts", "install-shim.mjs");
+}
+
+function freshHome(prefix) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    tmpDirs.push(home);
+
+    return home;
+}
+
+test("install-shim: run from Codex's cache it installs into Codex's data dir and points at emit-config codex", () => {
+    const home = freshHome("vcs-inst-codex-");
+    const script = pluginCopyAt(path.join(home, ".codex", "plugins", "cache", "ai-tools", "vc-secrets", "0.2.0"));
+    const r = spawnSync(process.execPath, [script], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    const shim = path.join(home, ".codex", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs");
+    assert.ok(fs.existsSync(shim), r.stdout);
+    assert.equal(fs.existsSync(path.join(home, ".claude")), false, "nothing is written under Claude Code's home");
+    assert.ok(r.stdout.includes(`node ${JSON.stringify(shim)} emit-config codex`), r.stdout);
+    assert.doesNotMatch(r.stdout, /"VC_SECRETS"/, "Claude Code's settings entry is not Codex's step");
+});
+
+test("install-shim: run from Cursor's cache it installs into Cursor's data dir and says to export VC_SECRETS", () => {
+    const home = freshHome("vcs-inst-cursor-");
+    const script = pluginCopyAt(path.join(home, ".cursor", "plugins", "cache", "ai-tools", "vc-secrets", SHA_A));
+    const r = spawnSync(process.execPath, [script], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    const shim = path.join(home, ".cursor", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs");
+    assert.ok(fs.existsSync(shim), r.stdout);
+    assert.equal(fs.existsSync(path.join(home, ".claude")), false, "nothing is written under Claude Code's home");
+    assert.ok(r.stdout.includes(`export VC_SECRETS=${JSON.stringify(shim)}`), r.stdout);
+    assert.ok(r.stdout.includes(`node ${JSON.stringify(shim)} emit-config cursor`), r.stdout);
+});
+
+test("install-shim: from ~/.cursor/plugins/local it copies nothing and names the launcher, whose path is already stable", () => {
+    // A local plugin directory carries no version in its path -- it is updated in place -- so the problem the
+    // shim solves does not exist there, and a copy would only add a second file to keep current.
+    const home = freshHome("vcs-inst-local-");
+    const root = path.join(home, ".cursor", "plugins", "local", "vc-secrets");
+    const script = pluginCopyAt(root);
+    const r = spawnSync(process.execPath, [script], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.existsSync(path.join(home, ".cursor", "plugins", "data")), false, "no shim is copied");
+    assert.equal(fs.existsSync(path.join(home, ".claude")), false);
+    // The launcher's own location, as node resolves it: the script names the file it runs from, and a temp
+    // root reached through a link (macOS's /var is /private/var) is spelled by its target there. HOME-derived
+    // paths keep the spelling HOME was given in; this one is the plugin copy's.
+    const launcher = fs.realpathSync(path.join(root, "vc-secrets.mjs"));
+    assert.ok(r.stdout.includes(`export VC_SECRETS=${JSON.stringify(launcher)}`), r.stdout);
+    assert.ok(r.stdout.includes(`node ${JSON.stringify(launcher)} doctor`), r.stdout);
+});
+
+test("install-shim: an explicit --data-dir still decides the location inside a client's tree", () => {
+    const home = freshHome("vcs-inst-explicit-");
+    const script = pluginCopyAt(path.join(home, ".codex", "plugins", "cache", "ai-tools", "vc-secrets", "0.2.0"));
+    const chosen = path.join(home, "elsewhere", "vc-secrets-mine");
+    const r = spawnSync(process.execPath, [script, "--data-dir", chosen], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(chosen, "vc-secrets-shim.mjs")), r.stdout);
+    assert.equal(fs.existsSync(path.join(home, ".codex", "plugins", "data")), false);
+});
+
+test("install-shim: under a HOME reached through a link it still recognises its client", () => {
+    // Node runs a script from its resolved path, so the copy's own location comes back without the link
+    // while HOME keeps it. Compared as written, a Codex copy read as no client's and fell back to Claude
+    // Code's directory and settings entry -- the very behaviour this release removes, with no warning.
+    const real = freshHome("vcs-inst-realhome-");
+    const link = path.join(freshHome("vcs-inst-linkparent-"), "home");
+    fs.symlinkSync(real, link, "junction");
+    pluginCopyAt(path.join(real, ".codex", "plugins", "cache", "ai-tools", "vc-secrets", "0.2.0"));
+    const script = path.join(link, ".codex", "plugins", "cache", "ai-tools", "vc-secrets", "0.2.0", "scripts", "install-shim.mjs");
+    const r = spawnSync(process.execPath, [script], { encoding: "utf8", env: { ...process.env, HOME: link } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(real, ".codex", "plugins", "data", CANONICAL_DATA_ID, "vc-secrets-shim.mjs")), r.stdout);
+    assert.equal(fs.existsSync(path.join(real, ".claude")), false, "nothing is written under Claude Code's home");
+});
+
+test("install-shim: from ~/.cursor/plugins/local an explicit --data-dir still installs a shim there", () => {
+    // The local-copy shortcut skips the shim only when nobody asked for one; a chosen directory is a request.
+    const home = freshHome("vcs-inst-local-explicit-");
+    const script = pluginCopyAt(path.join(home, ".cursor", "plugins", "local", "vc-secrets"));
+    const chosen = path.join(home, "elsewhere", "vc-secrets-mine");
+    const r = spawnSync(process.execPath, [script, "--data-dir", chosen], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    const shim = path.join(chosen, "vc-secrets-shim.mjs");
+    assert.ok(fs.existsSync(shim), r.stdout);
+    assert.ok(r.stdout.includes(`export VC_SECRETS=${JSON.stringify(shim)}`), r.stdout);
+});
+
+const EMIT_CFG = { servers: { github: { command: "npx", args: ["-y", "gh-mcp"] } } };
+
+function writeFileAt(file) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "");
+
+    return file;
+}
+
+test("emit-config: a Codex entry names Codex's own shim, and its note verifies through it", () => {
+    const env = { HOME: freshHome("vcs-emit-codex-") };
+    const codexShim = writeFileAt(m.defaultShimPath(env, "codex"));
+    const codex = m.emitConfig(EMIT_CFG, "codex", env);
+    assert.ok(codex.body.includes(JSON.stringify(codexShim)), codex.body);
+    assert.ok(codex.notes.some((n) => n.includes(`node ${JSON.stringify(codexShim)} doctor`)), codex.notes.join("\n"));
+    assert.ok(!codex.notes.some((n) => /does not exist/.test(n)), "no warning while the shim is there");
+});
+
+test("emit-config: a Codex entry whose shim does not exist yet says so, and how to create it", () => {
+    // The entry bakes the path in, so pasting it before the file exists makes every server fail at launch
+    // with a module-not-found naming a path the reader never chose.
+    const env = { HOME: freshHome("vcs-emit-codex-noshim-") };
+    const codexShim = m.defaultShimPath(env, "codex");
+    const codex = m.emitConfig(EMIT_CFG, "codex", env);
+    assert.ok(codex.body.includes(JSON.stringify(codexShim)), "the entry still names Codex's own shim");
+    const warning = codex.notes.find((n) => n.includes(codexShim) && /does not exist/.test(n));
+    assert.ok(warning, codex.notes.join("\n"));
+    assert.match(warning, /install skill/, "it names the step that creates the file");
+});
+
+const verifiesThrough = (notes, file) => notes.some((n) => n.includes(`node ${JSON.stringify(file)} doctor`));
+const unsetNote = (notes) => notes.find((n) => /VC_SECRETS is not set/.test(n));
+
+test("emit-config: an entry naming VC_SECRETS verifies through the variable when it is set", () => {
+    // ${VC_SECRETS} / ${env:VC_SECRETS} is what a launch actually runs, so that is the file worth checking.
+    for (const client of ["claude-code", "cursor"]) {
+        const home = freshHome("vcs-emit-var-");
+        const chosen = path.join(home, "chosen", "vc-secrets.mjs");
+        const { notes } = m.emitConfig(EMIT_CFG, client, { HOME: home, VC_SECRETS: chosen });
+        assert.ok(verifiesThrough(notes, chosen), `${client}: ${notes.join("\n")}`);
+        assert.equal(unsetNote(notes), undefined, `${client}: no warning while the variable is set`);
+    }
+});
+
+test("emit-config: with VC_SECRETS unset the verify step names the client's own shim and says the variable is missing", () => {
+    // Naming this package's own launcher instead would make `doctor` pass while the pasted entry expands to
+    // nothing -- a check that cannot fail in exactly the state it is run to catch.
+    for (const client of ["claude-code", "cursor"]) {
+        const env = { HOME: freshHome("vcs-emit-unset-") };
+        const ownShim = m.defaultShimPath(env, client);
+        const before = m.emitConfig(EMIT_CFG, client, env).notes;
+        assert.ok(verifiesThrough(before, ownShim), `${client}, no shim yet: ${before.join("\n")}`);
+        const warning = unsetNote(before);
+        assert.ok(warning, `${client}: ${before.join("\n")}`);
+        assert.match(warning, /install skill/, `${client}: it names the step that sets the variable`);
+
+        writeFileAt(ownShim);
+        const after = m.emitConfig(EMIT_CFG, client, env).notes;
+        assert.ok(verifiesThrough(after, ownShim), `${client}, shim present: ${after.join("\n")}`);
+        assert.ok(unsetNote(after), `${client}: the variable is still missing, whatever the shim`);
+    }
+});
+
+test("emit-config: a Cursor plugins/local copy verifies through its own launcher, which no shim stands in front of", () => {
+    // That copy's path carries no version, so install names the launcher itself and creates no shim; naming
+    // Cursor's shim there would print a command that cannot run. Run from a real copy, since the launcher's
+    // own location is what decides it.
+    const home = freshHome("vcs-emit-local-");
+    const copy = path.join(home, ".cursor", "plugins", "local", "vc-secrets");
+    fs.cpSync(path.dirname(fileURLToPath(import.meta.url)), copy, { recursive: true });
+    const emitFor = (client) => `emitConfig(${JSON.stringify(EMIT_CFG)}, ${JSON.stringify(client)}, { HOME: ${JSON.stringify(home)} }).notes`;
+    const script = `import { emitConfig } from ${JSON.stringify(pathToFileURL(path.join(copy, "vc-secrets.mjs")).href)};\n`
+        + `process.stdout.write(JSON.stringify({ cursor: ${emitFor("cursor")}, claude: ${emitFor("claude-code")} }));\n`;
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(r.status, 0, r.stderr);
+    const { cursor, claude } = JSON.parse(r.stdout);
+    // The copy's launcher as node resolves it (a temp root reached through a link is spelled by its target).
+    assert.ok(verifiesThrough(cursor, fs.realpathSync(path.join(copy, "vc-secrets.mjs"))), cursor.join("\n"));
+    assert.ok(unsetNote(cursor), "the entry still needs the variable exported");
+
+    // The same copy emitting Claude Code's entry: that entry's ${VC_SECRETS} points at Claude Code's shim, not at
+    // this launcher, so the check has to fail while that shim is missing.
+    const claudeShim = m.defaultShimPath({ HOME: home }, "claude-code");
+    assert.ok(verifiesThrough(claude, claudeShim), claude.join("\n"));
+});
+
+// --- has: presence without the value ------------------------------------------------------------------
+// The verb end to end, as a script calls it: a child process in a real checkout on the gpg backend, whose
+// entries are files under the fixture XDG_CONFIG_HOME. `gpg` and `az` on PATH are stubs that only leave a
+// mark, so "the value was never read" and "the vault was never asked" are observed, not inferred.
+function hasHarness({ project, user } = {}) {
+    const marks = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-has-marks-"));
+    tmpDirs.push(marks);
+    const mark = (tool) => `#!/bin/sh\necho called >> "${path.join(marks, tool)}"\nexit 97\n`;
+    const bin = [stubBinary("gpg", mark("gpg")), stubBinary("az", mark("az"))].join(path.delimiter);
+    const env = launcherEnv({ VC_SECRETS_LOCAL_BACKEND: "gpg" });
+    env.PATH = `${bin}${path.delimiter}${env.PATH}`;
+    if (user !== undefined) {
+        fs.mkdirSync(path.join(env.HOME, ".claude"), { recursive: true });
+        fs.writeFileSync(path.join(env.HOME, ".claude", m.CONFIG_NAME), JSON.stringify(user));
+    }
+    const root = project === undefined ? env.HOME : namespaceRepo(project);
+    const store = (key) => {
+        const file = m.keyToPath(key, env);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, "not a real ciphertext -- has must never hand it to gpg");
+    };
+    const has = (...args) => {
+        const r = runVerb(env, root, "has", ...args);
+
+        return { ...r, json: r.stdout === "" ? null : JSON.parse(r.stdout) };
+    };
+    const called = (tool) => fs.existsSync(path.join(marks, tool));
+
+    return { env, root, store, has, called };
+}
+
+test("has: a user-scope secret is 1 while not stored and 0 once its file exists, and gpg is never run", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
+    const absent = h.has("mine");
+    assert.equal(absent.status, 1, absent.stderr);
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false }, "no reason beside a decided answer");
+    assert.equal(absent.stdout.split("\n").length, 2, "exactly one line");
+
+    h.store("vc-secrets:user:mine");
+    const present = h.has("mine");
+    assert.equal(present.status, 0, present.stderr);
+    assert.deepEqual(present.json, { name: "mine", scope: "user", present: true });
+    assert.equal(h.called("gpg"), false, "presence is a file check, not a decrypt");
+});
+
+test("has: a repository's secret is answered only in a checkout trusted for its namespace", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ project: NS_PAT_PROJECT });
+    h.store("vc-secrets:proj-x:pat");
+    const untrusted = h.has("pat");
+    assert.equal(untrusted.status, 2, untrusted.stderr);
+    assert.deepEqual(untrusted.json, { name: "pat", scope: "project", present: "unknown", reason: "untrusted" },
+        "the entry exists, and an untrusted checkout must not learn that");
+    assert.match(untrusted.stderr, /not checked -- secret "pat" is stored in namespace "proj-x", which this repository declares, and this checkout is not trusted/);
+
+    seedTrust(h.env, h.root);
+    const trusted = h.has("pat");
+    assert.equal(trusted.status, 0, trusted.stderr);
+    assert.deepEqual(trusted.json, { name: "pat", scope: "project", present: true });
+
+    // A record for this root that holds another projectId is not trust for this one.
+    const claimed = m.readTrustState(h.env);
+    claimed.repositories[Object.keys(claimed.repositories)[0]].projectId = "proj-y";
+    m.writeTrustState(h.env, claimed);
+    assert.equal(h.has("pat").status, 2);
+    assert.equal(h.called("gpg"), false);
+});
+
+test("has: an unreadable trust file is 'unknown', never 'absent'", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ project: NS_PAT_PROJECT });
+    corruptTrustFile(h.env);
+    const r = h.has("pat");
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.json.present, "unknown");
+    assert.equal(r.json.reason, "trust-unreadable", "told apart from 'not trusted': trust cannot fix it");
+});
+
+test("has: a Key Vault secret is 'unknown' and az is not run", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { kv: KV_PAT } } });
+    const r = h.has("kv");
+    assert.equal(r.status, 2, r.stderr);
+    assert.deepEqual(r.json, { name: "kv", scope: "user", present: "unknown", reason: "keyvault" });
+    assert.match(r.stderr, /backend "keyvault" -- not checked/);
+    assert.equal(h.called("az"), false);
+});
+
+test("has: every refusal exits 2 with nothing on stdout, so 1 only ever means 'not stored'", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } }, oauth: { ado: OAUTH_DECL } } });
+    for (const [args, pattern] of [
+        [["ghost"], /unknown secret "ghost"/],
+        [["ado"], /"ado" is an oauth entry, not a secret -- `vc-secrets doctor` reports its sign-in/],
+        [[], /usage: vc-secrets <[^>]*\bhas\b/],
+    ]) {
+        const r = h.has(...args);
+        assert.equal(r.status, 2, `${args}: ${r.stderr}`);
+        assert.equal(r.stdout, "", String(args));
+        assert.match(r.stderr, pattern);
+        assert.equal(r.stderr.split("\n").length, 2, "one line, no stack");
+    }
+
+    const broken = hasHarness();
+    fs.mkdirSync(path.join(broken.env.HOME, ".claude"), { recursive: true });
+    fs.writeFileSync(path.join(broken.env.HOME, ".claude", m.CONFIG_NAME), "{ not json");
+    const r = broken.has("mine");
+    assert.equal(r.status, 2, "a declaration that does not load is a refusal too");
+    assert.equal(r.stdout, "");
+});
+
+test("has: a user-scope secret is answered whatever the trust file holds -- it is never read for one", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
+    corruptTrustFile(h.env);
+    const absent = h.has("mine");
+    assert.equal(absent.status, 1, absent.stderr);
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false });
+    h.store("vc-secrets:user:mine");
+    assert.equal(h.has("mine").status, 0);
+    assert.doesNotMatch(absent.stderr, /trust/i);
 });

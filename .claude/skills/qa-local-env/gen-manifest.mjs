@@ -39,6 +39,10 @@
 //                              version switch use --set (exact) or --prerelease (PR build).
 //   --platform X.Y.Z           raise PlatformVersion to X.Y.Z if the baseline is lower
 //   --branch <deploy-branch>   deploy branch in vc-deploy-dev (default vcptcore-demo)
+//   --at <date>                the baseline AS IT WAS on that date (YYYY-MM-DD, end of day UTC, or an ISO
+//                              time): the last commit on --branch that changed the manifest by then
+//                              (GitHub API). For an old bug: the env as it ran when it failed.
+//   --ref <commit|tag>         the baseline at that commit of vc-deploy-dev instead of the branch tip
 //   --baseline-url <url>       explicit baseline manifest URL (overrides --branch)
 //   --baseline-file <path>     read baseline from disk instead of fetching
 //   --out <path>               output path (default <repo>/.local-env/packages.custom.json)
@@ -76,7 +80,7 @@ function printHelp() {
 function parseArgs(argv) {
   const o = {
     modules: [], prereleases: [], requires: [],
-    branch: DEFAULTS.branch, baselineUrl: null, baselineFile: null,
+    branch: DEFAULTS.branch, baselineUrl: null, baselineFile: null, at: null, ref: null,
     platform: null, out: DEFAULTS.out, print: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -88,6 +92,8 @@ function parseArgs(argv) {
     };
     if (a === "--branch") o.branch = next();
     else if (a === "--baseline-url") o.baselineUrl = next();
+    else if (a === "--at") o.at = next();
+    else if (a === "--ref") o.ref = next();
     else if (a === "--baseline-file") o.baselineFile = next();
     else if (a === "--platform") o.platform = next();
     else if (a === "--module" || a === "--set") o.modules.push(next());
@@ -98,7 +104,33 @@ function parseArgs(argv) {
     else if (a === "-h" || a === "--help") { printHelp(); process.exit(0); }
     else { console.error(`Unknown arg: ${a}  (try --help)`); process.exit(2); }
   }
+  if (o.at && o.ref) { console.error("--at and --ref both pick the baseline commit — pass one"); process.exit(2); }
+  if ((o.at || o.ref) && (o.baselineUrl || o.baselineFile)) { console.error("--at / --ref read vc-deploy-dev — not with --baseline-url / --baseline-file"); process.exit(2); }
   return o;
+}
+
+/** `--at` as the API's `until`: a bare date means the end of that day (UTC). Pure. */
+function untilOf(at) {
+  const s = String(at).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s}T23:59:59Z`;
+  const t = Date.parse(s);
+  if (Number.isNaN(t)) { console.error(`--at wants a date (YYYY-MM-DD) or an ISO time, got "${at}"`); process.exit(2); }
+  return new Date(t).toISOString();
+}
+
+/** The commit of `branch` that last changed the manifest by `until` → { sha, date, message }. */
+async function commitAt(branch, until) {
+  const q = new URLSearchParams({ sha: branch, path: DEFAULTS.manifestPath, until, per_page: "1" });
+  const url = `https://api.github.com/repos/${DEFAULTS.deployRepo}/commits?${q}`;
+  const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+  if (!res.ok) {
+    console.error(`Cannot list ${DEFAULTS.deployRepo} commits: ${res.status} ${res.statusText}\n  ${url}`);
+    console.error("  (rate limit? find the commit with `gh api` and pass it as --ref)");
+    process.exit(1);
+  }
+  const [c] = await res.json();
+  if (!c) { console.error(`No commit on ${branch} changed ${DEFAULTS.manifestPath} by ${until}`); process.exit(1); }
+  return { sha: c.sha, date: c.commit?.committer?.date, message: String(c.commit?.message || "").split("\n")[0] };
 }
 
 // "Id=Version" or "Id=Version@blob" / "@prerelease"
@@ -133,8 +165,15 @@ async function loadBaseline(o) {
   if (o.baselineFile) {
     return JSON.parse(readFileSync(resolve(o.baselineFile), "utf8"));
   }
+  let rev = o.ref || o.branch;
+  if (o.at) {
+    const c = await commitAt(o.branch, untilOf(o.at));
+    console.error(`[gen-manifest] baseline as of ${o.at}: ${o.branch} @ ${c.sha.slice(0, 10)} (${c.date}) ${c.message}`);
+    rev = c.sha;
+    o.resolvedRev = `${o.branch} as of ${o.at} = ${c.sha.slice(0, 10)}`;
+  } else if (o.ref) console.error(`[gen-manifest] baseline at ${o.ref}`);
   const url = o.baselineUrl ||
-    `https://raw.githubusercontent.com/${DEFAULTS.deployRepo}/${o.branch}/${DEFAULTS.manifestPath}`;
+    `https://raw.githubusercontent.com/${DEFAULTS.deployRepo}/${rev}/${DEFAULTS.manifestPath}`;
   const res = await fetch(url);
   if (!res.ok) {
     console.error(`Failed to fetch baseline manifest: ${res.status} ${res.statusText}\n  ${url}`);
@@ -241,7 +280,7 @@ async function main() {
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
-  const baselineLabel = o.baselineFile ? o.baselineFile : `${DEFAULTS.deployRepo}@${o.branch}`;
+  const baselineLabel = o.baselineFile ? o.baselineFile : `${DEFAULTS.deployRepo}@${o.resolvedRev || o.ref || o.branch}`;
   console.log(`gen-manifest :: baseline ${baselineLabel}`);
   console.log(`  PlatformVersion : ${manifest.PlatformVersion}`);
   console.log(`  GithubReleases  : ${gh.Modules.length} module(s)`);

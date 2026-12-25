@@ -28,8 +28,8 @@
  * runs first, so a diagnostics dir can exist un-ignored until then. It holds redacted telemetry,
  * not credentials, so it is the acceptable one to leave.
  */
-import { readFileSync, writeFileSync, existsSync } from "fs";
-import { join, relative, isAbsolute, sep } from "path";
+import { readFileSync, writeFileSync, existsSync, statSync } from "fs";
+import { join, relative, isAbsolute, sep, resolve as resolvePath } from "path";
 
 /** Everything onboarding generates that must never reach a commit. `.mcp.json` and
  *  `.claude/settings.local.json` are the credential-bearing pair; the rest is the other
@@ -42,6 +42,10 @@ export const SECRET_IGNORES = [
   ".claude/vc-secrets.local.json",
   ".env.local",
   ".env.*.local",
+  // Every test account's login and password, every env (scripts/lib/test-accounts.mjs).
+  "test-accounts.local.json",
+  // Its write temp file (`.<pid>.tmp`, briefly holds every value) and its writers' lock (`.lock`).
+  "test-accounts.local.json.*",
   // This checkout's default TEST_ENV (lib/test-env-selector.mjs) — a per-developer choice, not a team one.
   ".env.test-env",
   "project-profile.json",
@@ -108,10 +112,58 @@ export function removeGitignoreBlock(root, title) {
 }
 
 /**
+ * The line /loadtest-init writes into the checkout's `info/exclude` when the folder becomes a clone of the harness
+ * (vc-loadtest imports it from here). Only the lines AFTER it count as present for ensureGitignoreEntries: a line an
+ * operator put in their own exclude never stands in for the shared, tracked .gitignore.
+ */
+export const LOADTEST_EXCLUDE_MARKER = "# vc-loadtest (local, untracked)";
+
+/**
+ * The checkout's `info/exclude`, or null: `.git/info/exclude` in a plain checkout; in a worktree or a submodule `.git`
+ * is a file naming the git dir (`gitdir: …`), and a worktree's git dir names the shared one in `commondir`, which is
+ * where git reads `info/exclude`. Never throws.
+ */
+function gitExcludePath(root) {
+  try {
+    const dotGit = join(root, ".git");
+    if (!existsSync(dotGit)) return null;
+    if (statSync(dotGit).isDirectory()) return join(dotGit, "info", "exclude");
+    const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf-8"));
+    if (!m) return null;
+    const gitDir = resolvePath(root, m[1].trim());
+    const commonFile = join(gitDir, "commondir");
+    const common = existsSync(commonFile) ? resolvePath(gitDir, readFileSync(commonFile, "utf-8").trim()) : gitDir;
+    return join(common, "info", "exclude");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where ensureGitignoreEntries puts a missing entry for this root, for the log line that reports it:
+ * `.git/info/exclude` in a vc-loadtest clone (the marker is there), `.gitignore` everywhere else. Never throws.
+ */
+export function ignoreFile(root) {
+  try {
+    const exclude = gitExcludePath(root);
+    const text = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+    return text.split(/\r?\n/).some((l) => l.trim() === LOADTEST_EXCLUDE_MARKER) ? ".git/info/exclude" : ".gitignore";
+  } catch {
+    return ".gitignore";
+  }
+}
+
+/**
  * Append the ignore entries a destination implies, if missing. Idempotent, and it only ever
  * APPENDS a marked block — an existing .gitignore is never rewritten or reordered, and a project
  * with no .gitignore at all gets one. `title`/`notes` label the block so separate calls (secrets,
  * evidence) stay legible instead of merging into one unexplained list.
+ *
+ * An entry listed in the checkout's `.git/info/exclude` BELOW the vc-loadtest marker (LOADTEST_EXCLUDE_MARKER) counts
+ * as present: a folder that became a clone of the harness (/loadtest-init) keeps these lines there, untracked, and
+ * appending them to that repository's tracked `.gitignore` would leave its tree dirty on every re-run — so in such a
+ * clone a still-missing entry is appended below the marker as well, never to `.gitignore`. Any other
+ * exclude line is the operator's own and does not count — a teammate without it would commit the file.
  */
 export function ensureGitignoreEntries(root, entries, opts = {}) {
   const {
@@ -124,9 +176,18 @@ export function ensureGitignoreEntries(root, entries, opts = {}) {
   } = opts;
   const path = join(root, ".gitignore");
   const existing = existsSync(path) ? readFileSync(path, "utf-8") : "";
-  const lines = new Set(existing.split(/\r?\n/).map((l) => l.trim()));
+  const exclude = gitExcludePath(root);
+  const excludeText = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+  const at = excludeText.split(/\r?\n/).findIndex((l) => l.trim() === LOADTEST_EXCLUDE_MARKER);
+  const excluded = at < 0 ? "" : excludeText.split(/\r?\n/).slice(at + 1).join("\n");
+  const lines = new Set(`${existing}\n${excluded}`.split(/\r?\n/).map((l) => l.trim()));
   const missing = entries.filter((e) => !lines.has(e));
   if (!missing.length) return [];
+  // A vc-loadtest clone: what is still missing goes below the marker too, never into the harness's tracked .gitignore.
+  if (at >= 0) {
+    writeFileSync(exclude, `${excludeText}${excludeText.endsWith("\n") ? "" : "\n"}${missing.map((e) => `${e}\n`).join("")}`);
+    return missing;
+  }
   const block = [
     existing && !existing.endsWith("\n") ? "\n" : "",
     `\n# === ${title} ===\n`,

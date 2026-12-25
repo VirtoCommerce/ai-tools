@@ -14,6 +14,9 @@ Dispatch description: `[vc-test:ac-checks] <KEY>`.
 - `STRATEGY` — `test-strategy.md`, read only for its last round's `Shared store:` line.
 - `RUN_DIR` — the run folder. Responses you keep go to `{RUN_DIR}/ac-checks/`.
 - `CAPABILITIES` — `capabilities.json`; its `stand.writable` decides whether you may create or change data.
+- `FIXTURES` — none, or `F-n · <RUN_DIR>/fixtures/F-n.json` per shared fixture the strategy names for `ac-checks`:
+  take that state's ids from the file and never re-create it (its `status` not `READY` ⇒ the rows that need it are
+  `BLOCKED — fixture F-n <status>`).
 - `KEY` and `ledger.md` (beside this brief) — every entity you create and every setting you change is recorded as
   it says, with `--by ac-checks`. The run tears down from that ledger only. `<plugin>` is the folder above this
   brief's.

@@ -13,6 +13,10 @@
     "SR_*": { "module": "VirtoCommerce.SalesRep", "why": "the sales-rep personas are rep contacts of the SalesRep module (seed:sales-rep → /api/sales-rep/*)" }
   },
   "suites": {
+    "057": [
+      { "kind": "deployConfig", "name": "platform.config.Notifications__LiquidRenderOptions__MaxOutputLength", "equals": "100000", "cases": ["NOTIF-089"], "why": "VCST-7207: the boundary is asserted at MaxOutputLength 100000; the default is 10485760" },
+      { "kind": "deployConfig", "name": "platform.config.Notifications__LiquidRenderOptions__RenderTimeout", "equals": "00:00:02", "cases": ["NOTIF-090"], "why": "VCST-7207: a short render timeout; the default is 00:00:30" }
+    ],
     "094": [
       { "kind": "contract", "name": "ucp-schema", "why": "cases cite .claude/knowledge/api/ucp-schema.md for the /ucp/mcp tools and arguments; drift means a case may assert a tool or argument that moved" }
     ],
@@ -46,7 +50,9 @@
     ],
     "040a": [
       { "kind": "deployConfig", "name": "platform.config.Payments__Skyflow__vaultId", "nonEmpty": true, "level": "block", "cases": ["PAY-SKY-001", "PAY-SKY-002", "PAY-SKY-003", "PAY-SKY-004", "PAY-SKY-005", "PAY-SAVED-001", "PAY-SKTOK-001", "PAY-SKY-006", "PAY-SKY-007", "PAY-SKY-008", "PAY-SKY-009", "PAY-SKY-010", "PAY-SKY-011", "PAY-SKY-012", "PAY-SKY-013", "PAY-SKY-014", "PAY-SKY-015", "PAY-SKY-016", "PAY-SKY-017", "PAY-SKY-018", "PAY-SKY-019", "PAY-SKY-020", "PAY-SAVED-002", "PAY-SAVED-003", "PAY-SAVED-004", "PAY-SAVED-005", "PAY-SAVED-006", "PAY-SKY-021", "PAY-SKY-022"], "why": "Skyflow vault not configured on the stand: the card form stays on Loading and initializeCartPayment fails (Stable 16 W7 on vcptcore-regression); set on vcst-qa" },
-      { "kind": "deployConfig", "name": "platform.secretConfig.Payments__Skyflow__PaymentFormAccount__clientID", "nonEmpty": true, "level": "block", "cases": ["PAY-SKY-001", "PAY-SKY-002", "PAY-SKY-003", "PAY-SKY-004", "PAY-SKY-005", "PAY-SAVED-001", "PAY-SKTOK-001", "PAY-SKY-006", "PAY-SKY-007", "PAY-SKY-008", "PAY-SKY-009", "PAY-SKY-010", "PAY-SKY-011", "PAY-SKY-012", "PAY-SKY-013", "PAY-SKY-014", "PAY-SKY-015", "PAY-SKY-016", "PAY-SKY-017", "PAY-SKY-018", "PAY-SKY-019", "PAY-SKY-020", "PAY-SAVED-002", "PAY-SAVED-003", "PAY-SAVED-004", "PAY-SAVED-005", "PAY-SAVED-006", "PAY-SKY-021", "PAY-SKY-022"], "why": "Skyflow payment-form service account, as on vcst-qa" }
+      { "kind": "deployConfig", "name": "platform.secretConfig.Payments__Skyflow__PaymentFormAccount__clientID", "nonEmpty": true, "level": "block", "cases": ["PAY-SKY-001", "PAY-SKY-002", "PAY-SKY-003", "PAY-SKY-004", "PAY-SKY-005", "PAY-SAVED-001", "PAY-SKTOK-001", "PAY-SKY-006", "PAY-SKY-007", "PAY-SKY-008", "PAY-SKY-009", "PAY-SKY-010", "PAY-SKY-011", "PAY-SKY-012", "PAY-SKY-013", "PAY-SKY-014", "PAY-SKY-015", "PAY-SKY-016", "PAY-SKY-017", "PAY-SKY-018", "PAY-SKY-019", "PAY-SKY-020", "PAY-SAVED-002", "PAY-SAVED-003", "PAY-SAVED-004", "PAY-SAVED-005", "PAY-SAVED-006", "PAY-SKY-021", "PAY-SKY-022"], "why": "Skyflow payment-form service account, as on vcst-qa" },
+      { "kind": "deployConfig", "name": "platform.config.Payments__AuthorizeNet__AllowedProxyHttpClientNames__0", "notEquals": "Skyflow", "cases": ["PAY-SKY-023"], "why": "VCST-7207: the refusal when Skyflow is NOT allow-listed for the Authorize.Net proxy; every other PAY-SKY case needs it allow-listed" },
+      { "kind": "deployConfig", "name": "platform.config.XCart__ClientAmountPolicy", "notEquals": "Reject", "cases": ["PAY-SKY-023"], "why": "VCST-7207: under Reject the storefront cannot save a delivery method (it sends the shipment price), so checkout never reaches payment" }
     ],
     "040c": [
       { "kind": "deployConfig", "name": "platform.config.Payments__Datatrans__MerchantId", "nonEmpty": true, "level": "block", "cases": ["PAY-DT-001", "PAY-DT-002", "PAY-DT-003", "PAY-DT-004", "PAY-DT-005", "PAY-DT-006", "PAY-DT-007", "PAY-DT-008"], "why": "Datatrans merchant not configured on the stand, so B2B-store does not offer it (Stable 16 W7 on vcptcore-regression); set on vcst-qa" },
@@ -60,7 +66,10 @@
       { "kind": "deployConfig", "name": "platform.secretConfig.Payments__CyberSource__MerchantId", "nonEmpty": true, "cases": ["SEC-PCI-001", "SEC-PCI-002", "SEC-PCI-003", "SEC-PCI-004", "SEC-PCI-006"], "why": "without merchant credentials the CyberSource card form cannot get its capture context (absent on vcptcore-regression, stable-16 W6)" },
       { "kind": "deployConfig", "name": "platform.secretConfig.Payments__CyberSource__MerchantKeyId", "nonEmpty": true, "cases": ["SEC-PCI-001", "SEC-PCI-002", "SEC-PCI-003", "SEC-PCI-004", "SEC-PCI-006"], "why": "CyberSource merchant credentials, as on vcst-qa and vcptcore-qa" },
       { "kind": "deployConfig", "name": "platform.secretConfig.Payments__CyberSource__MerchantSecretKey", "nonEmpty": true, "cases": ["SEC-PCI-001", "SEC-PCI-002", "SEC-PCI-003", "SEC-PCI-004", "SEC-PCI-006"], "why": "CyberSource merchant credentials, as on vcst-qa and vcptcore-qa" },
-      { "kind": "deployConfig", "name": "platform.config.Authorization__EnablePersistentStorageTokenValidation", "equals": true, "cases": ["SEC-AUTH-004"], "why": "a password change revokes existing access tokens only when they are validated against storage (stateless by default, KB-7564A9BF)" }
+      { "kind": "deployConfig", "name": "platform.config.Authorization__EnablePersistentStorageTokenValidation", "equals": true, "cases": ["SEC-AUTH-004", "SEC-PAT-002"], "why": "a password change, and a revocation of a persistent access token, take effect only when access tokens are validated against storage (stateless by default, KB-7564A9BF)" }
+    ],
+    "006": [
+      { "kind": "deployConfig", "name": "platform.config.Authorization__EnablePersistentStorageTokenValidation", "equals": true, "cases": ["B2C-ORG-046", "B2C-ORG-053", "B2C-ORG-068"], "why": "a membership lock ends the live session only when access tokens are validated against storage (RevokeTokenOrganizationMembershipChangedEventHandler + platform Startup); off, the session survives to token expiry" }
     ],
     "048c": [
       { "kind": "storeLanguage", "name": "pt", "cases": ["LAYOUT-STR-002", "LAYOUT-STR-004", "LAYOUT-STR-007", "LAYOUT-CNT-005", "LAYOUT-CNT-006"], "why": "the /pt/… pages these cases open; without the language they render the 404 page (stable-16 W6: STR-004 measured the 404, the rest timed out)" },
@@ -75,7 +84,11 @@
       { "kind": "storeSetting", "name": "Catalog.BrandStoreSetting.BrandsEnabled", "equals": true, "cases": ["CAT-GQL-106"], "why": "brand data in xAPI catalog queries" }
     ],
     "050b5": [
-      { "kind": "paymentMethod", "name": "SkyflowPaymentMethod", "equals": true, "cases": ["CVAL-GQL-012"], "why": "skyflowCards / deleteSkyflowCard" }
+      { "kind": "paymentMethod", "name": "SkyflowPaymentMethod", "equals": true, "cases": ["CVAL-GQL-012"], "why": "skyflowCards / deleteSkyflowCard" },
+      { "kind": "deployConfig", "name": "platform.config.XCart__ClientAmountPolicy", "notEquals": "Reject", "cases": ["CVAL-GQL-013"], "why": "VCST-7207: the default Ignore mode of XCart ClientAmountPolicy; a Reject stand refuses the probe payment" },
+      { "kind": "deployConfig", "name": "platform.config.XCart__ClientAmountPolicy", "notEquals": "Accept", "cases": ["CVAL-GQL-013"], "why": "VCST-7207: the default Ignore mode of XCart ClientAmountPolicy; an Accept stand keeps the client amounts" },
+      { "kind": "deployConfig", "name": "platform.config.XCart__ClientAmountPolicy", "equals": "Reject", "cases": ["CVAL-GQL-014"], "why": "VCST-7207: the Reject mode of XCart ClientAmountPolicy (deployment configuration only)" },
+      { "kind": "deployConfig", "name": "platform.config.XCart__ClientAmountPolicy", "equals": "Accept", "cases": ["CVAL-GQL-015"], "why": "VCST-7207: the Accept mode of XCart ClientAmountPolicy (deployment configuration only)" }
     ],
     "050c": [
       { "kind": "paymentMethod", "name": "SkyflowPaymentMethod", "equals": true, "cases": ["CART-PAY-GQL-001", "CART-PAY-GQL-003"], "why": "Skyflow among availablePaymentMethods" }

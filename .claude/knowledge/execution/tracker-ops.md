@@ -320,7 +320,9 @@ Images live in a Jira comment only if **both** steps happen:
    (`GET /rest/api/3/issue/<KEY>?fields=attachment`).
 2. **Reference it as wiki markup, via the v2 comment API.** `POST`/`PUT`
    `/rest/api/2/issue/<KEY>/comment[/<id>]` with a plain-string `body` containing
-   `!filename.png|width=700!`. Jira resolves the filename against the issue's attachments and
+   `!filename.png|width=N!`, where **N is the image's own pixel width, capped at 700** — a fixed
+   `|width=700!` upscales a narrow element shot into a blurry, very tall strip (`qa-report` reads N from
+   the file: `plugins/vc-fix/skills/qa-report/lib/image-size.mjs`). Jira resolves the filename against the issue's attachments and
    converts it to a real ADF media node. The whole comment body must then be wiki markup —
    `h2.` headings, `*bold*`, `_italic_`, `{{mono}}`, `||header||` / `|cell|` tables, `#` numbered and
    `*` bulleted lists, `[text|url]` links, `{panel:title=…}…{panel}` for admonitions.
@@ -346,9 +348,10 @@ That is the **QuickTime ActiveX / NPAPI** embed. ActiveX died with IE11 and NPAP
 in 2015, so the buyer-facing result in any current browser is an empty box. The file is still attached and
 downloadable from the attachments panel — but it is **not inline evidence**, and because it posts `200 OK`
 with zero `<span class="error">`, a run that stops at the status code will believe it worked. **Use an
-animated GIF** (`npm run gif`), which renders as a real media node and animates inline. A video a reader
-should watch (the `/qa-docs` film) goes as a **linked attachment** — `npm run tracker:comment -- … --attach-video
-<file.mp4>` uploads it and links it, and Jira plays it from the attachment; `--attach` refuses a video.
+animated GIF** (`npm run gif`), which renders as a real media node and animates inline. A video file a
+reader should watch goes as a **linked attachment** — `npm run tracker:comment -- … --attach-video
+<file.mp4>` uploads it and links it, and Jira plays it from the attachment; `--attach` refuses a video. The
+`/qa-docs` film is not a file: its comment links the film's artifact (`.claude/skills/qa-docs/media.md` §Hand-off).
 
 Raw Playwright video is impractical anyway: a short session records **~84 MB** of VP8 `.webm`
 (`test-results/<lane>/video/`) and Playwright exposes no bitrate control — `recordVideo.size` sets frame
@@ -358,8 +361,8 @@ dimensions only. Transcoding is not available on the QA machines (no `ffmpeg`).
 
 | Attached | Renders as | Verdict |
 |---|---|---|
-| `.png` as `!name.png\|width=700!` | `<span class="image-wrap"><img src="…/attachment/content/<id>" width="700">` | inline image |
-| `.png` as `!name.png\|thumbnail!` | `<img src="…/attachment/thumbnail/<id>" data-attachment-name="name.png">` (measured 2026-11-02, VCST-6232) | rendered, but **not the house form** — legibility is judged at `\|width=700!` (`reports-policy.md` §5.1a); amend the embed |
+| `.png` as `!name.png\|width=N!` | `<span class="image-wrap"><img src="…/attachment/content/<id>" width="N">` | inline image |
+| `.png` as `!name.png\|thumbnail!` | `<img src="…/attachment/thumbnail/<id>" data-attachment-name="name.png">` (measured 2026-11-02, VCST-6232) | rendered, but **not the house form** — legibility is judged at the embed width (`reports-policy.md` §5.1a); amend it to `\|width=N!` |
 | `.gif` | same shape, animates | **the motion-evidence format** |
 | `.mp4` / `.webm` | `<div class="embeddedObject"><object classid="clsid:02BF25D5…">` | **dead — do not use** |
 

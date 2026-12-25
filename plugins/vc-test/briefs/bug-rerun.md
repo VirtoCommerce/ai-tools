@@ -16,6 +16,11 @@ investigate a failure nor write a bug, and a bug still failing is never filed ag
   for `none` (nothing to run).
 - `RUN_DIR`, `CAPABILITIES` (`stand.writable`), and `ledger.md` beside this brief. `<plugin>` is the folder above
   this brief's. Every path in the row is relative to the project root.
+- `FIXTURES` — none, or `F-n · <RUN_DIR>/fixtures/F-n.json` per shared fixture named for you: reuse its ids, never
+  re-create the state (its `status` not `READY` ⇒ `BLOCKED — fixture F-n <status>`).
+
+Any scratch file (a script, a note, a download) goes in `<RUN_DIR>/scenarios/PB-n.work/` only: `rounds.mjs close`
+deletes it, and a file anywhere else fails the run's write-zone check.
 
 ## How — by the row's Reproduction
 

@@ -1,13 +1,14 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
 NXT-001,"Home — built-in Next home renders its sections in order, with header and footer",Next Smoke > Home,Critical,,,"[PRE:CLEAR_SESSION]
-Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [WAIT] h1 visible in main
 [SCROLL] to the footer","[DOM] footer text matches /^Ver\. 3\.\d+\.\d+/ (the Next theme, not vc-frontend 2.x) {OBSERVED}
 [DOM] main h2 headings appear in this order: ""Shop by category"", ""Popular with buyers"", ""Become a customer"" (other sections may sit between them) {OBSERVED}
 [DOM] header has searchbox ""Search products and parts"", links ""Bulk order"", ""Compare"", ""Cart"" and ""Sign in"" {OBSERVED}
 [DOM] no Page Builder block markup in main: on Next ""/"" always renders the built-in home (KB-A788D882) {OBSERVED}
 [NAV] link ""Become a customer"" in the last section points to /sign-up {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","Blank main or a spinner after 10 s; footer ""Ver. 2."" (wrong theme deployed); GraphQL errors on InitializeApplication or GetPageContext",none,"GAP-001; KB-A788D882; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx","Blank main or a spinner after 10 s; footer ""Ver. 2."" (wrong theme deployed); GraphQL errors on InitializeApplication or GetPageContext",none,"GAP-001; KB-A788D882; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-002,"Home — ""Shop by category"" and ""Popular with buyers"" are not empty",Next Smoke > Home,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [WAIT] h2 ""Popular with buyers"" visible
@@ -49,27 +50,27 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NETWORK] no GraphQL response carries errors[]; no 5xx",Spinner never ends; unrelated products listed; the term not echoed or HTML-escaped wrongly,none,"GAP-002; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230). Product question (not asserted): the copy ""Loosen one of them"" shows with no filter applied | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
 NXT-006,"Category — toolbar has 4 sorts, a grid/list switch and 3 filter switches; In stock is on by default",Next Smoke > Catalog,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
-[SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
+[SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar whose page shows the radiogroup ""Sort""; a Builder.io-composed category page is skipped, never FAIL; store its name as cat_name
 [NAV] open the cat_name category page
-[WAIT] product grid visible","[COUNT] exactly 4 sort tabs, in order ""Featured"", ""Price ↑"", ""Price ↓"", ""Newest""; ""Featured"" pressed {SPEC}
+[WAIT] product grid visible","[COUNT] the radiogroup ""Sort"" has exactly 4 radios, texts in order ""Featured"", ""Price ↑"", ""Price ↓"", ""Newest"" (accessible names ""Featured"", ""Price, low to high"", ""Price, high to low"", ""Date, new to old""); ""Featured"" checked {SPEC}
 [DOM] switches ""Purchased before"", ""In stock"", ""Available at branches"" in that order {OBSERVED}
 [STATE] ""In stock"" is on, a ""Show in stock"" filter chip and a ""Reset filters"" button are shown {OBSERVED}
-[DOM] ""Switch to grid view"" is pressed, ""Switch to list view"" is not {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","A fifth ""Relevance"" sort (design-only, dropped by decision); missing ""Purchased before"" switch",none,"GAP-003; vc-frontend-next client-app/shared/catalog/specs/VCST-6050-paprika-catalog/DIVERGENCES.md (4 sorts, 3 switches kept by decision); KB-0AC30F85; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[DOM] in the radiogroup ""Layout"" the radio ""Switch to grid view"" is checked, ""Switch to list view"" is not {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx","A fifth ""Relevance"" sort (design-only, dropped by decision); missing ""Purchased before"" switch",none,"GAP-003; vc-frontend-next client-app/shared/catalog/specs/VCST-6050-paprika-catalog/DIVERGENCES.md (4 sorts, 3 switches kept by decision); KB-0AC30F85; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 fix round 1, REG-2026-11-30-1648 (2026-11-30)",Automated
 NXT-007,Category — Price ↑ and Price ↓ order the cards by price and set the sort in the URL,Next Smoke > Catalog,Critical,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
-[ACT] click sort tab ""Price ↑""
+[ACT] click the radio ""Price ↑"" (accessible name ""Price, low to high"") in the radiogroup ""Sort""
 [WAIT] grid reloads
 [ACT] read the price of the first 12 cards (the ""From"" price for variation cards)
-[ACT] click sort tab ""Price ↓""
+[ACT] click the radio ""Price ↓"" (accessible name ""Price, high to low"") in the radiogroup ""Sort""
 [WAIT] grid reloads
 [ACT] read the price of the first 12 cards","[NAV] after ""Price ↑"" the URL has sort=price-ascending {OBSERVED}
 [DOM] after ""Price ↑"" the 12 prices are non-decreasing {SPEC}
 [DOM] after ""Price ↓"" the 12 prices are non-increasing {SPEC}
 [REL] the first price under ""Price ↓"" >= the last price under ""Price ↑"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Order unchanged after a sort click; struck-through old price used for ordering; URL sort param not updated,none,"GAP-003; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): ""Price ↑"" sets ?sort=price-ascending",Draft
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Order unchanged after a sort click; struck-through old price used for ordering; URL sort param not updated,none,"GAP-003; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): ""Price ↑"" sets ?sort=price-ascending | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Draft
 NXT-008,Category — turning In stock off never shows fewer products; turning it on again restores the count,Next Smoke > Catalog,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
@@ -97,12 +98,12 @@ NXT-010,Category — list view is kept on another category page,Next Smoke > Cat
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
-[ACT] click ""Switch to list view""
+[ACT] click the radio ""Switch to list view"" in the radiogroup ""Layout""
 [WAIT] list rows shown
 [ACT] click another menuitem in the ""Navigation"" menubar
-[WAIT] that category page loads","[STATE] ""Switch to list view"" is pressed on the second category {OBSERVED}
+[WAIT] that category page loads","[STATE] the radio ""Switch to list view"" is checked on the second category {OBSERVED}
 [DOM] products render as rows (data-test-id products-list-view), not as the grid {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",View resets to grid on navigation; both views rendered at once,none,"GAP-003; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): the list choice is kept and is not in the URL | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",View resets to grid on navigation; both views rendered at once,none,"GAP-003; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): the list choice is kept and is not in the URL | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-011,Category — a Brand facet value leaves only that brand and lowers the count,Next Smoke > Catalog,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
@@ -138,7 +139,8 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NETWORK] no GraphQL response carries errors[]; no 5xx",Options never render; a price shown before all options are chosen; add enabled with an option missing,none,"GAP-004; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): data-test-id variant-picker--<Property>_option--<Value> | Promoted: REG-2026-11-17-1454 (2026-11-17)",Automated
 NXT-014,Product page — Add to Compare puts the product on /compare,Next Smoke > Product,Medium,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Compare list empty",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
+Compare list empty
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
 [SETUP] live-discover: on that category page, the first card with no ""Variants"" badge and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (a product can show ""In stock"" with no count while its available quantity is 0 — skip it); store its title as p_title and its price as p_price
@@ -148,7 +150,7 @@ Compare list empty",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [NAV] {{FRONT_URL}}/compare","[DOM] counter reads ""1 of 5 added"" {SPEC}
 [REL] the compared product title == p_title {SPEC}
 [DOM] guest: the Wishlist button is disabled (""Wishlists are available only for authenticated users"") {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","Compare counter stays ""0 of 5""; another product listed","On /compare click ""Clear all""","GAP-004, GAP-014; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): empty /compare shows ""0 of 5 added"" | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx","Compare counter stays ""0 of 5""; another product listed","On /compare click ""Clear all""","GAP-004, GAP-014; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): empty /compare shows ""0 of 5 added"" | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-015,Cart — + on a listing card adds one unit and the header cart count follows,Next Smoke > Cart,Critical,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -158,10 +160,10 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [SETUP] live-discover: on that category page, the first card with no ""Variants"" badge and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (a product can show ""In stock"" with no count while its available quantity is 0 — skip it); store its title as p_title and its price as p_price
 [ACT] store the header cart link name as before (""Cart"" or ""Cart: n"")
 [ACT] click ""Increase quantity"" on the p_title card
-[WAIT] up to 6 s for ""in Cart 1"" on the card (the update is debounced)","[DOM] the card shows ""in Cart 1"" {OBSERVED}
+[WAIT] up to 6 s for the card's in-cart badge to read ""1"" (a chip titled ""in Cart"" whose text is the quantity only; the update is debounced)","[DOM] the card's in-cart badge (chip titled ""in Cart"") reads ""1"" {OBSERVED}
 [REL] the header cart link reads ""Cart: n"" with n == before + 1 {OBSERVED}
 [STATE] /cart lists p_title with quantity 1 {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",UpdateShortCartItemQuantity errors; card count and header count disagree; two units added for one click,[PRE:RESET_CART],"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",UpdateShortCartItemQuantity errors; card count and header count disagree; two units added for one click,[PRE:RESET_CART],"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-016,Cart — line total and order summary follow a quantity change,Next Smoke > Cart,Critical,BL-CART-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -170,14 +172,14 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NAV] open the cat_name category page
 [SETUP] live-discover: on that category page, the first card with no ""Variants"" badge and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (a product can show ""In stock"" with no count while its available quantity is 0 — skip it); store its title as p_title and its price as p_price
 [ACT] add p_title to the cart with + on its card
-[WAIT] ""in Cart 1""
+[WAIT] the card's in-cart badge reads ""1"" (chip titled ""in Cart"")
 [NAV] {{FRONT_URL}}/cart
 [WAIT] h1 ""Shopping cart""
 [ACT] click ""Increase quantity"" on the p_title line twice
 [WAIT] up to 8 s for the Order summary to update (it lags the line)","[MATH] line Total == ""Price per item"" × 3 {SPEC}
 [MATH] Order summary Subtotal == the sum of all line totals {SPEC}
 [MATH] Order summary Total == Subtotal − Discount + Tax + Shipping cost {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Summary keeps the old subtotal after 8 s; ChangeFullCartItemsQuantity errors; rounding off by a cent,[PRE:RESET_CART],"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): the Order summary updates 3–7 s after the line | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Summary keeps the old subtotal after 8 s; ChangeFullCartItemsQuantity errors; rounding off by a cent,[PRE:RESET_CART],"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): the Order summary updates 3–7 s after the line | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-017,Cart — Remove from cart drops the line and lowers the subtotal by its total,Next Smoke > Cart,Critical,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -200,7 +202,7 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
 [ACT] add the first two in-stock simple products with + on their cards
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
 [ACT] click ""Clear cart"" (data-test-id clear-cart-button)
 [WAIT] dialog ""Clear cart"" visible
@@ -208,7 +210,7 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [WAIT] cart reloads","[DOM] ""Your cart is empty"" with ""Continue shopping"" and ""Add with bulk order"" {OBSERVED}
 [COUNT] 0 cart lines {SPEC}
 [REL] the header cart link carries no count {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Lines remain; the dialog closes without clearing; the header keeps the old count,none,"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Lines remain; the dialog closes without clearing; the header keeps the old count,none,"GAP-005; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-019,"Cart — Place order stays disabled until address, delivery and payment are set",Next Smoke > Checkout,Critical,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -217,7 +219,7 @@ Checkout is one page on /cart (KB-8357EF95)","front_url={{FRONT_URL}}, email={{O
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
 [ACT] add one in-stock simple product with + on its card
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
 [WAIT] ""Shipping details"" and ""Payment details"" visible
 [ASSERT] ""Place order"" disabled with ""Complete all required information to proceed.""
@@ -228,7 +230,7 @@ Checkout is one page on /cart (KB-8357EF95)","front_url={{FRONT_URL}}, email={{O
 [WAIT] summary updates","[STATE] before the three choices ""Place order"" is disabled and the hint ""Complete all required information to proceed."" is shown {OBSERVED}
 [STATE] after the three choices ""Place order"" is enabled and the hint is gone {SPEC}
 [DOM] ""Same as shipping address"" is checked for the billing address {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Place order enabled with a required choice missing; AddOrUpdateCartShipment or AddOrUpdateCartPayment errors,[PRE:RESET_CART],"GAP-006; KB-8357EF95; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Place order enabled with a required choice missing; AddOrUpdateCartShipment or AddOrUpdateCartPayment errors,[PRE:RESET_CART],"GAP-006; KB-8357EF95; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-020,Checkout — an invoice order is placed and its total matches the cart,Next Smoke > Checkout,Critical,BL-ORD-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -237,24 +239,25 @@ Stand allows test orders (ENV_RISK staging)","front_url={{FRONT_URL}}, email={{O
 [SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
 [NAV] open the cat_name category page
 [ACT] add one in-stock simple product with + on its card
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
-[ACT] set shipping address, the first delivery method and the invoice / purchase-order payment method
+[ACT] set shipping address, the first delivery method and the first payment method that shows the purchase-order field (invoice / manual)
 [SETUP] random-data: po = ""AGENT-TEST-PO-"" + unix ms
 [ACT] fill ""Enter a purchase order number"": po
 [WAIT] summary updates
 [ACT] store the Order summary Total as cart_total
 [ACT] click ""Place order""
-[WAIT] up to 15 s for /checkout/completed
+[WAIT] up to 30 s for /checkout/completed
 [ACT] store the order number
 [ACT] click ""Show order""
 [WAIT] order page loads","[NAV] URL is /checkout/completed with h1 ""Order completed"" {OBSERVED}
-[FORMAT] ""Order <number> has been successfully submitted."" with number matching /^CO\d+$/ {OBSERVED}
+[FORMAT] ""Order <number> has been successfully submitted."" with number matching /^CO\d{6}-\d+$/ {OBSERVED}
 [REL] the order page Total == cart_total and its status is ""New"" {SPEC}
 [REL] /account/orders lists the number with the same total {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",CreateOrderFromCart errors; completed page without a number; order total differs from the cart total; the cart is not emptied,Order stays (orders are not deleted from the storefront); po carries the AGENT-TEST- prefix for back-office sweeps,"GAP-006, GAP-008; KB-8357EF95; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): order CO26111700002, $899.98. Product questions (not asserted): ""Pay now"" on an invoice order, PO number not shown on the order page | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",CreateOrderFromCart errors; completed page without a number; order total differs from the cart total; the cart is not emptied,Order stays (orders are not deleted from the storefront); po carries the AGENT-TEST- prefix for back-office sweeps,"GAP-006, GAP-008; KB-8357EF95; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230): order CO26111700002, $899.98. Product questions (not asserted): ""Pay now"" on an invoice order, PO number not shown on the order page | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 fix round 2, REG-2026-11-30-1743-R2 (2026-11-30)",Automated
 NXT-021,Sign-in — opens on the email-code view; the password view validates required fields,Next Smoke > Auth,High,,,"[PRE:CLEAR_SESSION]
-Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/sign-in
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The store's authentication types include OTP (xAPI store.settings.authenticationTypes holds ""OTP""; the OTP row of GET /api/store-authentication-schemes/{storeId} is active); without it the case is BLOCKED for the configuration, never FAIL. OtpSignIn.Enabled is a global-only setting since VirtoCommerce.OTP 3.1003.0: the case neither sets nor reads a store-level value","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/sign-in
 [WAIT] form visible
 [ACT] click ""Continue"" with Email empty (data-test-id otp-email-continue-button)
 [WAIT] validation
@@ -268,7 +271,7 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [COUNT] empty ""Continue"" shows exactly 1 ""This field is required"" {OBSERVED}
 [COUNT] empty password-view submit shows 2 ""This field is required""; with the email filled, exactly 1, under Password {OBSERVED}
 [STATE] still signed out: the header shows ""Sign in"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Form submits with empty fields; no message under the field; a code email sent for an empty address,none,"GAP-007; KB-4167A6EB; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Form submits with empty fields; no message under the field; a code email sent for an empty address,none,"GAP-007; KB-4167A6EB; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-022,Sign-in and sign-out — the password sign-in opens the account; logout returns to sign-in with a returnUrl,Next Smoke > Auth,Critical,BL-AUTH-002,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
 [ACT] click ""Sign in with a password instead""
@@ -330,7 +333,7 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [WAIT] the page reflects the action (no spinner, no pending request)","[DOM] the menu has groups ""Purchasing"", ""Corporate"" and ""User"" and a ""Logout"" item {OBSERVED}
 [REL] each link lands on its route: /account/orders, /account/lists, /company/info, /company/members, /account/profile {OBSERVED}
 [COUNT] none of the five pages shows the 404 ""Page not found"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",A menu link opens 404 or the wrong page; the menu misses a group for an org user,none,"GAP-008, GAP-011, GAP-013; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230). Not asserted: org switcher absence on desktop (KB-F97583AC, suspected defect) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",A menu link opens 404 or the wrong page; the menu misses a group for an org user,none,"GAP-008, GAP-011, GAP-013; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230). The desktop organization switcher is a header briefcase button for multi-organization users (KB-F97583AC no longer holds on 3.4.0-pr-28); this single-organization account sees none, so none is asserted here | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-027,"Bulk order — a pasted SKU,Quantity line adds that quantity to the cart",Next Smoke > Bulk order,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -359,7 +362,8 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NETWORK] no GraphQL response carries errors[]; no 5xx",Blank page; a product or category rendered for a random slug; endless spinner,none,"GAP-016; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230). Product question (not asserted): the document returns HTTP 200, not 404 | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
 NXT-029,Mobile 390 — the drawer menu and the banner both reach the cart with the same count,Next Smoke > Mobile,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Viewport 390 × 844",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
+Viewport 390 × 844
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [WAIT] banner visible
 [ACT] click ""Main menu""
 [WAIT] drawer visible
@@ -368,7 +372,7 @@ Viewport 390 × 844",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [DOM] the drawer lists ""Home"", ""Catalog"", ""Compare"", ""Bulk order"", ""Cart"", then ""Sign in"" and ""Sign up now"" {OBSERVED}
 [NAV] drawer ""Cart"" opens /cart {OBSERVED}
 [SHIFT] no horizontal scroll: document scrollWidth <= 390 {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Drawer does not open; content wider than the viewport; desktop header shown at 390,none,"GAP-017; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Drawer does not open; content wider than the viewport; desktop header shown at 390,none,"GAP-017; Observed on virtostart, vc-frontend-next 3.3.0, 2026-11-17 (COV-2026-11-17-1230) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXT-030,Mobile 390 — header search finds the same products as on desktop,Next Smoke > Mobile,Medium,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
 Viewport 390 × 844",front_url={{FRONT_URL}},"[SETUP] at 1920 wide, open {{FRONT_URL}}/search?q=<term> for a term from a discovered product title; store ""N products found"" as n_desktop

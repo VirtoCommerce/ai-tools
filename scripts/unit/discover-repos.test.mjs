@@ -1,4 +1,4 @@
-// Unit tests for .claude/skills/project-init/discover-repos.mjs pure helpers:
+// Unit tests for plugins/vc-init/skills/project-init/discover-repos.mjs pure helpers:
 // module→repo mapping, client/platform classification, the broadened frontend
 // heuristic (H6), ref stripping (H2), and package.json provenance (H3).
 // Pure — no env, no network. Run: `node --test` / `npm test`.
@@ -14,12 +14,6 @@ import {
   stripRef,
   frontendProvenanceFromPackage,
   vcFrontendRef,
-} from "../../.claude/skills/project-init/discover-repos.mjs";
-// The client-shipped copy of the same pure helpers — asserted to agree with the .claude mirror
-// (per CLAUDE.md the two are deliberately duplicated, so a same-PR edit must land in both).
-import {
-  moduleToRepo as moduleToRepoPlugin,
-  flagUnverifiedModules as flagUnverifiedModulesPlugin,
 } from "../../plugins/vc-init/skills/project-init/discover-repos.mjs";
 
 test("moduleToRepo: parses a GitHub ProjectUrl", () => {
@@ -219,16 +213,4 @@ test("flagUnverifiedModules (#216): match is case-insensitive (guess is lowercas
   const unverified = flagUnverifiedModules(repos, ["VC-Module-Custom-Checkout"]);
   assert.deepEqual(unverified, []); // confirmed despite case difference — no false UNVERIFIED
   assert.equal(repos[0].nameUnverified, undefined);
-});
-
-// #216 — the client-shipped (plugins/vc-fix) copy of the helpers must behave identically.
-test("both surfaces (#216): .claude and plugins/vc-fix exports agree", () => {
-  const mod = { Id: "Acme.CustomOrders" };
-  assert.equal(moduleToRepoPlugin(mod).nameFromId, true);
-  assert.equal(moduleToRepo(mod).nameFromId, moduleToRepoPlugin(mod).nameFromId);
-  const a = [{ name: "vc-module-ghost", kind: "module", nameFromId: true }];
-  const b = [{ name: "vc-module-ghost", kind: "module", nameFromId: true }];
-  assert.deepEqual(flagUnverifiedModules(a, ["x"]), flagUnverifiedModulesPlugin(b, ["x"]));
-  assert.equal(a[0].nameUnverified, true);
-  assert.equal(b[0].nameUnverified, true);
 });

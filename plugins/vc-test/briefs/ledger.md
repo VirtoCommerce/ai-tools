@@ -14,6 +14,9 @@ is the folder above this brief's.
 - **A setting:** `--id` is its name (`<storeId>/<name>` for a store's), plus `--before <json>` and `--after <json>` —
   its `value` as the platform returns it, read before your change and after it (`true`, `5`, `'"text"'`). Teardown
   puts `before` back only while the stand still holds your `after`; one that someone else changed goes to a human.
+- **A push message:** `--entity push-message --id <its id>`. Teardown deletes a Draft or Scheduled one; a Sent one
+  can never be deleted (not by the API, not in the back office) and stays on the stand — send one only when the
+  approved scenario needs it sent.
 - **Anything else** you create: `--entity other --id <what it is> --note "<how to undo it>"` — it goes to a human.
 - Exit 1 ⇒ the line was refused: fix what it names and run it again. A line you could not record is a line in your
   return, never a silent gap.

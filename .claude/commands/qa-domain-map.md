@@ -74,7 +74,7 @@ so `--has-domain` accepts it and this command proceeds.
 - **The PUBLISHED DOCS, through the VirtoOZ connector — query EVERY guide the domain touches, not one.** A map covering back office + storefront needs **`PlatformUserGuide`** *and* **`StorefrontUserGuide`**; add `PlatformDeveloperGuide` / `StorefrontDeveloperGuide` / `FrontendSourceCode` for a contract layer, and `B2BExperts` for B2B. One guide answers for one audience, and **a disagreement between two guides about the same mechanism is itself a finding**. Context7 (`/virtocommerce/vc-docs`) is a fallback only.
   **VirtoOZ answers "how is it MEANT to work", never "what is new"** — its release corpus stops around Platform 3.917 while production is past 3.1050. A guide describing the pre-change behaviour is therefore **expected**, not a miss to retry; what turns it into a finding is the **live** check placed beside it.
   **Look for a PURPOSE statement while you are there.** §1's `UNDECLARED` verdict is only honest if the guides were actually checked — and a procedural guide that explains *how* to operate a feature without ever saying *what it is for* is the common case, so say that explicitly rather than leaving §1 looking unexamined.
-- **What the platform was OBSERVED to do** — `/preflight` step 3 already asked `mcp__kb__kb_ask` with the coordinates in the question; carry its hit ids, and `kb_capture` what this map establishes live ([`../../CLAUDE.md`](../../CLAUDE.md) §Essential Rules → *Product context*).
+- **What the platform was OBSERVED to do** — `/preflight` step 3 already asked `mcp__kb__kb_ask` with the coordinates in the question; carry its hit ids, and `kb_capture` what this map establishes live ([`../../CLAUDE.md`](../../CLAUDE.md) §Essential Rules → *Product context*) — never asked; a write that does not land is reported as its `⚠ kb` line (`../knowledge/execution/kb-capture-contract.md` §Not written).
 
 ## Step 2 — Dispatch `ba-system-analyzer`
 
@@ -95,8 +95,8 @@ oracles use. The brief must carry:
 | **The account contrasts to walk** | the richest multi-X fixture, a minimal one, and **the negative case** (an account *without* the feature) — the negative contrast is what reveals the gating logic, and it is the axis most often unmapped |
 | **`--exclude` areas** | recorded in `excludes:`, and each excluded surface still gets a **one-line existence note** so the inventory is not silently incomplete |
 
-**Credentials come from `process.env` after `import('./config.js')`.** Note that `config.js` exports a
-**curated** `env` object — a missing key there is not proof a variable is unset.
+**Credentials come from `process.env` after `import('./config.js')`** — the only access path; a value one
+`.env` file lacks may come from another layer or the test-account store (`npm run env:check` names the source).
 
 On internal error, enumerate inline from source + the prior art rather than retrying the dispatch, and
 mark everything not seen live `UNVERIFIED`.

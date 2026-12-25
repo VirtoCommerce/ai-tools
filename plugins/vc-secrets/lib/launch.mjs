@@ -13,7 +13,7 @@ import { severingClose } from "../vc-secrets-teardown.mjs";  // the one teardown
 
 import { buildSpawnInvocation, mergeDeclaredEnv, resolveSpawnCommand, sanitizeEnv, windowsEnvValue } from "./spawn.mjs";
 import { LEGACY_SECRET_ENV_VARS, parseLiteral, requireLaunchable, resolveEnvEntries } from "./config.mjs";
-import { TIMEOUT_LOCAL_MS, detectLocalBackend, makeSecretResolver, scopeKeyFor } from "./keystore.mjs";
+import { TIMEOUT_LOCAL_MS, makeSecretResolver, oauthBackend, scopeKeyFor } from "./keystore.mjs";
 import { readTrustState, trustGateOf, trustProblem, trustRefusal } from "./trust.mjs";
 import { ensureFreshToken, oauthEntryKeys, oauthLaunchDeps } from "./oauth-token.mjs";
 
@@ -571,36 +571,44 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
     // before this existed: it runs, and says once that a client stop may leave its tree behind. Refusing
     // to launch over it would trade a working server for a guarantee the platform would not give.
     //
-    // The oauth entries' two keys ride in that same call when oauthLaunchDeps will read the Credential
-    // Manager, which saves the launch two more PowerShell round trips. What comes back is held apart
-    // (oauthSeed) and handed to oauthLaunchDeps, whose first readCache alone may use it. It is not part of
-    // the Map prefetch returns, which is keyed by a secret's name: an entry and a secret may share one.
+    // When oauthLaunchDeps will read the oauth entries from the dpapi store, their keys ride in that same call
+    // twice over: as Credential Manager names, for the pair an earlier version left there, and as dpapi files,
+    // which node reads and the script decrypts. That saves the launch the PowerShell round trips the pair would
+    // otherwise cost. What comes back is held apart (oauthSeed) and handed to oauthLaunchDeps, whose first
+    // readCache alone may use it. It is not part of the Map prefetch returns, which is keyed by a secret's
+    // name: an entry and a secret may share one.
     let oauthSeed = null;
     const prefetch = (deps.bindPlatform ?? process.platform) === "win32"
         ? async (refs, oauthRefs) => {
             // The backend oauthLaunchDeps defaults to. An invalid VC_SECRETS_LOCAL_BACKEND is not raised here:
             // it is raised where it is today, by the read that needs it.
-            let oauthBackend = null;
+            let backend = null;
             if (oauthRefs.length > 0) {
                 try {
-                    oauthBackend = deps.backend ?? detectLocalBackend();
+                    backend = deps.backend ?? oauthBackend(process.platform);
                 } catch (e) {
                     if (!(e instanceof VcSecretsError)) {
                         throw e;
                     }
                 }
             }
-            const extraKeys = oauthBackend === "wcm"
+            const oauthKeys = backend === "dpapi"
                 ? oauthRefs.flatMap(({ name: entryName, decl }) => Object.values(oauthEntryKeys(entryName, decl, cfg)))
                 : [];
-            const { seeded, job, outcomes } = await resolver.readWcmBatch(refs,
-                { pid: process.pid, extraKeys, ...(deps.credReadMany ? { run: deps.credReadMany } : {}) });
-            oauthSeed = outcomes.size > 0 ? outcomes : null;
+            const { seeded, job, outcomes, dpapiOutcomes, files, mayHaveBound } = await resolver.readWcmBatch(refs,
+                { pid: process.pid, extraKeys: oauthKeys, dpapiKeys: oauthKeys,
+                    ...(deps.credReadMany ? { run: deps.credReadMany } : {}) });
+            oauthSeed = outcomes.size + dpapiOutcomes.size + files.size > 0 ? { wcm: outcomes, dpapi: dpapiOutcomes, files } : null;
             if (job !== "ok") {
                 // A whole-call failure carries PowerShell's stderr, which can span lines; the warning is one.
                 const why = Number.isInteger(job) ? `win32 error ${job}` : job.replace(/\s*\r?\n\s*/g, " ");
-                fs.writeSync(2, `vc-secrets: could not bind the launch's process tree to this launcher (${why})`
-                    + " -- a client stop may leave it running\n");
+                // A call that carried DPAPI blobs can fail as a whole after the bind (they are handled behind it),
+                // and prints nothing before it ends, so there the bind is unknown rather than failed.
+                fs.writeSync(2, mayHaveBound
+                    ? `vc-secrets: the launch's PowerShell call failed (${why}) -- it may have bound the launch's process `
+                        + "tree to this launcher before it did; if not, a client stop may leave it running\n"
+                    : `vc-secrets: could not bind the launch's process tree to this launcher (${why})`
+                        + " -- a client stop may leave it running\n");
             }
 
             return seeded;
@@ -684,12 +692,50 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
     // process.stdin.
     const stdin = kind === "servers" && process.platform !== "win32" ? deps.stdin ?? process.stdin : null;
     const relayStdin = stdin !== null && !stdin.isTTY;
-    const child = (deps.spawnFn ?? spawn)(invocation.cmd, invocation.args, {
-        stdio: relayStdin ? ["pipe", "inherit", "inherit"] : "inherit",
-        env: childEnv,
-        detached: process.platform !== "win32",   // own process group -> we can kill the whole tree
-        ...invocation.opts,
-    });
+
+    // The handlers below are installed BEFORE the spawn. Node catches a signal only from its first process.on, so
+    // one that lands after the spawn and before the registration kills the launcher by the default action, which
+    // runs no "exit" handler: the detached group is left running with the secrets in its environment. Nothing is
+    // awaited between here and the spawn, so no handler runs before `child` is assigned.
+    let child = null;
+
+    // The escalation is armed by the FIRST signal only: a second one (a client's SIGINT after its own
+    // SIGTERM) re-signals the group but must not restart the clock the first one set.
+    let escalationTimer = null;
+    let stdinGraceTimer = null;
+    const onSignal = (signal) => {
+        // A signal has already started the teardown the grace timer would start; left armed, it would
+        // signal the group a second time after the first one's escalation has been running.
+        clearTimeout(stdinGraceTimer);
+        const timer = killProcessTree(child, signal,
+            { escalation: escalationTimer === null ? LAUNCH_KILL_ESCALATION[kind] : null });
+        escalationTimer ??= timer;
+    };
+    // SIGHUP as well: it is what a closing terminal delivers, and the child is detached into a group of
+    // its own, so without a handler the launcher dies of it (129) and the whole group lives on. SIGQUIT
+    // is the same door from a keyboard: Ctrl-\ in a task's terminal reaches only the launcher, because the
+    // child sits in its own session, and the default action kills the launcher without running its
+    // "exit" handlers -- the group is left standing. (Not on win32: see forwardedSignalsFor.)
+    const forwardedSignals = forwardedSignalsFor(deps.signalPlatform);
+    for (const signal of forwardedSignals) {
+        process.on(signal, onSignal);
+    }
+    const unforwardSignals = () => {
+        for (const signal of forwardedSignals) {
+            process.off(signal, onSignal);
+        }
+    };
+    try {
+        child = (deps.spawnFn ?? spawn)(invocation.cmd, invocation.args, {
+            stdio: relayStdin ? ["pipe", "inherit", "inherit"] : "inherit",
+            env: childEnv,
+            detached: process.platform !== "win32",   // own process group -> we can kill the whole tree
+            ...invocation.opts,
+        });
+    } catch (e) {
+        unforwardSignals();
+        throw e;
+    }
     resolver.resolvedValues.length = 0;   // shrink the in-heap window
 
     let unattachedTicks = 0;
@@ -770,27 +816,6 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
         renewalTimer.unref();   // must not keep the launcher alive after the child is gone
     }
 
-    // The escalation is armed by the FIRST signal only: a second one (a client's SIGINT after its own
-    // SIGTERM) re-signals the group but must not restart the clock the first one set.
-    let escalationTimer = null;
-    let stdinGraceTimer = null;
-    const onSignal = (signal) => {
-        // A signal has already started the teardown the grace timer would start; left armed, it would
-        // signal the group a second time after the first one's escalation has been running.
-        clearTimeout(stdinGraceTimer);
-        const timer = killProcessTree(child, signal,
-            { escalation: escalationTimer === null ? LAUNCH_KILL_ESCALATION[kind] : null });
-        escalationTimer ??= timer;
-    };
-    // SIGHUP as well: it is what a closing terminal delivers, and the child is detached into a group of
-    // its own, so without a handler the launcher dies of it (129) and the whole group lives on. SIGQUIT
-    // is the same door from a keyboard: Ctrl-\ in a task's terminal reaches only the launcher, because the
-    // child sits in its own session, and the default action kills the launcher without running its
-    // "exit" handlers -- the group is left standing. (Not on win32: see forwardedSignalsFor.)
-    const forwardedSignals = forwardedSignalsFor(deps.signalPlatform);
-    for (const signal of forwardedSignals) {
-        process.on(signal, onSignal);
-    }
     // The one place every way this process leaves ON ITS OWN passes: the child's close, a spawn error,
     // fail(), an uncaught exception. Not a SIGKILL of the launcher itself (the MCP client's last step, or
     // the OOM killer) -- nothing runs then, which is why a forwarded signal also arms the short
@@ -872,9 +897,7 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
         dispose: async () => {
             process.off("exit", cleanup);
             process.off("exit", onExit);
-            for (const signal of forwardedSignals) {
-                process.off(signal, onSignal);
-            }
+            unforwardSignals();
             child.removeListener("error", onChildError);
             child.removeListener("close", onChildClose);
             clearTimeout(stdinGraceTimer);

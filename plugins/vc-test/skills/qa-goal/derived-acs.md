@@ -66,7 +66,7 @@ A criterion about who may or may not do something needs **both**:
 
 Each control names its own account in the strategy. One of the two missing ⇒ the judge rejects the PASS even when
 the other is convincing. The trust-boundary probes to choose from are `<plugin>/knowledge/security-abuse-cases.md`
-§The eight probes (technique token `SEC`).
+§The probes (technique token `SEC`).
 
 ## The strategy
 

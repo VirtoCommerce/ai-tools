@@ -58,3 +58,24 @@ rules:
       ref: '*Single-step:* select an `allowCartPayment` method on `/cart` → inline form, URL stays `/cart`, network shows `initializeCartPayment`; switch to a manual method then place order → no charge to the card. *Multistep:* selecting an `allowCartPayment` method routes to `/checkout/payment` (NO inline form on `/cart`), card entered there, Review → Place order succeeds → paid order, not "Payment Required". Exactly one GA4 `purchase` in both modes.'
     violation_signal: '*Single-step:* redirect to `/checkout/payment` for an `allowCartPayment` method; card charged after switching methods (stale processor). *Multistep:* the inline card form still renders on `/cart` and "Place order" on Review is blocked/disabled with no redirect to `/checkout/payment` (the cart-inline path leaked into multistep). Either mode: double or zero GA4 `purchase`; `initializePayment` called instead of `initializeCartPayment`. **Neither mode clause fires for a guest session** — no inline form and no redirect is the designed guest path (see Rule).'
     status: ACTIVE
+  - id: BL-PAY-005
+    title: api/payment enforces payment:read / payment:update, globally or per store; a caller without the permission for the store gets 403
+    rule: 'The payment REST API (`api/payment`) is permission-gated, not merely authenticated. Two permissions exist, `payment:read` (view payment methods) and `payment:update` (create and update payment methods and their settings); each can be granted globally or scoped to selected stores (StoreSelectedScope), and scopes from all of a user''s roles combine. A user without the permission for the store concerned gets 403 and nothing is saved. Read operations (search, get by id, list of method types) require `payment:read`; the write (PUT) requires `payment:update` for the store named in the request AND, when it differs, for the store of the already-saved record, so a store-scoped user cannot move another store''s method into their own store (403, record unchanged). A store-scoped user must name an allowed store in search (search without storeId is 403) and cannot list method types (403). A global grant reaches every store; Administrator is unaffected. Saving a payment method in the back office is gated on `payment:update`, not `store:update`.'
+    priority: P0-security
+    trust: DECLARED
+    source:
+      - kind: ac
+        ref: VCST-7086 description — a non-admin PUT to `api/payment` is expected to get 403; the endpoint must not be open to every authenticated user.
+      - kind: resolution
+        ref: VCST-7086 (Done) implementation comment — new permissions payment:read / payment:update with StoreSelectedScope (replacing the description's store:* proposal); per-endpoint checks; PUT checks the incoming and the saved store; the admin detail blade uses payment:update; upgrade note for non-admin users who manage payment methods.
+      - kind: resolution
+        ref: VCST-7086 verification comments — no-permission user 403 on types/search/get/PUT; global grant 200; store-scoped user 200 in its own store and 403 on another store, on search without storeId, on types and on the cross-store PUT.
+      - kind: code
+        ref: 'VirtoCommerce/vc-module-payment#86 (dev) and #87 (support/3.1000); released in 3.1015.0, 3.1010.2, 3.1004.1, 3.1000.1.'
+    scope:
+      code_ref: vc-module-payment:src/VirtoCommerce.Payment.Web/Controllers/Api/PaymentModuleController.cs
+    check:
+      kind: manual
+      ref: 'API matrix: regression/suites/Backend/api/049-platform-api.csv API-058..API-063 (no permission, global, store-scoped, search/types/unknown id, cross-store PUT, permission registration) plus regression/suites/Backend/store/034-store-management.csv STORE-070/071 (back-office list and Save gate).'
+    violation_signal: 'A user without the permission for the store gets 200 on search, get by id, types or PUT, or sees gateway settings. A store-scoped user reads or writes another store, searches without a storeId, lists types, or moves another store''s method into their own store via PUT. Save is offered according to store:update instead of payment:update.'
+    status: ACTIVE

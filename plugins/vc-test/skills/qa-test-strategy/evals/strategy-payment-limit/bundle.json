@@ -1,0 +1,171 @@
+{
+  "schema": "ticket-context/1",
+  "ticket": "EVAL-101",
+  "tracker": "jira",
+  "fields": {
+    "components": [
+      "Payment",
+      "Checkout"
+    ],
+    "labels": [],
+    "fix_versions": [],
+    "summary": "Invoice payment: hide the method when the cart total exceeds the buyer's credit limit",
+    "type": "Story",
+    "status": "Ready for test",
+    "priority": "High",
+    "description": "B2B buyers may pay by invoice only within their organization's credit limit.",
+    "acceptance": "see ACs"
+  },
+  "fetched_at": "2026-12-08T10:00:00Z",
+  "ticket_updated": "2026-12-07T16:00:00Z",
+  "freshness_key": "EVAL-101@2026-12-07T16:00:00Z",
+  "acs": [
+    {
+      "id": "AC-1",
+      "text": "At checkout, Invoice is listed among payment methods when the cart total is at or below the buyer's remaining credit limit.",
+      "source": "ticket:acceptance"
+    },
+    {
+      "id": "AC-2",
+      "text": "When the cart total exceeds the remaining credit limit, Invoice is not listed and a note explains why.",
+      "source": "ticket:acceptance"
+    },
+    {
+      "id": "AC-3",
+      "text": "Placing an order with Invoice reduces the remaining credit limit by the order total.",
+      "source": "ticket:acceptance"
+    }
+  ],
+  "signals": [],
+  "epic": null,
+  "siblings": [],
+  "layer_guess": {
+    "value": [
+      "storefront",
+      "module"
+    ],
+    "basis": "PR layers"
+  },
+  "domains_guess": {
+    "value": [
+      "checkout",
+      "payment"
+    ],
+    "basis": "components"
+  },
+  "materials": [],
+  "design": {
+    "source": "none",
+    "conditions": []
+  },
+  "change": {
+    "rung": 1,
+    "chain_deployed": "YES",
+    "prs": [
+      {
+        "repo": "example/vc-module-invoice-payment",
+        "number": 41,
+        "state": "merged",
+        "merged": true,
+        "head_sha": "0000000000000000000000000000000000000000",
+        "layers": {
+          "module": [
+            "src/InvoicePayment/PaymentMethods/InvoicePaymentMethod.cs",
+            "src/InvoicePayment/Services/CreditLimitService.cs"
+          ],
+          "storefront": [
+            "client-app/shared/checkout/components/payment-methods.vue"
+          ]
+        },
+        "operations": [
+          "availablePaymentMethods",
+          "createOrderFromCart"
+        ],
+        "endpoints": [],
+        "settings": [],
+        "tests_changed": [
+          "tests/InvoicePayment.Tests/CreditLimitServiceTests.cs"
+        ],
+        "untested": [
+          "the storefront note when Invoice is hidden"
+        ],
+        "fate": "merged into dev",
+        "ci": "green",
+        "open_threads": 0,
+        "hotspots": [
+          {
+            "source": "src/InvoicePayment/Services/CreditLimitService.cs:CreditLimitService.GetRemaining:48",
+            "risk": "remaining limit is read before pending invoice orders are subtracted"
+          },
+          {
+            "source": "src/InvoicePayment/PaymentMethods/InvoicePaymentMethod.cs:InvoicePaymentMethod.IsAvailable:22",
+            "risk": "equality at the limit boundary decides availability"
+          }
+        ],
+        "claims": [
+          {
+            "text": "Limit is enforced server-side as well as hidden in the UI",
+            "source": "pr:example/vc-module-invoice-payment#41"
+          }
+        ],
+        "artifact": {
+          "kind": "module",
+          "id": null,
+          "version": null
+        },
+        "deployed": "YES",
+        "deployed_reason": "synthetic: the stand carries the merged build",
+        "context_only": false
+      }
+    ],
+    "ac_to_diff": [
+      {
+        "ac": "AC-1",
+        "status": "FOUND",
+        "where": "InvoicePaymentMethod.IsAvailable"
+      },
+      {
+        "ac": "AC-2",
+        "status": "FOUND",
+        "where": "payment-methods.vue"
+      },
+      {
+        "ac": "AC-3",
+        "status": "FOUND",
+        "where": "CreditLimitService"
+      }
+    ],
+    "diff_to_ac": [
+      {
+        "change": "CreditLimitService.GetRemaining",
+        "source": "pr:example/vc-module-invoice-payment#41",
+        "status": "DECLARED",
+        "ac": "AC-3"
+      }
+    ],
+    "hidden_behaviour": [
+      {
+        "pr": "example/vc-module-invoice-payment#41",
+        "item": "caching",
+        "answer": "no"
+      }
+    ]
+  },
+  "known": {
+    "domain_map": {
+      "state": "ABSENT",
+      "path": null
+    },
+    "mind_map": {
+      "path": null
+    },
+    "bl": [],
+    "cases_at_risk": [],
+    "kb": [],
+    "prior_runs": []
+  },
+  "gaps": [],
+  "questions": [],
+  "embedded_instructions": [],
+  "blockers": []
+}

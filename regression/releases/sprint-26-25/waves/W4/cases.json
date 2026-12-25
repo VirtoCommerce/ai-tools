@@ -1,0 +1,975 @@
+{
+ "suites": {
+  "072b": 76,
+  "072c": 30,
+  "072d": 38,
+  "072e": 56,
+  "072f": 41
+ },
+ "cases": {
+  "072b|CFG-E2E-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-012": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-013": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-014": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-015": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-016": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-017": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-018": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-019": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-020": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-021": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-022": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-023": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-024": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-025": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-026": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-027": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-028": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-029": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-030": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-031": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-032": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-033": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-034": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-035": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-036": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-037": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-038": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-039": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-040": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-041": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-042": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-043": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-044": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-045": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-046": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-VAR-021": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-VAR-020": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-047": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-048": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-049": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-050": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-051": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-054": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-055": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-056": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-057": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-058-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-059-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-060-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-061-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-062-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-063-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-064-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-065-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-066-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-067-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-068-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-069-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-070-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-071-COND": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-072-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-073-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-074-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-070": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072b|CFG-E2E-075": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-PDP-015": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-XAPI-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-XAPI-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-XAPI-006": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-XAPI-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-PROMO-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-PROMO-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-PROMO-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-A11Y-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-A11Y-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-A11Y-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-EDGE-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-B2B-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-012": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-ADM-014": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-E2E-052": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-E2E-053": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-IMP-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-GA4-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-GA4-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-XAPI-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-EDGE-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-BACK-001-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-GQL-010-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-CROSS-001-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072c|CFG-CROSS-002-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-019-COND-TOAST": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-COUNTER-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-COUNTER-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-COUNTER-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-COUNTER-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-TEXT-COUNTER-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-013": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-014": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-015": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-016": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-017": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-018": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-019": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-020": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-021": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072d|CFG-FILE-023": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-018": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-019": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-020": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-ADM-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-ADM-013": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-GA4-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-3902-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-020-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-021-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-022-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-023-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-024-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-025-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-026-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-027-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-028-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-029-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-030-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-031-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-032-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-033-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-034-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-035-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-036-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-037-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-038-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-039-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-040-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-041-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-042-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-043-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-044-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-045-COND": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-046-COND": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-047-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-048-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-049-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-050-COND": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-CHAR-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-CHAR-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-CHAR-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-CHAR-004": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-FILE-ST-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-FILE-ST-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-FILE-ST-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-FILE-BVA-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-FILE-BVA-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-040": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-041": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-042": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072e|CFG-PDP-043": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-PROMO-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-MOB-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-MOB-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-MOB-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-A11Y-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-B2B-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-B2B-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-TEXT-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-TEXT-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-EDIT-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-EDIT-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-EDIT-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-PDP-017": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-001": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-002": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-003": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-004": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-005": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-006": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-007": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-008": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-009": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-010": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-011": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-012": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-013": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-014": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-015": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-016": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-017": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-018": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-019": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-020": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-021": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-022": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-023": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-024": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-025": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-026": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-027": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  },
+  "072f|CFG-CHK-028": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0258-W4"
+  }
+ }
+}

@@ -157,7 +157,7 @@ category correctly is the whole point of this phase.
 - **Bank structural findings, never raw timings** — an N+1, a duplicated call shape, a silent precondition
   no-op: matched ⇒ `kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture`
   (`.claude/knowledge/execution/kb-capture-contract.md`). Raw timings and per-request counts stay in the report. Public base — nothing client-specific.
-  List the ids in the report.
+  List the ids in the report. Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 - **STOP.** Present the numbers and a recommendation. Do not file a tracker item, transition one, or
   open a PR.
 

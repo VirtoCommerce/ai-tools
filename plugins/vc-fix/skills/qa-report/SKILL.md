@@ -33,6 +33,12 @@ Class: **Mechanic** (report rendering) — exempt from the `kb` step. `$pluginRo
 Nothing found ⇒ STOP: "no machine record for <arg> — run the pipeline first". A run kind needs
 `--verdict` (the pipeline's own quality-gate verdict; a run folder records none).
 
+**A `/vc-test:qa-ticket` run** has `verdict.json`, not `summary.json`: when the round's `verdict.json` is newer,
+`render.mjs` rebuilds `summary.json` from it first (`from-vc-test.mjs`, [`reference.md`](reference.md) §Sources);
+pass the run folder as `--source`. **The operator overrides the generated verdict** only with a reason —
+`node "$pluginRoot/skills/qa-report/from-vc-test.mjs" <run folder> --operator-verdict <V> --reason "<why>" --by <who>`
+— and the comment then shows both verdicts; never edit `verdict` itself.
+
 ## 2. Render
 
 **Write the lede first — it is the one thing here that is yours.** One to three sentences saying what
@@ -50,8 +56,10 @@ node "$pluginRoot/skills/qa-report/render.mjs" --kind <kind> --source <path> --o
 
 `--dialect`: Jira ⇒ `markdown`; Jira **and** the model has screenshots (fix kind with
 `before_shot`/`after_shot`; test kind with `--extra` `shots` — the run's FAIL screenshots for its UI claims) ⇒ `wiki`; Azure Boards ⇒ `html` (tracker from `project-profile.json`; no profile ⇒ STOP and run `/project-init`).
-Exit 2 ⇒ show the message, stop. Exit 3 ⇒ the comment cannot fit even fully collapsed: show it, stop —
-never shorten it by hand (the fix is the template, in a PR).
+Exit 2 ⇒ show the message, stop — that includes a **bare internal id** (`AC-2`, `C-21`, `SC-3.1` …) anywhere in the
+comment: say what it is in words, id in brackets after them, in the record or the lede, never in the rendered file.
+Exit 3 ⇒ the comment cannot fit even fully collapsed: show it, stop — never shorten it by hand (the fix is the
+template, in a PR).
 
 ## 3. The page — publish gate
 
@@ -81,7 +89,7 @@ once: *"Post this to <TICKET>?"* No ticket (a run with no `--ticket`) ⇒ show i
 [`../../knowledge/execution/tracker-ops.md`](../../knowledge/execution/tracker-ops.md) §0 governs; never
 post a second comment for the same round. `--artifact` = the `artifact` field of the `--json` output.
 - **ai-tools repo:** `npm run tracker:comment -- --ticket <KEY> --artifact "<artifact>" --body-file <comment>`
-  (+ `--attach <shot>` per screenshot when `wiki`; + `--attach-file <page.html>` for a client-project page;
+  (+ `--attach <shot>` per screenshot when `wiki` — the body is then `comment.wiki`, a Markdown one is refused; + `--attach-file <page.html>` for a client-project page;
   `--amend <id>` when an id is already recorded; a re-test-round amend is `--amend <id> --artifact "<round build>" --same-round "<reason>"`, or the helper treats it as a new round). Never upload with raw REST — both flags dedupe, which makes a retry safe.
 - **Plugin-only install, Jira:** Atlassian MCP `addCommentToJiraIssue` (pass `commentId` to amend);
   screenshots attach-then-wiki per [`reference.md`](reference.md) §Dialects. **Azure:** `node "$VC_RUN" ado comment --id <n> --text-file <comment.html>` (the token comes from vc-secrets through the bridge).

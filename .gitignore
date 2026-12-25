@@ -5,7 +5,11 @@ node_modules
 # Layered env files — secrets stay local, per-env scaffolds are committed
 .env.local
 .env.*.local
-# Per-env Playwright MCP secrets (.env.playwright.<env>) hold passwords — never committed
+# THE test-account credential store: every test account's login and password, every env — never committed
+/test-accounts.local.json
+/test-accounts.local.json.*.tmp
+/test-accounts.local.json.lock
+# Legacy per-env Playwright secrets files (npm run creds:migrate deletes them) — never committed
 /.env.playwright.*
 !.env.defaults
 !.env.vcst
@@ -157,10 +161,6 @@ reports/fixes/
 # Per-scenario run rows (vc-test scenarios/, incl. rounds/round-N/scenarios/) — run working state.
 reports/**/scenarios/
 
-# Serena (semantic code navigation): the shared .serena/project.yml + .serena/.gitignore
-# ARE committed so every teammate gets the same project config. The machine-specific parts
-# (cache/, logs/, project.local.yml) are excluded by .serena/.gitignore itself.
-
 # === vc-fix (/project-init) — browser evidence landing zone ===
 # The Playwright MCP servers write raw captures here; /qa-bug moves the ones it keeps
 # into reports/bugs/screenshots/<bug-slug>/. Nothing here is evidence of record.
@@ -208,3 +208,6 @@ reports/tickets/**/ac-checks/
 # Per-machine onboarding output: the profile, env files (.env.local holds test-user passwords),
 # the MCP config and the vc-secrets declarations. Tokens live in vc-secrets, not here. Never commit.
 .claude/vc-secrets.local.json
+
+# superpowers brainstorm mock-ups and plan workspaces (local scratch)
+.superpowers/

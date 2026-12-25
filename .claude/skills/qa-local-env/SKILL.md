@@ -21,21 +21,21 @@ exact module set a task needs.
 | **backend** | `backend-only` | platform + db + es + redis (kibana OFF unless `-IncludeKibana`); **no frontend** | /health + OAuth token | API / Admin / module work — lighter |
 | **frontend** | `frontend-only` | **only** the vc-frontend container; nginx proxied to a **remote** env | storefront 200 + proxied `/graphql` returns the env's data + **theme build-marker** | Storefront/theme (the fix) against real remote data — the Gate-6 hybrid |
 
-`frontend-only` is the hybrid setup: local theme (the fix) + a remote env's real data/config. The repo stays clean — the WorkDir and vc-build's `.nuke` live under a stable temp path (`%TEMP%/vc-local-env`, override `-BaseTempDir`), not the git tree.
+`frontend-only` is the hybrid setup: local theme (the fix) + a remote env's real data/config. The WorkDir and vc-build's `.nuke` live in the OS temp dir (`vc-local-env/`; `-BaseTempDir` overrides — same one for every action).
 
 Engine: VirtoCommerce **start-local** (Docker Compose + PowerShell 7). This skill never
 re-implements it — it generates the manifest, drives start-local non-interactively, and
 health-checks the result.
 
-> Verified end-to-end on 2026-06-24 (Windows 11 / Docker 29.5 / pwsh 7.6 / vc-build + .NET 10):
-> built the vcptcore-demo baseline + the VCST-5173 xCart PR build, brought the full stack up
-> (6 containers), and confirmed the new `configurationSection` field resolves. The flags and
-> paths below reflect that working run, not a draft.
+> Verified end-to-end 2026-06-24 (Windows 11, Docker 29.5, pwsh 7.6, .NET 10): vcptcore-demo baseline +
+> the VCST-5173 xCart PR build, full stack up, the new field resolves. The flags below are from that run.
 
 ## Prerequisites
 
 - **Docker Desktop** running, **PowerShell 7** (`pwsh`), **.NET SDK** + **vc-build**
   (`dotnet tool install VirtoCommerce.GlobalTool -g`), ~5 GB free disk.
+- **Linux:** Docker Engine + compose, `ss`, `pwsh` from the `powershell` package or its tarball
+  (not `dotnet tool install -g PowerShell`).
 - Node 18+ (for the two `.mjs` helpers). No extra npm deps.
 - Files land in a gitignored working dir: `<repo>/.local-env/`. The **only** write outside it is
   `ADMIN_PASSWORD_LOCALHOST` upserted into the gitignored `<repo>/.env.local` (so the QA tooling can
@@ -105,14 +105,12 @@ node skills/qa-local-env/gen-manifest.mjs \
 ```
 Merge rules: released → `GithubReleases` source; PR build → `AzureBlob` (vc3prerelease) source
 with the Id removed from `GithubReleases` (no duplicate). `--require`/`--platform` only ever raise,
-never lower. Offline? `--baseline-file <path>`. Other env? `--branch <deploy-branch>`.
+never lower. Offline? `--baseline-file <path>`. Other env? `--branch <deploy-branch>`. An old bug?
+`--at <YYYY-MM-DD>` (or `--ref <commit>`): the whole baseline as the env ran then.
 
-> **Version-switch tests:** the `vcptcore-demo` baseline usually already tracks the **latest** release
-> of every module + platform, so `--require <Id>=<higher>` is typically a no-op (there's nothing higher).
-> For a deterministic switch use **`--set <Id>=<exact version>`** (raises *or* lowers). Switch a **leaf**
-> module (no dependents — e.g. a payment/shipping provider like `VirtoCommerce.Datatrans`); switching a
-> module that others depend on *below* their requirement builds fine but leaves the platform 503
-> ("Some modules have errors").
+> **Version-switch tests:** the baseline tracks the **latest** releases, so `--require` is usually a no-op.
+> Use **`--set <Id>=<exact version>`** (raises *or* lowers) on a **leaf** module (e.g. `VirtoCommerce.Datatrans`);
+> lowering a module others depend on leaves the platform 503 ("Some modules have errors") — use `--at`.
 
 ### 3. Provision (PowerShell + Docker)
 

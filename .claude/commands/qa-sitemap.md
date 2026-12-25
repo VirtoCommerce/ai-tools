@@ -85,7 +85,7 @@ Three rules travel with it:
 ### Step 2 — Optional browser pass (skip with `--no-browser` or `--check`)
 
 Two facts the deterministic core can't get:
-1. **Theme "Ver."** — navigate `playwright-chrome` to `{FRONT_URL}/` and read the footer `Ver. X` text (real-user `browser_snapshot`, not `evaluate` — the `enforce-real-user` hook blocks arbitrary DOM eval; read-only `getBoundingClientRect`/`getComputedStyle` are the only allowed eval shapes).
+1. **Theme "Ver."** — navigate `playwright-chrome` to `{FRONT_URL}/` and read the footer `Ver. X` text (real-user `browser_snapshot`, not `evaluate` — read the screen the way a customer sees it).
 2. **Per-category counts** (only if the diff shows category adds/removes worth re-counting) — the live `/catalog` grid tiles carry counts; the xAPI virtual-catalog ids don't map cleanly to `category.subtree`, so counts come from the grid, not the API. Counts are informational only — the doc says never assert on them.
 
 Use one browser session, close it when done.
@@ -142,5 +142,5 @@ The committed `sitemap-snapshot.<env>.json` is written by the script in Step 1 (
 - **Deterministic first.** Structure + platform version come from the script (reproducible, CI-safe). The browser is used only for the theme "Ver." and optional counts.
 - **Read URLs/creds from env** (`config.js` layering) — never hardcode `vcst-qa…` hosts. Admin token uses password grant with **no** `client_id` and never prints the password.
 - **SPA caveat:** every storefront path returns the 200 shell, so HTTP status can't confirm existence — judge from the xAPI `childCategories` set / `/catalog` grid, never from a curl status.
-- **Real-user browser rule:** the `enforce-real-user` hook blocks arbitrary `browser_evaluate`; use `browser_snapshot` / read-only measurement eval only.
+- **Real-user browser rule:** read the page with `browser_snapshot`; `browser_evaluate` only for a read-only measurement.
 - Keep the plugin mirror in sync (Step 4) — the two copies differ only in Note #1.

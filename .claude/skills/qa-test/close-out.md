@@ -4,7 +4,7 @@
 
 The command fixes the order: triage → investigate → reconcile (results are final only after triage) →
 `qa-bug` → teardown → **5-verdict** →
-files → page and comment → 5-status → docs → 5-docs-map → kb → run cost → lifecycle question. This file
+files → page and comment → 5-status → docs → 5-docs-map → kb (never asked) → run cost → lifecycle question. This file
 holds the rules for the steps that are the repo's; reconcile is vc-test's
 ([`reconcile.md`](../../../plugins/vc-test/skills/qa-test-strategy/reconcile.md)), triage is
 `vc-test:qa-triage-results` plus [`triage.md`](triage.md), and 5-status · 5-docs · 5-docs-map are
@@ -130,7 +130,7 @@ is **recorded** here and **published** by the comment, so a late finding amends 
   - `suggested_tickets` — every finding offered as its own ticket that was not created (the *Suggested
     separate tickets* table renders only from it)
   - `strategy` — reconciled; `status_transitions[]` — every hop and skip
-  - `regression` — the regression lane's run (`c1`: suites, ids, `run_id`, `pass_rate`), or its `skipped_reason`
+  - `regression` — the regression lane's run (`c1`: suites, ids, `run_id`, `pass_rate`, `attributable_failures`, `deferred`), or its `skipped_reason`
   - `visual` — the visual lane, or `ran: false` + `skipped_reason`; never `null` (a `null` reads as a gap)
   - `test_data` — the ledger and teardown
   - `domain_map` — its state, plus the mind-map path and `mind_map_findings[]`

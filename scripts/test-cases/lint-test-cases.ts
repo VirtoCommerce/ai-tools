@@ -12,6 +12,7 @@
  *   FLOW-001             Frontend suite with no [JOURNEY] / Technique:FLOW case —
  *                        nothing in it crosses the value chain end to end (file-level,
  *                        Informational; baseline 2026-08-28: 8/58 Frontend suites had one)
+ *   SEC-001              a Technique:SEC case without Probe:SEC-<name> or Archetype:<token> (per case, Medium)
  *   Dim 4 Testability    T-001..T-003 T-005 T-006
  *                        T-006 = assertion STRENGTH class (file-level tally here;
  *                        the hard per-row gate is in the appender, new rows only)
@@ -25,6 +26,8 @@
  *   Dim 7 Duplication    DUP-001 DUP-004 (DUP-002/003 are cross-suite — skipped)
  *   Dim 9 Technique      TC-001
  *   Dim 10 Grounding     GRD-001 (GRD-002 invented-literal needs judgment — skipped)
+ *   Parallel waves       EXC-001 a case that looks like it changes shared state (a store or platform
+ *                        setting, PUT /api/stores) without [EXCLUSIVE:<what>] — Informational, a heuristic
  *   Dim 11 Triangulation TRI-000 audit-stamp staleness ONLY
  *                        (TRI-001..006 verdicts need docs+live+source → the skill)
  *
@@ -765,8 +768,24 @@ export function lintRow(row: Row, idx: number, seenIds: Map<string, number>): Fi
     }
   }
 
+  // --- Parallel waves: a case that changes what every session reads ---
+  // A candidate, not a verdict: a person tags it [EXCLUSIVE:<what>] or rewrites it to create its own data.
+  const writes = [row.Preconditions, row.Steps, row.Cleanup].join("\n");
+  if (!/\[EXCLUSIVE:/.test(row.Preconditions ?? "")) {
+    const why = ENV_WIDE_WRITE.find(([, re]) => re.test(writes));
+    if (why) push("EXC-001", "Informational", `looks like it changes shared state (${why[0]}) — tag [EXCLUSIVE:<what>] in Preconditions, or create and delete its own data in the case`);
+  }
+
   return f;
 }
+
+/** Text that usually means a write every other session reads. Heuristic: EXC-001 is Informational for that reason. */
+const ENV_WIDE_WRITE: [string, RegExp][] = [
+  ["PUT /api/stores", /PUT\s+\/api\/stores\b/i],
+  ["platform settings write", /(POST|PUT)\s+\/api\/platform\/settings/i],
+  ["store/platform setting change", /\b(set|enable|disable|turn (on|off)|toggle|flip|switch)\b[^.\n]{0,60}\b(store|platform)[- ]?setting/i],
+  ["marked not parallel-safe", /ADMIN-DESTRUCTIVE|do not run in parallel|exclusive window|operator window|env-wide|environment-wide/i],
+];
 
 function truncate(s: string, n = 70): string {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
@@ -788,7 +807,10 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-/** Dim 7 (DUP-001 / DUP-004) + Dim 9 (TC-001) + Dim 11 (TRI-000) + FLOW-001 operate across rows. */
+/** The closed probe set of /qa-test-design security-abuse-cases.md §The probes. */
+const SEC_PROBE_RE = /\bProbe:\s*SEC-(?:IDENT|AUTHZ|OBJ|TAMPER|INJECT|EXPOSE|REPEAT|NAV|PARITY)\b/;
+
+/** Dim 7 (DUP-001 / DUP-004) + Dim 9 (TC-001) + Dim 11 (TRI-000) + FLOW-001 + SEC-001 operate across rows. */
 function lintCrossRow(rows: Row[], now = new Date(), staleDays = DEFAULT_STALE_DAYS, file = ""): Finding[] {
   const f: Finding[] = [];
   const tokenSets = rows.map((r) => stepTokens(r.Steps));
@@ -881,6 +903,19 @@ function lintCrossRow(rows: Row[], now = new Date(), staleDays = DEFAULT_STALE_D
       f.push(find("FLOW-001", "Informational", rows[0].ID || "<file>",
         `${rows.length} case(s), none marked [JOURNEY] / Technique:FLOW — nothing here crosses the ` +
           `feature's value chain end to end on the customer's surface; see /qa-test-design §1a (FLOW)`));
+  }
+
+  // SEC-001 — a case stamped Technique:SEC names the probe it runs (`Probe:SEC-<name>`) and the archetype it hunts.
+  // Without the probe id the corpus cannot be asked which probes a feature has never had — the reason the stamp
+  // exists (/qa-test-design security-abuse-cases.md §Coverage rule). Authored stamps only, never inferred.
+  for (const r of rows) {
+    if (!/\bTechnique:\s*SEC\b/i.test(r.References)) continue;
+    const missing = [
+      ...(SEC_PROBE_RE.test(r.References) ? [] : ["Probe:SEC-<name>"]),
+      ...(/\bArchetype:\s*[A-Z]+/.test(r.References) ? [] : ["Archetype:<token>"]),
+    ];
+    if (missing.length)
+      f.push(find("SEC-001", "Medium", r.ID, `Technique:SEC without ${missing.join(" and ")} in References — security-abuse-cases.md §Coverage rule`));
   }
 
   // Dim 11 (TRI-000) staleness tally — one file-level signal, same shape as the

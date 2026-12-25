@@ -4,17 +4,18 @@ Supporting file for [`qa-suite-sync`](SKILL.md). Read it at Phase 5.
 
 ### Phase 5 — VERIFY (Live Environment Check)
 
-**Runs when:** any new or changed case is in scope. A **target** is every case whose row this run wrote or
-edited — appended, rewritten, synced, enriched, re-pointed. A target is checked by **executing it**, not by
-walking part of it.
+**Runs when:** this run appended at least one new case. A **target** is a case whose row this run
+**appended** (Phase 3's output — a fresh ID). A case this run only edited — synced, rewritten, enriched,
+re-pointed — is **not a target**: writing cases does not re-run the regression that already covers them.
+A target is checked by **executing it**, not by walking part of it.
 
 **Pre-flight:** re-run `/preflight lifecycle --domain <scope>` — a `health` row that is not OK (a WARN for lifecycle) ⇒ skip with warning.
 Seed the approved data profiles of `DataProfile:`-stamped targets first (`models.md` §Phase 5).
 
-#### 5a — The scoped run: execute every target, once, as one recorded run
+#### 5a — The scoped run: execute the new cases, once, as one recorded run
 
 ```
-/qa-regression <the targets' suite ids> --ids <every target id> --no-promote
+/qa-regression <the targets' suite ids> --ids <the target ids, at most the cap> --no-promote
 ```
 
 on the env this session is bound to. **One run, one `RUN_ID`** — the run's per-case verdicts are G8's
@@ -23,11 +24,20 @@ that leaves only prose cannot be re-derived, and promotion is one-way in practic
 ([`regression-promotion.md`](../../knowledge/execution/regression-promotion.md)): the run is what makes
 "verified live" a record rather than a claim, without executing the cases a second time just to promote.
 
-- **`--ids` is the exact set** — no tier, no caps; a target is executed whole or comes back BLOCKED with its
+- **The cap is 40 cases per run, defined only here — change it here.** Over the cap, take the targets in
+  this order: `Priority` (Critical → High → Medium → Low; a suite that grades `P0`–`P3` reads as Critical–Low),
+  then suite order. The rest are **deferred, never dropped**: they stay `Draft`, are listed by ID with their
+  suite in the report, and the report prints the ready command
+  `/qa-regression <suites> --ids <deferred ids> --no-promote`. A deferred case has no `RUN_ID`, so
+  `qa-case-promotion` cannot flip it until that run has happened.
+- **Edited cases are listed, not run** — by ID with their suite, in the report's *Not executed* line, with
+  the same ready command. They are held to the static gates only (4a/4b, G1–G7, G9, G10); 5b's label-drift
+  check still reads the pages they name. An operator who wants them executed runs that command.
+- **`--ids` is the exact set** — no tier; a target is executed whole or comes back BLOCKED with its
   reason. `--no-promote`: this run is delegated, so `/qa-regression` Step 6.5 is skipped — promotion needs the
   harvest (5c) and an approval first, which are not that step's to do.
 - **Author proofs** (`generate.md` 3c step 9) do not replace it: they are the author checking their own rows,
-  with no recorded verdict. Every target runs here anyway.
+  with no recorded verdict. Every target within the cap runs here anyway.
 - **One browser at a time**: the run's lanes are the regression lanes, so nothing else that drives a
   browser (an author proof, 5b) runs beside it. Shared windows (a store mode, an org setting) are opened
   and restored by the cases themselves, or the case is BLOCKED (`NEEDS_WINDOW`) — never FAIL.

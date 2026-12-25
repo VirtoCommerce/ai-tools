@@ -39,6 +39,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** vc-module-marketing `BestRewardPromotionPolicy.cs` — coupon/promo reward evaluated against the already-computed `CartTotal` (post catalog/tier price), not the list price.
 - **Source:** VCST-1820 (Done) — a catalog promotion was not applied to each tier price separately; fixed so the discount applies to each tier price
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CFG-GQL-015, CFG-GQL-016, CFG-GQL-018, CFG-GQL-030, CFG-GQL-031, CFG-GQL-034, CFG-GQL-036 failed in REG-2026-11-18-1157
 
 ### BL-PRICE-002: Tax calculation position `[P0-revenue]`
 - **Rule:** Tax is always calculated AFTER all discounts are applied. Tax base = (line total after discounts), not the pre-discount subtotal. Tax rate depends on the shipping address (destination-based).
@@ -126,6 +127,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** VCST-5234 (Done) — an over-stock quantity was persisted on the line but the per-line validation error disappeared; fixed so the line keeps PRODUCT_QTY_INSUFFICIENT
 - **Source:** VCST-3926 (Done) — storefront let a user increase cart quantity for out-of-stock or unavailable products; fixed
 - **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [case] CAT-084, CAT-083, CRB-GQL-021, CFG-GQL-009, CFG-GQL-011, CFG-GQL-015, CFG-GQL-016, CFG-GQL-018, CFG-GQL-030, CFG-GQL-031, CFG-GQL-035, CFG-GQL-036 failed in REG-2026-11-18-1157
 
 ### BL-CART-002: Out-of-stock mid-session `[P0-revenue]`
 - **Rule:** If a product's stock reaches 0 after the user has added it to cart but before checkout completes, the system must prevent the order from being placed. The cart should show an error state for the affected item.
@@ -183,6 +185,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** KB-734A0813 (single observation) — same-product adds merge into one line with summed quantity; configured items always stay separate lines
 - **Source:** VCST-4205 (Done) — different configurations of one configurable product merged into a single Saved-for-Later item; fixed to keep them separate
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CRB-GQL-021 failed in REG-2026-11-18-1157
 
 ### BL-CART-008: Cart persistence across sign-out / sign-in `[P1-data]`
 - **Rule:** A registered user's cart is persisted server-side. If the user signs out and signs back in, the cart must be restored with the same items and quantities. If the user had items as a guest (anonymous cart), upon sign-in those items should merge into the registered user's existing cart (merge strategy: add quantities, no duplicates). A coupon applied before the merge (on either side) persists through the merge — it is not silently dropped — and its discount **re-prices against the post-merge subtotal** rather than staying frozen at the pre-merge discount amount, because a merge always runs a full cart recalculation before saving.
@@ -215,6 +218,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** vc-module-x-cart `ConfiguredLineItemContainer.cs` `UpdatePrice(LineItem)` — `Items.Where(x => x.Item is { SelectedForCheckout: true })` before summing into `lineItem.ListPrice` / `PlacedPrice` / `ExtendedPrice`.
 - **Source:** VCST-4961 (Done) — selectedForCheckout on configuration items had no write path; resolved
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CFG-GQL-016, CFG-GQL-018, CFG-GQL-030, CFG-GQL-031, CFG-GQL-036 failed in REG-2026-11-18-1157
 
 ### BL-CART-011: Unmatched section key in batch selection is a silent no-op `[P1-data]`
 - **Rule:** When `selectCartConfigurationItems` or `unSelectCartConfigurationItems` receives a `configurationSections[]` list where one or more keys do not match any `ConfigurationItem` on the target lineItem, those unmatched keys MUST be silently skipped. The mutation MUST still process all matched keys, MUST return HTTP 200, and MUST return `errors[]` as empty. Unmatched keys leave no trace in the response.
@@ -233,6 +237,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Docs:** platform/developer-guide/docs/GraphQL-Storefront-API-Reference-xAPI/Cart/mutations/selectCartConfigurationItems.md — command takes one lineItemId plus configurationSections
 - **Source:** vc-module-x-cart PR #114 §Scoping.
 - **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [case] CFG-GQL-047 failed in REG-2026-11-18-1157
 
 ### BL-CART-013: No-change short-circuit on configuration-item selection mutations `[P1-data]`
 - **Rule:** When a configuration-item selection mutation is called but the resulting `selectedForCheckout` state for every affected configuration item is identical to the pre-mutation state, `UpdateConfiguredLineItemPrice` MUST NOT be executed. The cart aggregate detects the no-change condition before invoking the reprice path and short-circuits. Applies to idempotent re-sends, to `selectAll` when all already selected, and to `unSelectAll` when all already unselected.
@@ -241,6 +246,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Agents:** qa-frontend-expert, qa-backend-expert, qa-testing-expert
 - **Source:** vc-module-x-cart PR #114 §Key business behavior; `CartAggregateTests` "no-change short-circuit" and "idempotency" unit tests.
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CFG-GQL-015 failed in REG-2026-11-18-1157
 
 ### BL-CART-014: Configuration-section identification — `(sectionId, type)` for Text/File; `option.productId` required for Variation `[P1-data]`
 - **Rule:** When identifying a `ConfigurationItem` for selection mutations: for `Text` and `File` sections, `(sectionId, type)` alone is sufficient for unique lookup. For `Variation` sections, `option.productId` is mandatory because multiple variations of the same configurable section can coexist on a lineItem. Omitting `option` for a `Variation`-type section results in a no-op (item not found, per BL-CART-011). For `Product` sections, `option.productId` resolves the option but is not required for uniqueness when only one product placement per section is allowed.
@@ -250,6 +256,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Docs:** platform/developer-guide/docs/GraphQL-Storefront-API-Reference-xAPI/Cart/mutations/changeCartConfigurationItemSelected.md — a section is identified by sectionId, type and an optional option
 - **Source:** vc-module-x-cart PR #114 — `ConfigurationSectionKeyInput.cs` and `ConfigurableProductOptionKeyInput.cs`.
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CFG-GQL-030, CFG-GQL-031, CFG-GQL-045 failed in REG-2026-11-18-1157
 
 ### BL-CART-015: Configuration items survive a Saved-for-Later round trip `[P1-data]`
 - **Rule:** Moving a configurable lineItem to Saved for Later (`moveToSavedForLater`) and back into the cart (`moveFromSavedForLater`) MUST preserve its `configurationItems` (customText, selected option/productId, files, section) unchanged. The lineItem is re-created with a new `lineItemId` on each leg, but its configuration payload is not lost, truncated, or reset to defaults.
@@ -492,7 +499,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** ASP.NET Core Identity (release/10.0) `SignInManager.PasskeySignInAsync` runs `PreSignInCheck` but never `ResetLockout`; the counter is reset only by `CheckPasswordSignInAsync` (password success) and `DoTwoFactorSignInAsync` (second-factor success).
 - **Source:** KB-CA7DBAD0 — passkey success leaves the counter unchanged; a temporarily or admin-locked account is refused for passkey (user_is_temporary_locked_out / user_is_locked_out).
 - **Trust:** DECLARED
-- **Lifecycle:** SUSPECT — [case] BSM-068 failed in REG-2026-10-27-SR-SWEEP
+- **Lifecycle:** SUSPECT — [bug] VCST-6527 (MFA-010 in REG-2026-12-02-1615). Earlier, separate and unfiled: BSM-068 failed in REG-2026-10-27-SR-SWEEP
 
 ### BL-AUTH-004: Returning vs new customer defaults `[P2-ux]`
 - **Rule:** Shipping-address pre-fill at checkout is **config-gated and off by default.** The store's shipping-address policy setting has exactly two values — a disabled value (the **default**) and a previous-order value. Only under the previous-order value does checkout pre-fill the shipping address, and it then copies the **shipping (or billing-and-shipping) address of the customer's most recent order** — not the customer's saved address book — and only when the cart's shipment has **no** delivery address yet. Under the disabled value a returning customer sees **no** pre-filled shipping address, exactly like a first-time customer, and must select one; that is by design, not a defect. A new customer (first order) always sees empty address forms and no saved payment methods. Saved payment methods are a separate per-customer store of tokenized cards, offered only by card processors that support saving, and are **not** governed by the shipping-address policy. In every configuration the system must not show addresses or payment methods belonging to another account, even if the email was reused across organizations.
@@ -766,6 +773,20 @@ Cases MFA-033 and MFA-062 (suite 110a).
 - **Source:** VCST-5904 comment 112278 — Backoffice sign-in: the global setting only.
 - **Trust:** DECLARED
 
+### BL-AUTH-026: An emailed sign-in code signs in at most once `[P0-security]`
+- **Rule:** A one-time code emailed for code sign-in (`grant_type=otp_email`) signs the user in at most once. Accepting a code makes that code and every code emailed before it invalid. Requesting a code, including Resend, does not invalidate codes already sent, and a password sign-in invalidates none. A refused code (used, superseded, or wrong) returns 400 `invalid_grant` with code `invalid_code` and no token, is recorded in the sign-in log as an OTP failure with reason InvalidCode, and counts as a failed attempt toward the account lockout (BL-AUTH-003). Of two grants with one code at the same time, exactly one succeeds.
+- **Verify:** Grant a code twice → 200 then 400 invalid_code; two codes from adjacent 3-minute windows, accept the later → the earlier is refused (and the reverse order after a Resend); a password sign-in leaves a pending code valid; two parallel grants with one code → exactly one token. Suite 105 (OTP-018, OTP-021, OTP-052 – OTP-056) and suite 104 (OTP-058).
+- **Violation signal:** - A second 200 with an access token for a code that already signed the user in.
+- A code emailed before an accepted code still signs in.
+- Resend or a password sign-in invalidates a pending code.
+- A refused reuse is not counted toward the lockout, or not logged as an OTP InvalidCode failure.
+- Two parallel grants with one code both return a token.
+- **Agents:** qa-frontend-expert, qa-testing-expert, qa-backend-expert, test-management-specialist
+- **Docs:** vc-module-otp README — a code works for one sign-in; a sign-in makes every code sent before it invalid; the sign-in log records the real reason.
+- **Source:** VCST-6490 description, Expected — a one-time code works for one sign-in; a second grant with the same code is refused like a wrong code (invalid_code).
+- **Source:** VirtoCommerce/vc-module-otp PR #4 description (VCST-6490) — accepting a code invalidates it and every code sent before it; requesting a code and password sign-ins invalidate nothing; a reused code counts as a failed attempt; parallel checks for one user are serialized.
+- **Trust:** DECLARED
+
 ---
 
 ## Domain 6: B2B / Organization (BL-B2B)
@@ -986,6 +1007,7 @@ Cases MFA-033 and MFA-062 (suite 110a).
 - **Docs:** vc-docs platform/user-guide/docs/catalog/add-new-catalog.md — changes to items in a physical catalog are automatically reflected in all associated virtual catalogs
 - **Source:** VP-8460 (Done) — a product read through a virtual-catalog store returned price 0 / stock 0 while the physical product had values; fixed
 - **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [case] BSM-090 failed in REG-2026-11-18-1157
 
 ### BL-CAT-003: Search index lag window `[P2-ux]`
 - **Rule:** After an admin change (product create/update/delete, price change, stock update), there is a 30-60 second window where the Elasticsearch index still reflects old data. During this window, storefront search/listing may show stale results. However, PDP (direct product page) and cart always use live data. After reindex, search results must match the current state.
@@ -1003,6 +1025,7 @@ Cases MFA-033 and MFA-062 (suite 110a).
 - **Agents:** qa-frontend-expert, qa-backend-expert
 - **Source:** VP-7347 (Done) — a child of a hidden category was still returned as visible; fixed: subcategories inherit hidden
 - **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [case] BSM-090 failed in REG-2026-11-18-1157
 
 ### BL-CAT-005: Product requires virtual catalog assignment for storefront `[P1-data]`
 - **Rule:** A product that exists only in a physical catalog (not linked to any virtual catalog assigned to a store) will NOT appear on the storefront. The storefront reads from the single catalog assigned to the store, which may be a physical catalog directly or a virtual catalog built over one or more physical catalogs. Products must be in a category within the store's assigned catalog (or its linked physical catalog) to be visible.
@@ -1073,6 +1096,82 @@ Cases MFA-033 and MFA-062 (suite 110a).
 - **Agents:** qa-frontend-expert, qa-backend-expert
 - **Trust:** INFERRED
 
+### BL-CAT-013: Compare limit is per category group and a refused add saves nothing `[P1-data]`
+- **Rule:** The store setting ProductComparison.MaxItems (default 5) caps the number of products in each category group of a compare list (the second-level category of the product's breadcrumbs; products without a category share one group), not the list as a whole. A save that would take a group past the cap is refused as a whole and saves nothing. When the cap is lowered later, a group over it keeps its products but shows only the first ones up to the cap, and accepts no more until enough are removed.
+- **Verify:** Fill one category group to MaxItems → add one more product of that group → a warning, the list is unchanged (xAPI saveProductsToCompareList → COMPARE_LIST_LIMIT_REACHED, nothing saved, also for a product of a free group in the same call). Lower MaxItems → the group shows only the first products up to the new cap; raise it back → every product is still there.
+- **Violation signal:** A group holds more than MaxItems; the cap counts the whole list; a refused save stores part of its products; lowering the cap deletes products.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Categories and limits — a product without a category goes to a null group; a save over the limit is refused as a whole; a lowered limit keeps the products and shows only the first ones up to it; §Errors COMPARE_LIST_LIMIT_REACHED — nothing is saved
+- **Source:** VCST-5918 AC-6 — store setting for the maximum items per list, default 5
+- **Source:** VCST-5918 AC-9 — category level policy, second level by default
+- **Source:** VCST-5918 implementation decisions (comment 112644) — MaxItems caps each category group, not the whole list; adding to a full group is refused with the existing warning; the group is the second-level category
+- **Trust:** DECLARED
+
+### BL-CAT-014: A compare list belongs to one user, store and organization `[P0-security]`
+- **Rule:** A compare list is kept per user, store and organization; the organization comes from the caller's token, never from an argument, so a buyer who switches organization sees that organization's list. A signed-in buyer uses only their own user id — another user's id is refused — and a guest reaches only guest lists through the anonymous id the storefront keeps for them.
+- **Verify:** As a buyer in two organizations, add different products in each → switch organization → the other organization's list shows; clear one → the other is unchanged. With buyer A's token, send buyer B's user id with every compare operation → Unauthorized/Forbidden, B's list unchanged. As a guest, send a registered user's id → refused.
+- **Violation signal:** One organization's products appear after switching to another; clearing one organization's list empties another; another buyer's list is readable or writable with a buyer's token; a guest reaches a registered user's list.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §XAPI specification "Who may use a list" — a signed-in buyer passes their own user id; a guest reaches only guest lists and a registered user's id is refused; the organization is never an argument; §Errors Unauthorized/Forbidden
+- **Source:** VCST-5918 AC-1 — one compare list per store and user, created on the first add
+- **Source:** VCST-5918 implementation decisions (comment 112644) — one list per user, store and organization; organization comes from the sign-in token, so switching organization shows that organization's list
+- **Trust:** DECLARED
+
+### BL-CAT-015: A guest compare list joins the account list at sign-in `[P1-data]`
+- **Rule:** When a guest with a non-empty compare list signs in or registers, the guest list is merged into the account list and then deleted. Per category group, the guest's newest products come over first up to the limit, then the account's newest products fill what is left. A product with the same configuration in both lists keeps the account's item and takes no extra place.
+- **Verify:** As a guest add products (one also in the account's list) → sign in → the account list holds both sets with the shared product once, and the guest list id no longer resolves. Repeat with a category group the merge would overfill → the guest's newest products first, then the account's newest, up to the limit.
+- **Violation signal:** Guest products lost at sign-in; a shared product listed twice; the guest list still exists after the merge; at the limit the account's products displace the guest's.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Lists, guests and sign-in — per category the guest's newest products first, then the account's newest; a product with the same configuration in both lists keeps the account's item; the guest list is deleted afterwards
+- **Source:** VCST-5918 AC-15 — an anonymous user with a non-empty list who signs in or registers has the list merged (mergeCompareList) and the anonymous list cleared
+- **Source:** VCST-5918 AC-3 — mergeCompareList overrides products with the new ones when the product limit is reached
+- **Source:** VCST-5918 implementation decisions (comment 112644) — the guest list is merged into the account list and then deleted; at the limit the guest's items win, then the account's newest items fill the rest
+- **Trust:** DECLARED
+
+### BL-CAT-016: Product comparison turned off removes compare from the store `[P1-data]`
+- **Rule:** With the store setting ProductComparison.Enabled off, or the Product Comparison module not installed, the storefront has no compare at all — no add-to-compare control, no Compare link and no compare page; with the setting off the compare mutations are also refused.
+- **Verify:** Turn ProductComparison.Enabled off for the store → reload → no compare control on cards or the product page, no Compare link in the header, mobile menu or My Account, no compare page; xAPI save → COMPARE_LIST_DISABLED.
+- **Violation signal:** A compare control or link is shown, or the compare page opens, while comparison is off; a save succeeds while off.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Storefront plugin — without the module, or with the setting off, the storefront has no compare at all; §Settings — off, the mutations are refused; §Errors COMPARE_LIST_DISABLED
+- **Source:** VCST-5918 AC-7 — store-level boolean setting, default true, disables compare per store without uninstalling
+- **Source:** VCST-5918 AC-13 — with the setting off the add-to-compare button and the compare page are hidden
+- **Source:** VCST-5918 AC-16 — if the module is not installed or is disabled, the comparison feature is unavailable (menu item hidden, navigation disabled)
+- **Source:** VCST-5918 implementation decisions (comment 112644) — the setting is named ProductComparison.Enabled; without the module or with it disabled for the store there is no compare
+- **Trust:** DECLARED
+
+### BL-CAT-017: Guest comparison turned off asks a guest to sign in and saves nothing `[P1-data]`
+- **Rule:** With the store setting ProductComparison.AnonymousListEnabled off, a guest who adds a product to compare is asked to sign in and the save is refused.
+- **Verify:** Turn ProductComparison.AnonymousListEnabled off → as a guest click Add to Compare → a sign-in prompt, the count does not change (xAPI save → ANONYMOUS_COMPARE_LIST_DISABLED).
+- **Violation signal:** A guest's add is saved while guest comparison is off; no sign-in prompt.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Settings — off, a guest is asked to sign in when adding a product; §Errors ANONYMOUS_COMPARE_LIST_DISABLED — a guest's save is refused
+- **Source:** VCST-5918 AC-8 — a setting controls anonymous compare lists
+- **Source:** VCST-5918 AC-12 — with anonymous lists off, an anonymous customer who clicks add to compare sees a warning to sign in
+- **Source:** VCST-5918 implementation decisions (comment 112644) — the setting is named ProductComparison.AnonymousListEnabled
+- **Trust:** DECLARED
+
+### BL-CAT-018: The compare list is kept on the server `[P1-data]`
+- **Rule:** The compare list is read from and saved to the server, not the browser, so a reload, a new tab or another device signed in as the same buyer shows the same list. Compare lists kept in the browser before the upgrade are not read.
+- **Verify:** Add, remove and clear products → reload, open a new tab, and sign in as the same buyer in a second browser → the same list everywhere. Seed the old browser compare keys → a fresh load shows only the server list.
+- **Violation signal:** A change is lost on reload; another device shows a different list; products from the old browser keys appear.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Key features — compare lists stored on the server
+- **Source:** VCST-5918 AC-14 — compare scenarios use the X-API instead of local storage
+- **Source:** VCST-5918 AC-1 — the compare list is persisted
+- **Source:** VCST-5918 implementation decisions (comment 112644) — lists saved in browsers before the upgrade are not imported
+- **Trust:** DECLARED
+
+### BL-CAT-019: The compare page groups products by category group `[P1-ux]`
+- **Rule:** The compare page shows a tab per category group and a comparison table of the selected group's products. One request returns the list with its groups and the product details.
+- **Verify:** Add products from two category groups → open the compare page → one tab per group; the selected tab shows only that group's products in the table. xAPI compareList returns the groups with their products in one call.
+- **Violation signal:** Products of different groups mixed in one table; a product shown in two tabs; the compareList query does not return the groups with their product details.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Docs:** vc-module-product-comparison README at tag 3.1000.0 §Storefront plugin — the /compare page has a tab per category and the comparison table
+- **Source:** VCST-5918 AC-5 — one X-API query returns the compared products and categories with product details (compareList - category - products)
+- **Source:** VCST-5918 implementation decisions (comment 112644) — the category group is the second-level category
+- **Trust:** DECLARED
+
 ---
 
 ## Domain 8: Cross-Domain Invariants (BL-CROSS)
@@ -1095,6 +1194,7 @@ These invariants span multiple modules and are where the most expensive producti
 - **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
 - **Docs:** platform/user-guide/docs/pricing/troubleshooting-guide.md (published) — rebuild the product index for price changes to reflect in the frontend
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] BSM-013 failed in REG-2026-11-18-1157
 
 ### BL-CROSS-003: Module disable → API 404, Admin section removal, dependent degradation `[P1-data]`
 - **Rule:** When a module is disabled in Admin, its REST APIs return 404, its Admin SPA sections disappear, and its GraphQL schema types are removed. Dependent modules should degrade gracefully — not crash.
@@ -1368,8 +1468,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-001: Order confirmation email sent exactly once `[P1-data]`
 - **Rule:** When an order is successfully placed, exactly one order confirmation email is sent to the customer's email address. Duplicate emails (due to retries, webhooks, or event duplication) are a bug. If the email service is temporarily unavailable, the email must be queued for retry — not silently dropped. Failed notifications are visible in Admin → Notification activity feed.
-- **Verify:** Place order → check email inbox → exactly 1 confirmation received. Check Admin → Notification feed → sent status shown. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
-- **Violation signal:** 0 or 2+ confirmation emails; email silently dropped on service failure; no retry mechanism; notification feed shows no record.
+- **Verify:** Place order → count the confirmation emails DELIVERED to the customer's address in the test mailbox (`npm run email -- record --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → exactly 1. Check Admin → Notification feed (or `POST api/notifications/journal`) → one row for the order with status Sent. The feed and journal carry metadata only (recipient, type, subject, status, dates) — they no longer carry the body (BL-NOTIF-008), so delivery is proved by the mailbox, not by the journal body. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
+- **Violation signal:** 0 or 2+ confirmation emails delivered to the mailbox; email silently dropped on service failure; no retry mechanism; notification feed shows no record, or two Sent rows for one order.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Docs:** platform/user-guide/docs/order-management/notifications.md (published) — customers receive automated email notifications on order creation and other lifecycle events
 - **Docs:** platform/user-guide/docs/notifications/notification-log.md (published) — sent notifications are recorded in the Notification activity feed
@@ -1379,8 +1479,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-002: Email content matches order data `[P1-data]`
 - **Rule:** Order confirmation email content must match the actual order: order number, item names, quantities, prices, subtotal, shipping cost, tax, and grand total. The email uses the same currency as the order. Personalization tokens (customer name, shipping address) must be resolved — no `{{customerName}}` or blank fields.
-- **Verify:** Place order → compare email content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency.
-- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch.
+- **Verify:** Place order → read the DELIVERED email from the test mailbox (`npm run email -- body --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → compare its content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency. Never read the content from the Notification feed or the journal: they keep metadata only and show `[REDACTED] content-ref:{id}` (BL-NOTIF-008); the journal is used only to find which message and whether it was Sent.
+- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch. A journal row's redacted body is not a violation of this rule.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Trust:** INFERRED
 - **Lifecycle:** SUSPECT — [case] BSM-082 failed in REG-2026-10-08-0812
@@ -1438,6 +1538,16 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 - **Source:** VCST-5612 (Cancelled) — full-screen hiding the invalid-JSON preview message kept without fix
 - **Trust:** DECLARED
 - **Lifecycle:** SUSPECT — VCST-5612 (Cancelled, 'keep it without fix') — the invalid sample-JSON diagnostic being hidden in full-screen mode was accepted, disputing the inline-diagnostic clause for that view of the authoring surface.
+
+### BL-NOTIF-008: A notification journal record exposes metadata only, never the message content `[P0-security]`
+- **Rule:** The notification journal (`POST api/notifications/journal`, `GET api/notifications/journal/{id}`, the admin Notification activity feed and every event, webhook or export fed from them) keeps the fact of a message, not its content. A record's `Body`/`Message` is the marker `[REDACTED] content-ref:{messageId}` and `isContentRedacted` is true; subject, recipient, type, status and dates stay readable. The rendered content (a reset link, an OTP or MFA code, an invitation link) exists only for the send: it is deleted once the message is delivered, and after a failed send it is kept no longer than its expiry (60 minutes for sensitive types, 24 hours otherwise) and is unreadable even then. `SearchInBody` is ignored — journal keyword search covers subject and recipient only. Resending a message whose content is gone (delivered, expired or deleted) is refused with `409 Conflict` and an explanation that the content expired or was deleted and the original action must be triggered again.
+- **Verify:** Trigger a reset-password email for a test account (take a timestamp before it). Read the journal row (`POST api/notifications/journal` with the recipient as keyword, then `GET api/notifications/journal/{id}`) → assert the body starts with `[REDACTED]`, `isContentRedacted` is true, and the reset link / token appears nowhere in either response (nor in the admin feed blade). Prove the mail itself was delivered through the mailbox (`npm run email -- link …`, `.claude/knowledge/execution/reading-email.md`), not through the journal. Search the journal with `searchInBody: true` and a phrase that only the email body contains → assert no row is returned for it. Resend the delivered row (`POST api/notifications/scheduleresend`) → assert `409` with an explanation that the content expired or was deleted. For the failed-send window (content kept until expiry, then unreadable) use a stand whose sender can be made to fail.
+- **Violation signal:** A code, link or token readable from a journal record, the admin feed, a journal search result, a webhook/event payload or a resend response; a journal `Body` that is not the `[REDACTED]` marker on a new message; `searchInBody` matching on body text; content still present after a successful send, or past its expiry after a failed one; resend of a message with no content answering 200 (or a 5xx) instead of 409.
+- **Agents:** qa-backend-expert, qa-testing-expert
+- **Docs:** vc-module-notification README (Notifications 3.1022.0 / 3.1018.3 notes) — `SearchInBody` is ignored; resend works while the content is kept, afterwards `POST api/notifications/scheduleresend` returns `409 Conflict`: trigger the original action again. (The published platform user guide does not yet describe this.)
+- **Source:** VCST-7087 (Done) — AC 1: after a password-reset email, journal search and GET return `Body` starting with `[REDACTED]` and the reset link appears nowhere in the response; AC 3-4: content removed after a successful send, kept until `ExpiresAt` (60 min sensitive, 24 h otherwise) after a failed one; AC 8: `SearchInBody` has no effect, keyword covers subject and recipient only; AC 9: resend after expiry returns `409` with a clear message; AC 16-17: the admin UIs have no body-search filter and no body preview.
+- **Source:** vc-module-notification `Core/Services/INotificationMessageContentService.cs` — rendered content kept outside the journal, encrypted, for the delivery path only; `Data/Services/NotificationMessageResendService.cs` copies content while it exists, else 409; `Data/BackgroundJobs/PurgeNotificationContentJob.cs` deletes expired content hourly.
+- **Trust:** DECLARED
 
 ---
 
@@ -1549,10 +1659,12 @@ These invariants hold for any rendered surface — Storybook stories, storefront
 - **Lifecycle:** SUSPECT — [case] MSNF-060 failed in REG-2026-10-01-1243
 
 ### BL-UI-002: Spacing grid compliance `[P2-ux]`
-- **Rule:** Every computed `padding`, `margin`, and `gap` SHOULD resolve to a value from the project spacing scale: the **Tailwind default scale** (0.25 rem / 4 px base unit, **including its half-steps** `0.5`=2 px, `1.5`=6 px, `2.5`=10 px, `3.5`=14 px) **plus** the vc-frontend `extend.spacing` additions in `tailwind.config.ts` (notably `4.5`=18 px, `17`=68 px, `18`=72 px, `19`=76 px). An arbitrary value that maps to no scale step (e.g. 13 px, 27 px, 41 px) is off-grid. The spacing scale is defined in `tailwind.config.ts` and is **theme-agnostic** — only COLORS are theme-driven CSS custom properties, so this is a design-system (not a per-theme "Coffee") contract. (Correcting the earlier claim of a strict 4 px multiple / a fixed allowed set: `vc-button.vue` uses `padding[2.5]`=10 px and `padding[3.5]`=14 px, and `extend.spacing` adds 18 px.)
+- **Rule:** Every computed `padding`, `margin`, and `gap` SHOULD resolve to a value from the project spacing scale: the **Tailwind default scale** (0.25 rem / 4 px base unit, **including its half-steps** `0.5`=2 px, `1.5`=6 px, `2.5`=10 px, `3.5`=14 px) **plus** the `extend.spacing` additions of the vc-frontend ui-kit Tailwind preset (`client-app/ui-kit/tailwind-preset.ts`, which the root `tailwind.config.ts` loads as a preset and only extends; notably `4.5`=18 px, `17`=68 px, `18`=72 px, `19`=76 px). An arbitrary value that maps to no scale step (e.g. 13 px, 27 px, 41 px) is off-grid. The spacing scale is the same for every preset and every design: colours come from the preset, and radius, shadows, font families, font sizes with their line heights, font weights and letter spacing are `--vc-*` tokens a design (e.g. soft) may set — spacing is in neither set, so this is a design-system contract, not a per-preset or per-design one. (Correcting the earlier claim of a strict 4 px multiple / a fixed allowed set: `vc-button.vue` uses `padding[2.5]`=10 px and `padding[3.5]`=14 px, and `extend.spacing` adds 18 px.)
 - **Verify:** For each container and its key children, read `getComputedStyle(el).paddingTop|Right|Bottom|Left`, `marginTop|…`, and `gap` via `spacingAuditSnippet(selector)`, then `classifySpacing()`. **Never hand-list the allowed values** — the snippet embeds `SPACING_GRID`, which is derived by `npm run tokens:sync` from Tailwind's default scale (at the version vc-frontend pins) unioned with that repo's `theme.extend.spacing`; `npm run tokens:check` fails when the design system drifts. Run at the derived `AUDIT_VIEWPORTS_PX` sweep — some breakpoints introduce token overrides.
 - **Violation signal:** Computed values that map to **no** Tailwind scale step (e.g. `"13px"`, `"27px"`, `"41px"`). Note: spacing in vc-frontend is applied via Tailwind utility classes / `theme()` refs, **not** `--spacing-*` CSS variables (those do not exist in the codebase).
 - **Agents:** ui-ux-expert, qa-frontend-expert, qa-backend-expert
+- **Source:** VCST-6882 (Done) — the ui-kit Tailwind preset holds the design-system scales, spacing included; the root tailwind.config.ts uses it as a preset and only extends; changing any scale value is out of scope
+- **Source:** VCST-6232 (Done) — radius, shadow, font family, font size with line height, font weight and letter spacing become tokens a design can set; colour belongs to presets
 - **Trust:** INFERRED
 
 ### BL-UI-003: No state-induced layout shift `[P2-ux]`
@@ -1632,6 +1744,7 @@ Transport-layer invariants for the xAPI GraphQL endpoint at `{BACK_URL}/graphql`
 - **Violation signal:** `elapsed_ms` exceeds threshold consistently (not just one spike); response time grows linearly with repetition (N+1 hint); timeout; 504 Gateway Timeout.
 - **Agents:** qa-backend-expert, test-runner-agent, regression-orchestrator, test-management-specialist, qa-testing-expert
 - **Trust:** INFERRED
+- **Lifecycle:** SUSPECT — [case] CAT-GQL-124, CRB-GQL-017 failed in REG-2026-11-18-1157
 
 ### BL-GQL-003: GraphQL response data integrity `[P1-data]`
 - **Rule:** Successful GraphQL operations return data conformant to the schema's declared return type: (a) non-null fields are non-null in the response (resolver did not silently drop a required projection), (b) computed/derived fields (cart totals `total`/`subTotal`/`taxTotal`/`discountTotal`; index-backed price fields `price.actual`/`price.list`) are present and arithmetically consistent, (c) mutation responses include the full mutated entity, not a partial echo, (d) after-state queries reflect the mutation's effect — no stale read.
@@ -1876,6 +1989,17 @@ Transport-layer invariants for the xAPI GraphQL endpoint at `{BACK_URL}/graphql`
 - **Source:** VCST-5369 (Done) — fixed Place Order blocked on Review in multistep checkout with an AllowCartPayment method.
 - **Trust:** DECLARED
 
+### BL-PAY-005: api/payment enforces payment:read / payment:update, globally or per store; a caller without the permission for the store gets 403 `[P0-security]`
+- **Rule:** The payment REST API (`api/payment`) is permission-gated, not merely authenticated. Two permissions exist, `payment:read` (view payment methods) and `payment:update` (create and update payment methods and their settings); each can be granted globally or scoped to selected stores (StoreSelectedScope), and scopes from all of a user's roles combine. A user without the permission for the store concerned gets 403 and nothing is saved. Read operations (search, get by id, list of method types) require `payment:read`; the write (PUT) requires `payment:update` for the store named in the request AND, when it differs, for the store of the already-saved record, so a store-scoped user cannot move another store's method into their own store (403, record unchanged). A store-scoped user must name an allowed store in search (search without storeId is 403) and cannot list method types (403). A global grant reaches every store; Administrator is unaffected. Saving a payment method in the back office is gated on `payment:update`, not `store:update`.
+- **Verify:** API matrix: regression/suites/Backend/api/049-platform-api.csv API-058..API-063 (no permission, global, store-scoped, search/types/unknown id, cross-store PUT, permission registration) plus regression/suites/Backend/store/034-store-management.csv STORE-070/071 (back-office list and Save gate).
+- **Violation signal:** A user without the permission for the store gets 200 on search, get by id, types or PUT, or sees gateway settings. A store-scoped user reads or writes another store, searches without a storeId, lists types, or moves another store's method into their own store via PUT. Save is offered according to store:update instead of payment:update.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Source:** VCST-7086 description — a non-admin PUT to `api/payment` is expected to get 403; the endpoint must not be open to every authenticated user.
+- **Source:** VCST-7086 (Done) implementation comment — new permissions payment:read / payment:update with StoreSelectedScope (replacing the description's store:* proposal); per-endpoint checks; PUT checks the incoming and the saved store; the admin detail blade uses payment:update; upgrade note for non-admin users who manage payment methods.
+- **Source:** VCST-7086 verification comments — no-permission user 403 on types/search/get/PUT; global grant 200; store-scoped user 200 in its own store and 403 on another store, on search without storeId, on types and on the cross-store PUT.
+- **Source:** VirtoCommerce/vc-module-payment#86 (dev) and #87 (support/3.1000); released in 3.1015.0, 3.1010.2, 3.1004.1, 3.1000.1.
+- **Trust:** DECLARED
+
 ---
 
 ## Domain 19: White Labeling (BL-WL)
@@ -1933,6 +2057,7 @@ the environment verification (TLC-2026-07-02-2043).
 - **Source:** `en.WhiteLabeling.json` errors `store-and-organization-set` / `store-or-organization-must-be-set` / `duplicate-store-or-organization`.
 - **Source:** VCST-4657 (Done) — WL save validation: exactly one of StoreId/OrganizationId, no binding change on update, duplicates rejected (400)
 - **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [bug] VCST-7056 — the xAPI mutation changeOrganizationLogo created a second record for an organization whose record was disabled, without running WhiteLabelingSettingValidator (live probe on vcst, 2026-11-27); the rule holds for the Admin blade and REST, not for this writer
 
 ### BL-WL-006: Distinct allowed upload types — logo vs favicon `[P2-ux]`
 - **Rule:** The **Logo** widget accepts **PNG / GIF / SVG**; the **Favicon** widget accepts **PNG / JPG / WEBP**. Other extensions are rejected with a "Filetype error" dialog. The sets are distinct — JPG/WEBP are favicon-only, GIF/SVG are logo-only.
@@ -2263,7 +2388,7 @@ These invariants hold for any rendered customer-facing surface on the accessibil
 - **Source:** `client-app/ui-kit/composables/useFocusManagement.ts` — the focusable-elements selector and the Tab-cycle keydown handler that wraps focus at the first/last element when `trapFocus` is enabled; wired into `client-app/ui-kit/components/molecules/dialog/vc-dialog.vue`.
 - **Source:** VCST-5671 (Done) — overflow popover was not keyboard reachable and focus did not move into it; fixed
 - **Trust:** DECLARED
-- **Lifecycle:** SUSPECT — [case] SR-CO-051 failed in REG-2026-10-06-1457
+- **Lifecycle:** SUSPECT — [bug] VCST-6929 — A11Y-KB-007 failed in REG-2026-11-18-1715 (pager Tab order does not follow visual order); also [case] SR-CO-051 failed in REG-2026-10-06-1457
 
 ### BL-A11Y-002: Accessible naming and label association `[P1-data]`
 - **Rule:** Every interactive control MUST expose a non-empty, contextual accessible name to assistive technology (WCAG 4.1.2), distinct from a generic element-type label. Every visible field label MUST be programmatically associated with its input via `<label for>`/`aria-labelledby`/`aria-label` (WCAG 1.3.1). Every informative image's `alt` describes its content/purpose; a purely decorative image carries `alt=""` (WCAG 1.1.1).
@@ -2668,6 +2793,89 @@ These invariants hold for any rendered customer-facing surface on the accessibil
 
 ---
 
+## Domain 30: Site Builder (BL-SB)
+
+> **Site Builder is NEW: no published documentation page exists for it yet** (VirtoOZ and the Context7
+> docs hold Page Builder pages only). The sources below are the VCST-6963 acceptance criteria, the product
+> owner's decisions on that ticket (X10, X12, X20a) and the module's own contracts in the
+> vc-module-site-builder repository (custom sections, theme snapshot and history API, at 3.1003.0).
+>
+> What it is, in the module README's words: "Site Builder lets a merchandiser build the storefront's pages,
+> catalog templates and theme in a visual designer, next to a live preview of the real storefront." and "It
+> replaces Page Builder (vc-module-pagebuilder). The two cannot be installed together, and Site Builder uses
+> Page Builder's database as it is, so existing pages stay after the switch." (vc-module-site-builder
+> README.md). It is a beta; its APIs and theme formats may change before the first stable release. It is a
+> separate domain from Page Builder: nothing here is a Page Builder rule.
+>
+> Besides the designer, an AI agent works on the same pages, templates and theme through MCP tools that run
+> the same checks, and can define its own section types ("custom sections": a template, its CSS and a
+> settings schema, stored in the store's theme). The rules below cover that surface: what may reach the
+> theme, who may change a block type, what a shopper is protected from, and what an author is told.
+
+### BL-SB-001: The store's theme holds only what the builder made `[P0-security]`
+- **Rule:** Neither a manager nor an AI agent can put a foreign file into the store's theme, and so cannot push anything onto the storefront through it. Only the files the builder itself saves (page and catalog templates, the template rules, the header and footer groups, a custom block type, the brand, the two palettes and the theme settings), inside the store's own theme folder, can be written, discarded or restored; any other path is refused, and nothing is written, no version is recorded and no draft is left behind. Every route that takes a theme path is held to the same list: the designer's save and discard, the legacy save, discarding one file's draft, restoring a version, and the agent's restore.
+- **Verify:** As a store administrator on a store with history enabled: for each non-builder path in the theme folder (default/<name>.json, default/<dir>/<name>.json, default/sections/<name>.json, default/templates/Product.json (case), default/content/templates/product.json) call, in turn, designer/save, designer/discard, designer/theme-file read, the legacy api/site-builder/save, discard-draft, history restore and the agent's restore_version (dry run and real) → assert each answers 400 naming the path, and that no draft, no history version and no theme-status entry appeared. Control: each builder file kind (templates incl. a named one, a custom type, both groups, the 5 config files, brand, both palettes) is still accepted (200 / 204). A path without the theme folder answers the theme-folder message.
+- **Violation signal:** A non-builder path is accepted on any door (200, a draft in theme/status, a history commit), or is stored but invisible and undeletable; OR a builder file kind is refused. Known deviation, not a reason to fail the outcome: on the agent's doors a refusal of a non-builder path is worded wrong (VCST-7046 X57: restore_version asks for confirmation before refusing; X58: discard_draft says "has no unpublished changes" instead of naming the path as not a builder file).
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/theme-snapshot.md §Theme files — the table lists the files a theme holds; "The status and a publication read no file the table does not list, so a save, a discard or a restore naming one is refused with 400 as well."
+- **Docs:** vc-module-site-builder docs/contracts/history-api.md — a restore naming "a theme file the builder does not save, or one outside the store's theme folder" answers 400; discard-draft's path "is checked as the designer's Discard checks it (400 outside the store's theme folder or for a file the builder does not save)"
+- **Source:** VCST-6963 round 2 finding F-2 (theme path outside the store's theme folder refused) and X22 (designer/save stored any JSON path inside the theme folder, invisible and undeletable) — both fixed on module PR #5 and re-verified in round 3 checklist B1–B4
+- **Source:** VCST-6963 round 3 checklist B1–B4, B6 on 3.1003.0-pr-5-01b3: 5 non-builder paths on every door answer 400 naming the path, each builder file kind is still accepted, un-prefixed paths answer the theme-folder message, a theme folder named "sections" accepts no stray file
+- **Trust:** DECLARED
+
+### BL-SB-002: A page with a block the storefront lacks can still be published, and the author is told `[P1-ux]`
+- **Rule:** A page that places a custom block type the store does not have (never created, or its file is gone), or has only as a draft, is never blocked from publishing: it goes live and the storefront shows nothing in place of those blocks. The author is always told plainly, wherever the page is created, edited, checked or published, that the block will not show; for a multilanguage page the warning names each language. The designer marks such a block in the section tree as "Not found" or "Not published" (product-owner decision X12).
+- **Verify:** As an author with the builder permissions, place (a) a type that does not exist and (b) a draft-only type on a page via create_page (landing, language_version with copy_content, multilanguage_page_copy; dry run and real), edit_page_draft, publish_page dry run (all_languages for a two-language page) and get_publish_readiness → assert the call is never refused and each answers the "does not hold … / holds only as a draft … can still be published, but the storefront shows nothing" warning, with the language named for language versions. Approve the page → assert it goes live and the storefront shows nothing in the block's place (no error, no blank page). Designer: the section tree marks (a) "Not found" and (b) "Not published", icon-only in the narrow panel, labelled in the wide one. Variant: a section whose type has an INVALID `custom-` name (`custom-Agent-Test`, `custom-agent-test-`) is warned exactly like a missing type.
+- **Violation signal:** A page placing such a block is refused or blocked from publishing; OR it is created, edited or published with no warning; OR a multilanguage warning carries no language; OR the designer shows no mark. Known violation: a section whose `custom-` type has an invalid name gets no warning on create_page, edit_page_draft, the publish_page dry run or readiness (`ready: true`), no designer badge, and the storefront shows nothing (VCST-7046 X48).
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/custom-sections.md §Validation — "A page's save does not check that a type it places exists, and nothing refuses to publish such a page: it is published, and the storefront shows nothing in place of those sections. edit_page_draft warns … create_page … whatever its kind, naming the language of a language version, and get_publish_readiness and the dry run of publish_page … warn of a page that places one."
+- **Source:** VCST-6963 product-owner decision X12 (2026-11-26) — never block; say the section shows nothing; mark it in the designer
+- **Source:** VCST-6963 round 3 checklist A3 (create_page landing / language_version / multilanguage_page_copy, dry run and real: both warnings every time, language prefix), A5 (publish_page dry run all_languages), V1–V3 and round 2 B8 (badges). Open: round 3 X41 (get_publish_readiness for a multilanguage page repeats the pair per language with no language prefix) and X48
+- **Trust:** DECLARED
+- **Lifecycle:** SUSPECT — [bug] VCST-7046 X48 — a page section whose custom- type has an invalid name gets no warning anywhere and no designer badge
+
+### BL-SB-003: Only someone allowed to change the site's design can change a block type `[P0-security]`
+- **Rule:** A person or agent who may edit pages but does not hold the right to change the site's design cannot create, change, discard or restore a custom block type. The tools are hidden from such an agent, or refuse it naming the missing right, and the web routes answer 403; the type and its draft stay untouched. Reading is still allowed.
+- **Verify:** Create a role with builder:read, builder:update and builder:create and without builder:theme, and a user in it. Agent: create_section_type and change_section_type are hidden; discard_draft and restore_version of a custom type are refused naming builder:theme (dry run and real). REST: designer/save, designer/discard, history restore, discard-draft and the legacy save of default/custom-sections/<type>.json answer 403; a read answers 200. Assert the type's draft is unchanged. Control: a user holding builder:theme may do each.
+- **Violation signal:** Any of create, change, discard or restore of a custom type succeeds for a user without builder:theme; OR a write route answers anything but 403 / refusal and the draft changed; OR a user holding builder:theme is refused.
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/custom-sections.md §File — "Writing it takes builder:theme"; history-api.md — restore needs builder:templates for templates and the rules, and builder:theme for the other theme files; designer save and discard need the same per theme file
+- **Source:** VCST-6963 round 2 plan R31 / round 3 risk R31b (a role with builder:read/update/create and no builder:theme)
+- **Source:** VCST-6963 round 3 checklist B7 on 3.1003.0-pr-5-01b3: agent discard_draft / restore_version refused (dry and real) naming builder:theme; create / change_section_type hidden; REST save, discard, restore, discard-draft and legacy save 403, read 200; draft unchanged
+- **Trust:** DECLARED
+
+### BL-SB-004: A publication that drops a block type names the pages that lose it `[P1-data]`
+- **Rule:** When a theme publication would drop a block type that pages still place (its file is gone from the theme: the builder and the agent cannot delete a published type, an administrator can remove the file through Content), the publication is not blocked, but whoever approves it, and whoever checks readiness, is told which pages lose the type and that those pages will show nothing there (product-owner decision X20a). The readiness check still says the publication can go ahead, and gives the same warning as the publication's preview.
+- **Verify:** Publish a custom type T and place it on two pages. As an administrator delete T's live file through the Content API. As the author call get_publish_readiness {theme:true} and the publish_theme dry run → assert ready:true, the type reported published → removed, a section-type-removed warning naming both pages and saying they show nothing, the same text in both, and no "nothing to publish". Approve the publication → assert it is not blocked and the pages still render without the block.
+- **Violation signal:** The publication is blocked by the removal; OR it drops the type with no warning, or a warning that does not name the pages; OR readiness says there is nothing to publish; OR readiness and the dry run disagree.
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/custom-sections.md §File — "A type whose file is gone, deleted in storage or by restoring an older theme, leaves the next publication, and the dry run of publish_theme, which its approver sees, and get_publish_readiness warn of it and name the pages that place it."
+- **Source:** VCST-6963 product-owner decision X20a (2026-11-26) — warn of a live type the publication removes, naming the pages; no delete tool
+- **Source:** VCST-6963 round 2 A7 and round 3 checklist A4 on 3.1003.0-pr-5-01b3: after the live type's file was deleted through Content, readiness answered ready:true, part published → removed, finding section-type-removed naming the pages; title word for word as the publish_theme dry run. Open (not a rule violation): round 3 X51 (advisory)
+- **Trust:** DECLARED
+
+### BL-SB-005: A block an agent builds is safe for the shopper `[P0-security]`
+- **Rule:** A block type an agent builds cannot run scripts, track visitors, cover the page or load resources from outside the store's asset library. A block that tries (a script or inline event handler, a form of fixed or overlay positioning, an unknown or tracking binding, a foreign image or url()) is refused, and the refusal names the file and the rule that was broken; nothing is dropped silently. What reaches a draft around that check is still neutralised when the preview or the storefront draws it, and a link that opens a new window cannot reach back to the page that opened it.
+- **Verify:** As an author with builder:theme, dry-run and save a custom type whose template or CSS holds, one at a time: a <script>, an on* attribute, an <iframe>, position: fixed, an unknown binding, an image or url() from a foreign host → assert each is refused with `custom-sections/<type>.json: …` naming the rule, and nothing is saved. Then write the same unsafe markup into a draft around the check (REST draft) → assert the designer preview and the storefront drop it (no script runs, no fixed overlay, no foreign request). A placed value from outside the library renders without its src. A link opening a new window carries rel noopener noreferrer, an existing rel keeps its tokens.
+- **Violation signal:** Unsafe content is saved or accepted by a dry run; OR is refused without naming the file and the rule; OR is dropped silently on save; OR runs, covers the page, tracks or loads a foreign origin in the preview or on the storefront.
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/custom-sections.md §Validation — each refused type answers "custom-sections/{type}.json: …", naming the rule; "nothing is removed silently"; §Template: svg, script, style, template, iframe are refused; §CSS: other at-rules, element()/-moz-element(), foreign url() refused
+- **Source:** VCST-6963 AC-3 — a template or CSS with script, on* attribute, position: fixed, an unknown binding or a foreign url() is refused naming the file and the rule (risk R2); AC-6 — unsafe markup that reaches a draft is dropped by the preview and the storefront (risk R3)
+- **Source:** VCST-6963 round 1 B1, B2, A11 (AC-3 PASS), B3 (AC-6 PASS) and regression runs REG-2026-11-26-1707 / -1813 / -1832 (SB-108, SB-110, SBMCP-026)
+- **Trust:** DECLARED
+
+### BL-SB-006: Discarding a never-published block type deletes it for good, after a warning `[P1-data]`
+- **Rule:** Discarding a block type that was never published deletes it permanently: its draft is its only copy and it cannot be restored. The user is warned before it happens, in the words of the product owner's decision X10: by the agent's preview of the discard, which says so by the type's name and counts the pages that place it, and in the designer's Discard dialog, which lists such a type as never published, warns and turns the confirm button into a danger "Discard and delete". Discarding a published type's draft is not a deletion and keeps the ordinary confirm button.
+- **Verify:** Agent: create a type that was never published, then discard_draft dry run → assert the text says it is removed for good (never published, only copy, cannot be restored) naming the type and counting its pages; the real call (after the chat confirmation) deletes the file and a later read of the type answers not found. Designer: Discard all with the never-published type T and a published type with a draft in the list → T is listed as "(never published)"; with T ticked an alert names T and the confirm button is the danger "Discard and delete"; with only the published type ticked the confirm is the primary "Discard". After confirming, nothing requests T again and the console shows no new 404.
+- **Violation signal:** The never-published type is deleted with no named permanent-delete warning (agent dry run or designer); OR a published type's draft is treated as a deletion or loses its live file; OR the designer confirm is not the danger variant while such a type is ticked; OR the deleted type is read again afterwards.
+- **Agents:** qa-backend-expert, qa-frontend-expert, qa-testing-expert
+- **Docs:** vc-module-site-builder docs/contracts/custom-sections.md §File — "Discarding the draft of a type that was never published removes the type for good: the draft is its only copy. The dry run of discard_draft says so by the type's name and counts the pages that place it."
+- **Source:** VCST-6963 product-owner decision X10 (2026-11-26) — an explicit permanent-delete text naming the type, in the agent's dry run and in the designer's Discard dialog
+- **Source:** VCST-6963 round 2 A6, B6, B7 and round 3 checklist B5 (danger "Discard and delete" only while a never-published type is ticked, no request or console 404 for the deleted type afterwards), V3 (button contrast 6.27:1 light, 5.76:1 dark); KB-7897ABB4
+- **Trust:** DECLARED
+
+---
+
 ## Invariant Coverage Summary
 
 Generated from `bl/*.yaml` by `npm run bl:render`. P0 rolls up `[P0-revenue]` + `[P0-security]`; P1 rolls up
@@ -2676,26 +2884,26 @@ ticket or a docs page disputes (`status`).
 
 | Domain | ID Range | Total | P0 | P1 | P2 | DECLARED | SUSPECT |
 |--------|----------|-------|----|----|----|----------|---------|
-| Pricing & Discounts | BL-PRICE-001–009 | 9 | 7 | 1 | 1 | 6 | 2 |
-| Cart | BL-CART-001–016 | 16 | 6 | 10 | 0 | 8 | 2 |
+| Pricing & Discounts | BL-PRICE-001–009 | 9 | 7 | 1 | 1 | 6 | 3 |
+| Cart | BL-CART-001–016 | 16 | 6 | 10 | 0 | 8 | 8 |
 | Checkout | BL-CHK-001–008 | 8 | 5 | 3 | 0 | 1 | 3 |
 | Orders & Fulfillment | BL-ORD-001–010 | 10 | 3 | 7 | 0 | 5 | 2 |
-| Users & Authentication | BL-AUTH-001–025 | 25 | 13 | 11 | 1 | 18 | 11 |
+| Users & Authentication | BL-AUTH-001–026 | 26 | 14 | 11 | 1 | 19 | 11 |
 | B2B / Organization | BL-B2B-001–013 | 13 | 4 | 9 | 0 | 10 | 9 |
-| Catalog & Inventory | BL-CAT-001–012 | 12 | 2 | 6 | 4 | 8 | 4 |
-| Cross-Domain Invariants | BL-CROSS-001–012 | 12 | 7 | 5 | 0 | 5 | 6 |
+| Catalog & Inventory | BL-CAT-001–019 | 19 | 3 | 12 | 4 | 15 | 6 |
+| Cross-Domain Invariants | BL-CROSS-001–012 | 12 | 7 | 5 | 0 | 5 | 7 |
 | Search | BL-SRCH-001–007 | 7 | 0 | 5 | 2 | 6 | 3 |
 | Shipping & BOPIS | BL-SHIP-001–004 | 4 | 2 | 2 | 0 | 2 | 0 |
 | BOPIS-Specific Rules | BL-BOPIS-001–008 | 8 | 1 | 6 | 1 | 3 | 0 |
-| Notifications | BL-NOTIF-001–007 | 7 | 1 | 5 | 1 | 4 | 4 |
+| Notifications | BL-NOTIF-001–008 | 8 | 2 | 5 | 1 | 5 | 4 |
 | Import / Export | BL-IMPEX-001–004 | 4 | 0 | 4 | 0 | 1 | 0 |
 | SEO & URLs | BL-SEO-001–004 | 4 | 0 | 2 | 2 | 2 | 3 |
 | Profile & Member Data | BL-PROFILE-001 | 1 | 0 | 1 | 0 | 0 | 0 |
 | UI Display & Layout Stability | BL-UI-001–007 | 7 | 0 | 2 | 5 | 5 | 5 |
-| GraphQL xAPI Contract | BL-GQL-001–005 | 5 | 2 | 2 | 1 | 3 | 4 |
+| GraphQL xAPI Contract | BL-GQL-001–005 | 5 | 2 | 2 | 1 | 3 | 5 |
 | Loyalty & Mixed Cart | BL-LOY-001–020 | 19 | 10 | 7 | 2 | 10 | 0 |
-| Payment Processors | BL-PAY-001–004 | 3 | 3 | 0 | 0 | 2 | 0 |
-| White Labeling | BL-WL-001–006 | 6 | 0 | 2 | 4 | 4 | 0 |
+| Payment Processors | BL-PAY-001–005 | 4 | 4 | 0 | 0 | 3 | 0 |
+| White Labeling | BL-WL-001–006 | 6 | 0 | 2 | 4 | 4 | 1 |
 | Sales Rep | BL-SR-001–032 | 32 | 3 | 18 | 11 | 6 | 11 |
 | Accessibility | BL-A11Y-001–004 | 4 | 0 | 4 | 0 | 4 | 4 |
 | Customer Reviews | BL-CR-001–018 | 9 | 1 | 6 | 2 | 5 | 0 |
@@ -2706,4 +2914,5 @@ ticket or a docs page disputes (`status`).
 | Push Messages | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Returns | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Punchout | BL-PUNCHOUT-001–009 | 9 | 5 | 3 | 1 | 9 | 0 |
-| **Total** | | **242** | **75** | **128** | **39** | **134** | **76** |
+| Site Builder | BL-SB-001–006 | 6 | 3 | 3 | 0 | 6 | 1 |
+| **Total** | | **258** | **82** | **137** | **39** | **150** | **89** |

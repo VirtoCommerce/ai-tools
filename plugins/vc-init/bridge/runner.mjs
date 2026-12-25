@@ -16,6 +16,7 @@
  */
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ok = () => ({ ok: true, reason: "" });
 const no = (reason) => ({ ok: false, reason });
@@ -67,6 +68,15 @@ const real = (p) => {
   }
 };
 
+/** This install's profile-set.mjs — the path the setup command names, so it runs as printed. */
+export const PROFILE_SET = fileURLToPath(new URL("../skills/project-init/profile-set.mjs", import.meta.url));
+
+/**
+ * The one command that gives a project without vc-test a runner, run in the project folder: vc-init's profile-set.mjs
+ * writes the test block's environment and the folder it may run files from. `<env>` is replaced where the env is known.
+ */
+export const RUNNER_SETUP = `node "${PROFILE_SET}" --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}' (in the project folder)`;
+
 /**
  * Every file the command runs must exist and lie inside one of the profile's `test.scriptRoots`
  * (project-relative), compared after realpath on both sides. A file argument is relative to `base` (the
@@ -76,7 +86,7 @@ const real = (p) => {
  */
 export function checkRunnerFiles(args, { projectRoot, scriptRoots, base = projectRoot } = {}) {
   if (!Array.isArray(scriptRoots) || !scriptRoots.some((r) => typeof r === "string" && r.trim())) {
-    return { ...no("the profile's test block names no scriptRoots — run /vc-test:init"), files: [], given: [] };
+    return { ...no(`the profile's test block names no scriptRoots — run /vc-test:init, or without vc-test: ${RUNNER_SETUP}`), files: [], given: [] };
   }
   const project = real(projectRoot);
   // `strict`: the path must lie strictly below the root, not be the root itself.
@@ -107,10 +117,10 @@ export function checkRunnerFiles(args, { projectRoot, scriptRoots, base = projec
 
 /** Only an environment the profile's `test.environments` lists; writability is vc-test's business. */
 export function runnerEnvAllowed(testBlock, env) {
-  if (!testBlock || typeof testBlock !== "object") return no("the profile has no test block — run /vc-test:init");
+  if (!testBlock || typeof testBlock !== "object") return no(`the profile has no test block — run /vc-test:init, or without vc-test: ${RUNNER_SETUP}`);
   const envs = testBlock.environments && typeof testBlock.environments === "object" ? testBlock.environments : {};
   if (!Object.prototype.hasOwnProperty.call(envs, env)) {
-    return no(`environment ${JSON.stringify(env)} is not in the profile's test.environments (${Object.keys(envs).join(", ") || "none"}) — run /vc-test:init`);
+    return no(`environment ${JSON.stringify(env)} is not in the profile's test.environments (${Object.keys(envs).join(", ") || "none"}) — run /vc-test:init, or without vc-test: ${RUNNER_SETUP.replace("<env>", env)}`);
   }
   return ok();
 }

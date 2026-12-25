@@ -82,9 +82,8 @@ events fired.
 - **Observe through the lane:** `browser_snapshot` (DOM), `browser_take_screenshot` (only for the reasons
   in shared-instructions §Evidence and output), `browser_console_messages`, `browser_network_requests`.
   Core Web Vitals, judged against `knowledge/execution/performance-thresholds.md`: CLS through the lane (the
-  real-user hook allows the read-only `layout-shift` observer, `scripts/lib/measure-layout.ts`). LCP and TTI
-  have no allowed measurement in a test run (not on the hook's allow-list; `@allow-eval` is not for test
-  runs) — report them as not measured, never estimate.
+  read-only `layout-shift` observer, `scripts/lib/measure-layout.ts`). LCP and TTI have no measurement
+  snippet in this repo — report them as not measured, never estimate.
 - **Admin SPA** (`BACK_URL`): create test data, check storefront ↔ admin consistency, clean up.
 
 ---
@@ -110,6 +109,7 @@ events fired.
    `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 6. **Tear down (MANDATORY)** — in the Admin SPA delete the orgs, contacts and accounts you created; verify;
    report anything you could not remove.
 7. **Report** in the sign-off format, with the kb ids and the evidence references.

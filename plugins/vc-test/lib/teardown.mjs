@@ -3,7 +3,12 @@
 // holds the run's last "after" — a global one only inside the U68 window (window.mjs), never unannounced: a refused
 // window goes to a human. A line written on another stand (env + host), or with no stamp, is refused, and
 // nothing runs on a stand the run may not write to (U16). Anything it cannot do safely is listed for a human, never
-// guessed. Each result is appended to the ledger, so a re-run skips what is done.
+// guessed. Each result is appended to the ledger, so a re-run skips what is done. A user or storefront user the run
+// created and teardown deleted also leaves the test-accounts store: the entry keyed by that account's login on this
+// env and nothing else (test-accounts.mjs `forgetAccount`, which keeps a named account and every shared password).
+// A push message is deleted unless it is Sent: vc-module-push-messages refuses to delete or edit a Sent message
+// (PushMessageService.ValidateStatusAsync, read in source; kb KB-3F9B6A99), the back office included, so a Sent one
+// goes to a human after its new-recipient tracking is turned off (the one change the module allows on it).
 // CLI: node plugins/vc-test/lib/teardown.mjs --key <KEY> [--dry-run]   (exit 2: something is left; 3: refused)
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,26 +17,47 @@ import { pathToFileURL } from "node:url";
 import { reach, standOf } from "./capabilities.mjs";
 import { loadProfile, testBlock } from "./profile.mjs";
 import { argOf, currentEnv, workDir } from "./paths.mjs";
+import { forgetAccount } from "../scripts/lib/test-accounts.mjs";
 
 const enc = encodeURIComponent;
 // A 404 comes back as null or an error body, so only a body with a userName is the account.
 const userById = async (api, id) => { const u = await api("GET", `/api/platform/security/users/id/${enc(id)}`); return u?.userName ? u : null; };
-// A deleter returns "gone" when the entity no longer exists, else nothing ("deleted").
+// A deleted account leaves the test-accounts store too, by its login only. A store that cannot be written is a line for
+// a human (the account itself is gone), never a failed teardown.
+async function forgetLogin(ctx, login) {
+  if (!ctx?.forget || !login) return;
+  try { await ctx.forget(login); } catch (err) {
+    ctx.manual.push(`${login}: deleted on the stand, but its test-accounts entry was not removed (${String(err?.message ?? err).slice(0, 200)}) — npm run creds:forget -- <env> ${login}`);
+  }
+}
+const SENT_PUSH = "a Sent push message cannot be deleted or edited, by the API or in the back office (vc-module-push-messages refuses it; kb KB-3F9B6A99)";
+// A deleter returns "gone" when the entity no longer exists, else nothing ("deleted"), or `{ teardown, manual }` when it
+// did what it could and a human must see the rest. `ctx` is `{ forget(login), manual[] }`.
 const DELETERS = {
   "organization-membership": async (api, a) => { await api("DELETE", `/api/customer/organization-memberships?ids=${enc(a.id)}`); },
-  user: async (api, a) => {
+  user: async (api, a, ctx) => {
     const user = await userById(api, a.id);
     if (!user) return "gone";
     await api("DELETE", `/api/platform/security/users?names=${enc(user.userName)}`);
+    await forgetLogin(ctx, user.userName);
   },
   contact: async (api, a) => { await api("DELETE", `/api/members?ids=${enc(a.id)}`); },
   organization: async (api, a) => { await api("DELETE", `/api/members?ids=${enc(a.id)}`); },
   store: async (api, a) => { await api("DELETE", `/api/stores?ids=${enc(a.id)}`); },
-  "storefront-user": async (api, a) => {
+  "storefront-user": async (api, a, ctx) => {
     const user = await userById(api, a.id);
     if (!user) return "gone";
     await api("DELETE", `/api/platform/security/users?names=${enc(user.userName)}`);
     if (user.memberId) await api("DELETE", `/api/members?ids=${enc(user.memberId)}`);
+    await forgetLogin(ctx, user.userName);
+  },
+  // One id per call: a batch that holds one Sent message deletes none of it.
+  "push-message": async (api, a) => {
+    const m = await api("GET", `/api/push-message/${enc(a.id)}`);
+    if (!m?.id) return "gone";
+    if (m.status !== "Sent") { await api("DELETE", `/api/push-message?ids=${enc(a.id)}`); return undefined; }
+    if (m.trackNewRecipients) await api("PUT", `/api/push-message/${enc(a.id)}/tracking/false`);
+    return { teardown: "skipped: sent push message", manual: `push-message ${a.id}: ${SENT_PUSH}. It stays on the stand${m.trackNewRecipients ? "; its tracking of new recipients was turned off, so no member created later receives it" : ""} — tell the stand's owner` };
   },
 };
 export const ENTITIES = [...Object.keys(DELETERS), "setting"];
@@ -79,8 +105,9 @@ export function planTeardown(entries, here = null) {
 // A restore is of a GLOBAL setting (planTeardown sends a store's to a human), so it is written only inside the U68
 // window: `win.open` / `win.close` (the CLI wires window.mjs openWindow / closeWindow). A refused window is a line for a human —
 // the setting is never written unannounced. The close names the value the stand actually holds afterwards.
-export async function executeTeardown(plan, api, now = () => new Date().toISOString(), win = null) {
+export async function executeTeardown(plan, api, now = () => new Date().toISOString(), win = null, forget = null) {
   const results = [], manual = [];
+  const ctx = { forget, manual };
   for (const a of plan.actions) {
     let teardown;
     try {
@@ -110,7 +137,10 @@ export async function executeTeardown(plan, api, now = () => new Date().toISOStr
           if (failed) manual.push(`${a.id}: RESTORE FAILED, the stand holds ${JSON.stringify(onStand)} — restore by hand to ${JSON.stringify(a.value)}`);
           await win.close({ id: a.id, value: `${JSON.stringify(onStand)}${failed ? " RESTORE FAILED" : ""}` });
         }
-      } else teardown = (await DELETERS[a.entity](api, a)) ?? "deleted";
+      } else {
+        const r = await DELETERS[a.entity](api, a, ctx);
+        if (r && typeof r === "object") { teardown = r.teardown; if (r.manual) manual.push(r.manual); } else teardown = r ?? "deleted";
+      }
     } catch (err) { teardown = `failed: ${String(err?.message ?? err).slice(0, 200)}`; }
     results.push({ entity: a.entity, id: a.id, teardown, at: now() });
   }
@@ -147,7 +177,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     open: async ({ id, value }) => { const r = await openWindow({ key, setting: id, value }); return { ok: r.code === 0, reason: r.out.reason }; },
     close: async ({ id, value }) => { const r = await closeWindow({ key, setting: id, value }); if (r.code) windowLeft.push(`${id}: window close ${r.out.status}${r.out.released ? "" : " — the lock was not released"}`); return r; },
   };
-  const { results, manual } = await executeTeardown(plan, (method, path, body) => api(method, path, body, { expectStatus: [200, 201, 204, 404] }), undefined, win);
+  const forget = (login) => forgetAccount(process.cwd(), here.env, login); // the store sits in the project root
+  const { results, manual } = await executeTeardown(plan, (method, path, body) => api(method, path, body, { expectStatus: [200, 201, 204, 404] }), undefined, win, forget);
   manual.push(...windowLeft);
   for (const r of results) appendFileSync(ledger, `${JSON.stringify({ ...r, ...here })}\n`);
   const failed = results.filter((r) => r.teardown.startsWith("failed"));

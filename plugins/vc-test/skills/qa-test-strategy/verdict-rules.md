@@ -79,6 +79,11 @@ criteria were not (`docs/decisions/qa-test-evolution.md` §Folding 5b into 5-ver
 | **FAIL** | Any AC not met, any AC confirmed DRIFT/CONTRADICTS live, any DoD item NOT-MET, any `BL-*` violated, an **IN-SCOPE P0/P1 bug**, or a HIGH-confidence `REAL_BUG` correlated to the window. *A PRE-EXISTING / OUT-OF-SCOPE incidental bug does not fail this ticket — except an out-of-scope **P0 revenue-flow break**, surfaced for a human call.* |
 | **BLOCKED** | Environment down, missing test data, unresolved dependency |
 
+**An AC NOT DELIVERED** — every source of it is a PR the operator kept off the stand on purpose (the bundle's
+`deploy.excluded[]`, ticket-context `deploy --exclude`) — is neither met nor blocked: it never makes the verdict BLOCKED
+or FAIL, it caps it at PASS WITH NOTES (the ticket ships without it), and it is listed under Not tested with the PR
+and its reason. An excluded PR is never "not deployed".
+
 The verdict follows directly from 5-triage's triage output + 5-verdict.1's reconciliation and percentages — **no new
 judgment is introduced here.**
 

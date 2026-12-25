@@ -128,14 +128,14 @@ unable to see it. A path is a reference, not a screenshot.
 
 **Mechanism, per tracker — cited, never restated here:** see the screenshot carve-out in
 [`knowledge/execution/tracker-ops.md`](../../knowledge/execution/tracker-ops.md). Jira: attach via
-REST, then `!filename.png|width=700!` through the **v2** comment API (the whole body becomes wiki
+REST, then `!filename.png|width=N!` (N = the image's own width, at most 700) through the **v2** comment API (the whole body becomes wiki
 markup). Azure Boards: `ado.mjs upload-attachment --file <path>` → `{ url }`, then an inline
 `<img src="{url}">`.
 
 **Verification is part of the posting step; a status code is not verification.** For Jira, read
 `GET /rest/api/3/issue/<KEY>/comment/<id>?expand=renderedBody` and require one
 `<img src=…/attachment/content/<id>>` per image (a `|thumbnail!` embed renders `…/attachment/thumbnail/<id>`:
-rendered, but not the house form — amend it to `|width=700!`), **zero** surviving literal `!….png!`, and **zero**
+rendered, but not the house form — amend it to `|width=N!`), **zero** surviving literal `!….png!`, and **zero**
 `<span class="error">`. Do not gate on `file-preview-id` — it is absent from a working wiki render.
 
 **A claim with no capturable screenshot says so explicitly**, so a reader can tell *"nothing to show"*

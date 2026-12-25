@@ -62,7 +62,8 @@ step and for nothing else. The decisions D1–D18 it cites by number are
    the side: matched an entry ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒
    `kb_capture` (CLI: `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    [`../../knowledge/execution/kb-capture-contract.md`](../../knowledge/execution/kb-capture-contract.md).
-   Public base: nothing client-specific. List the entry ids in your hand-back.
+   Public base: nothing client-specific. List the entry ids in your hand-back. Never asked; a write that
+   does not land is listed as its `⚠ kb` line (same file, §Not written).
 
 ## Non-negotiables
 

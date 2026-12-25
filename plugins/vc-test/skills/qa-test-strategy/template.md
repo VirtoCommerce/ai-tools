@@ -38,7 +38,7 @@ Regression-averse <✔/—: why> · Process-compliant <✔/—: why>
 | R | Technique / approach | Oracle {authority} | Layer · tool | Lane · agent · account | Effort |
 |---|---|---|---|---|---|
 | R1 | FLOW, DT | AC-2 {SPEC} | storefront · Playwright | chrome · qa-frontend-expert · USER | high |
-<!-- Technique tokens: test-design-techniques.md §0 + EXPLORE · VISUAL:<PIXEL|DESIGN|PROBE|CONTENT>, several comma-separated as VISUAL:DESIGN,PIXEL (floors.md §VISUAL) · CONTRACT · REGRESSION · SCALE · MODEL (expanded by /qa-test-model). -->
+<!-- Technique tokens: test-design-techniques.md §0 + EXPLORE · VISUAL:<PIXEL|DESIGN|PROBE|CONTENT|USER>, several comma-separated as VISUAL:DESIGN,PIXEL (floors.md §VISUAL) · CONTRACT · REGRESSION · SCALE · MODEL (expanded by /qa-test-model). -->
 <!-- account: a test-user KEY · guest · deny:<permission> <KEY|P-n> — that member without the permission (F13) · spec (a committed .spec) · P-n when the stand has none · several joined by + (floors.md §15). -->
 
 <!-- VC-TEST ONLY — delete outside vc-test: a /qa-test strategy drops this whole block (the heading,
@@ -65,18 +65,29 @@ Regression-averse <✔/—: why> · Process-compliant <✔/—: why>
 | Scenarios | RUN — S-1…S-n (vc-test only; delete the row outside vc-test) |
 | Checklist | RUN (always) |
 | Exploratory | RUN <box> min, FIRST \| ALONGSIDE — charter: <R-ids> \| SKIP — <reason> |
-| Visual lane | RUN (F3/F8) — instruments: <DESIGN, PROBE, CONTENT as the VISUAL risks name them; PIXEL runs as its own item, whatever this row says> \| SKIP — <reason> |
+| Visual lane | RUN (F3/F8/F15) — instruments: <DESIGN, PROBE, CONTENT, USER as the VISUAL risks name them; PIXEL runs as its own item, whatever this row says> \| SKIP — <reason> |
 | Contract refresh | RUN \| SKIP — <reason> |
 | Coverage triage + regression | RUN — <n> cases; stale → lifecycle: <ids + reason> \| SKIP — <reason> |
 | Verifier | RUN (Critical R-n) \| SKIP — no Critical risk |
 | Case authoring | never in the run (D2) — candidate cases are listed at close-out |
 
 ### Data
-<per risk or global: existing @td() alias · live-discover · create in the case (FIFTH RULE) · seeder named by a Data cell · FIXTURE-GAP: <the state no source reaches>>
+<per risk or global: existing @td() alias · live-discover · create in the case (FIFTH RULE) · seeder named by a Data cell · a shared fixture F-n (below) · FIXTURE-GAP: <the state no source reaches>>
 Must differ: <which values must differ for R-n to be decidable> · Before redeploy: <records to create on the old build, or none>
+
+<!-- VC-TEST ONLY — delete outside vc-test, and delete the heading too when no state is needed by two or more users.
+     A state two scenarios (or a scenario and the AC run) need is built ONCE, by one agent, in the first wave
+     (`fixture:F-n`, plan-run.mjs), never once per scenario. Provided by: `seeder <name>` | `live-discover` | `create once`.
+     Used by: S-n, PB-n, ac-checks. Modified by: the users that change the state (each runs in a wave of its own among
+     that fixture's users); `—` when none. Clause 16 (floors.md §16). -->
+### Shared fixtures
+| F | State | Provided by | Used by | Modified by |
+|---|---|---|---|---|
+| F-1 | <the state, e.g. "a sales rep serving 1001 customer organisations"> | <seeder <name> / live-discover / create once> | <S-1, S-3, ac-checks> | <S-3 / —> |
 
 ### Out of scope
 - <what> — <why> — residual risk <level>
+- <owner/repo#N> — not deployed on purpose — <the reason the bundle's deploy.excluded[] records> — residual risk <level> (one line per excluded PR, clause 6n; its ACs are NOT DELIVERED)
 
 ### Criteria
 Entry: <build carries the PRs · env:check green · data reachable> · Suspend (BLOCKED): <condition>

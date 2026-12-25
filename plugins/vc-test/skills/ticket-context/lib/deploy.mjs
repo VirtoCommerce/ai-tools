@@ -1,6 +1,8 @@
 // plugins/vc-test/skills/ticket-context/lib/deploy.mjs — D3. No probe of its own: the PR's CI artifact comes from
 // `deploy:pr` (dry-run, read-only), and whether it is on the stand from the pre-flight core via its CLI
 // (`preflight --expect`). This file only maps a PR to an `expect`, folds the answers and writes blockers.
+// A PR the operator excluded on purpose (`deploy --exclude <owner/repo#N> --reason "<text>"`, kept as `excluded[]`
+// { pr, reason, at }) is not asked about: its row is EXCLUDED, it is folded into no chain and is never a blocker.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { hasScript, runNpmJson } from "./npm.mjs";
@@ -36,7 +38,32 @@ export function deployedFromPreflight(json, error, theme = false) {
   return row.status === "OK" ? { deployed: "YES", reason: row.found } : { deployed: "NO", reason: row.found };
 }
 
+export const EXCLUDED = "EXCLUDED";
+export const excludedReason = (reason) => `not deployed on purpose — ${reason}`;
+const lcRef = (r) => String(r ?? "").toLowerCase();
+/** `excluded` entries merged by PR (case-insensitive): a later decision on the same PR replaces the earlier one. */
+export function mergeExcluded(...lists) {
+  const m = new Map();
+  for (const e of lists.flat().filter((x) => x?.pr)) m.set(lcRef(e.pr), e);
+  return [...m.values()];
+}
+/** `--exclude <ref> --reason <text>` pairs, in order, from an argv; refs checked against `known` (PR refs). */
+export function excludeArgs(argv, known, at = new Date().toISOString()) {
+  const errors = [], out = [];
+  const refs = new Map(known.map((r) => [lcRef(r), r]));
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== "--exclude") continue;
+    const pr = argv[i + 1], reason = argv[i + 2] === "--reason" ? String(argv[i + 3] ?? "").trim() : "";
+    if (!pr || pr.startsWith("--")) { errors.push("--exclude needs a PR: --exclude <owner/repo#N> --reason \"<text>\""); continue; }
+    if (!reason) { errors.push(`--exclude ${pr}: needs --reason "<why it is not deployed on purpose>" right after it`); continue; }
+    if (!refs.has(lcRef(pr))) { errors.push(`--exclude ${pr}: not a PR of this ticket (${known.join(", ") || "none"})`); continue; }
+    out.push({ pr: refs.get(lcRef(pr)), reason, at });
+  }
+  return { errors, excluded: out };
+}
+
 export function foldChain(rows) {
+  rows = rows.filter((r) => r.deployed !== EXCLUDED);
   if (!rows.length) return "NONE";
   if (rows.some((r) => r.deployed === "NO")) return "NO";
   if (rows.some((r) => r.deployed === "UNKNOWN")) return "UNKNOWN";
@@ -78,9 +105,12 @@ export function deployedJsonBlockers(root, key, env, since = null) {
     `${e.verdict === "NOT DEPLOYED" ? "NOT DEPLOYED" : "DEPLOYMENT UNKNOWN"}: ${e.id} — expected ${e.expected}, live ${e.live ?? "unknown"} (deployed.json)`);
 }
 
-export function checkDeployment({ root, key, prs, run = runNpmJson, env = null, since = null }) {
+export function checkDeployment({ root, key, prs, run = runNpmJson, env = null, since = null, excluded = [] }) {
   const gaps = [];
-  const counted = prs.filter(isCounted);
+  const out = new Map(excluded.map((e) => [lcRef(e.pr), e]));
+  const excludedRows = prs.filter((p) => isCounted(p) && out.has(lcRef(p.ref)))
+    .map((p) => ({ ref: p.ref, artifact: null, deployed: EXCLUDED, deployed_reason: excludedReason(out.get(lcRef(p.ref)).reason) }));
+  const counted = prs.filter((p) => isCounted(p) && !out.has(lcRef(p.ref)));
   const closed = prs.filter((p) => !p.context_only && closedUnmerged(p))
     .map((p) => ({ ref: p.ref, artifact: null, deployed: "UNKNOWN", deployed_reason: "closed without merge" }));
   const canResolve = hasScript(root, "deploy:pr");
@@ -124,5 +154,6 @@ export function checkDeployment({ root, key, prs, run = runNpmJson, env = null, 
     const reason = ans.deployed === "NO" && !p.merged ? `${ans.reason}; ${O2_NOTE.replace("<KEY>", key)}` : ans.reason;
     rows.push({ ref: p.ref, artifact, deployed: ans.deployed, deployed_reason: `${id}: ${reason}` });
   }
-  return { prs: [...rows, ...closed], chain_deployed: foldChain(rows), blockers: [...rows.filter((r) => r.deployed !== "YES").map(blockerLine), ...(standLines ?? [])], gaps };
+  return { prs: [...rows, ...excludedRows, ...closed], chain_deployed: foldChain(rows), blockers: [...rows.filter((r) => r.deployed !== "YES").map(blockerLine), ...(standLines ?? [])], gaps,
+    excluded: mergeExcluded(excluded) };
 }

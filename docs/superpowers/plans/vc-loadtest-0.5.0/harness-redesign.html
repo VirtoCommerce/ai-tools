@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пересборка k6-харнеса</title>
+<meta name="claude:search" content="Архитектурное ревью k6-харнеса нагрузочного тестирования и предложение пересобрать его на явных объектах: сессия на итерацию, операции без состояния, страницы и пути пользователя. Диагноз с доказательствами по файлам, четыре варианта с плюсами и минусами, целевая структура, пары кода до и после, план миграции и решения для владельца.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb2c8);
+--sky:#4fb3e8;--skyf:light-dark(#e3f3fc,#12324a);--org:#ff7a1a;--orgf:light-dark(#fff0e4,#3a2414);
+--red:light-dark(#c0322b,#ff6b63);--redf:light-dark(#fde8e7,#3b1716);--grn:light-dark(#1d7a46,#5fd08f);--grnf:light-dark(#e5f5ec,#13321f);
+--line:light-dark(#d5e1ec,#22384f);--card:light-dark(#f5f9fc,#102236)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:.6em}
+p{max-width:72ch;margin:.4em 0 .9em}
+code{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:var(--card);padding:1px 4px;border-radius:4px}
+pre{margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;background:var(--card);border-radius:10px;padding:12px 14px;white-space:pre}
+pre code{background:none;padding:0;font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--sky);color:#10223a;padding:36px 0 28px}
+header p{font-size:18px;color:#10223a}
+header code{background:#ffffff99}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:8px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;flex:none}
+nav a:hover,nav a:focus-visible{background:var(--skyf);outline:none}
+@media(max-width:900px){nav{position:static}}
+.scroll{overflow-x:auto}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+section.alt{background:var(--card)}
+section.alt pre{background:var(--bg)}
+.lead{font-size:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.before{border-top:6px solid var(--mute)}.after{border-top:6px solid var(--sky)}.rec{border:2px solid var(--org)}
+.box h3{margin-top:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;margin-right:4px;white-space:nowrap}
+.t-c{background:var(--redf);color:var(--red)}.t-h{background:var(--orgf);color:var(--ink);box-shadow:inset 0 0 0 1px var(--org)}
+.t-m{background:var(--skyf);color:var(--ink)}.t-l{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+.t-ok{background:var(--grnf);color:var(--grn)}.t-new{background:var(--org);color:#10223a}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-family:Outfit,Inter,sans-serif;font-weight:600}
+ul{padding-left:1.2em;margin:.3em 0}li{margin:.25em 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:22px}
+.facts div{background:#ffffffcc;border-radius:12px;padding:12px 14px;color:#10223a;font-size:15px}
+.facts b{display:block;font:600 30px/1.1 Outfit,sans-serif}
+figure{margin:18px 0}figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+.pair{margin:22px 0 8px}
+.pair h3{margin-bottom:8px}
+.lbl{font:600 14px Outfit,sans-serif;margin:0 0 6px;color:var(--mute)}
+.why{margin-top:10px;font-size:15px}
+.why li::marker{color:var(--org)}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.steps li::before{content:counter(s);font:600 18px Outfit,sans-serif;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sky);color:#10223a}
+.steps b{display:block}
+.q{background:var(--bg);border-left:5px solid var(--org);border-radius:0 12px 12px 0;padding:12px 16px;margin:10px 0}
+.q b{display:block}
+footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header><div class="wrap">
+<h1>Харнес стоит пересобрать: данные должны идти через аргументы, а не через общий ctx</h1>
+<p>Ревью кода <code>vc-loadtests</code> (main и ветка спринта 26-25, PR #228) и предложение. Движок k6, <code>model.json</code>, CI и контракт с плагином остаются. Пересобирается сам скрипт: состояние, запросы, страницы, пути пользователя. Раз сравнимость с прошлыми прогонами всё равно теряется, это лучшее время.</p>
+<div class="facts">
+<div><b>~40 полей</b>в одном общем объекте <code>ctx</code>, который живёт всю жизнь виртуального пользователя</div>
+<div><b>11 полей</b>не сброшено между итерациями даже после ручного сброса 25 полей в 26-25</div>
+<div><b>32 из 44</b>классов запросов повторяют <code>storeId</code>/<code>cultureName</code>/<code>currencyCode</code> вручную</div>
+<div><b>332 строки</b>в базовом классе запроса: транспорт, проверки, метрики, логи, легаси</div>
+</div>
+</div></header>
+
+<nav aria-label="Разделы"><div class="scroll">
+<a href="#diag">Диагноз</a><a href="#variants">Варианты</a><a href="#target">Целевая архитектура</a><a href="#pairs">До и после в коде</a><a href="#gains">Плюсы</a><a href="#plugin">Плагин и зоны</a><a href="#plan">План</a><a href="#decide">Решения</a>
+</div></nav>
+
+<!-- DIAG -->
+<section id="diag"><div class="wrap">
+<h2>Диагноз: одна корневая причина и пять следствий</h2>
+<p class="lead">Корень — общий изменяемый объект <code>ctx</code>. Через него ходят параметры запросов, ответы, состояние сессии, конфиг, метрики и объекты запросов. Ни один вызов не говорит, что ему нужно и что он вернёт: всё читается и пишется «где-то в ctx». Отсюда утечки между итерациями, опечатки, которые никто не ловит, и невозможность проверить код по частям.</p>
+
+<figure>
+<svg viewBox="0 0 1000 300" role="img" aria-label="Сейчас все слои читают и пишут один общий объект ctx: сценарии, запросы, проверки и метрики">
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<circle cx="500" cy="150" r="92" fill="#ff7a1a" fill-opacity=".16" stroke="#ff7a1a" stroke-width="2"/>
+<text x="500" y="138" text-anchor="middle" font-weight="600" font-size="18">ctx</text>
+<text x="500" y="160" text-anchor="middle">~40 полей</text>
+<text x="500" y="178" text-anchor="middle" fill-opacity=".7">живёт всю жизнь VU</text>
+<g>
+<rect x="20" y="30" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="34" y="54" font-weight="600">scenarios/</text><text x="34" y="74" fill-opacity=".7">ctx.slug = …; ctx.eventType = …</text>
+<rect x="20" y="122" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="34" y="146" font-weight="600">requests/*.getVars</text><text x="34" y="166" fill-opacity=".7">читают ctx.keyword, ctx.page…</text>
+<rect x="20" y="214" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="34" y="238" font-weight="600">requests/*.extractVariables</text><text x="34" y="258" fill-opacity=".7">пишут ctx.items, ctx.cartId…</text>
+<rect x="730" y="30" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="744" y="54" font-weight="600">conf (через ctx.conf)</text><text x="744" y="74" fill-opacity=".7">headers — тот же объект</text>
+<rect x="730" y="122" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="744" y="146" font-weight="600">Token / Logout</text><text x="744" y="166" fill-opacity=".7">пишут authorization в headers</text>
+<rect x="730" y="214" width="250" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="744" y="238" font-weight="600">метрики и логи</text><text x="744" y="258" fill-opacity=".7">ctx.journey, ctx.httpErrors</text>
+</g>
+<path d="M270 58 L414 115" stroke="currentColor" marker-end="url(#m1)" fill="none"/><path d="M414 140 L270 150" stroke="currentColor" marker-end="url(#m1)" fill="none"/>
+<path d="M270 242 L414 180" stroke="currentColor" marker-end="url(#m1)" fill="none"/>
+<path d="M730 58 L586 115" stroke="currentColor" marker-end="url(#m1)" fill="none"/><path d="M730 150 L592 150" stroke="currentColor" marker-end="url(#m1)" fill="none"/>
+<path d="M586 185 L730 242" stroke="currentColor" marker-end="url(#m1)" fill="none"/>
+</g></svg>
+<figcaption>Связь «все со всеми через один объект». Чтобы понять, что отправит запрос, нужно знать, какие сценарии и какие ответы трогали ctx до него — включая прошлую итерацию.</figcaption>
+</figure>
+
+<h3>Что это даёт на практике — с доказательствами</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>#</th><th>Проблема</th><th>Доказательство</th><th>main</th><th>26-25</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>Параметры запроса передаются побочным каналом.</b> Чтобы вызвать запрос с аргументом, сценарий кладёт значение в ctx, вызывает запрос и иногда убирает обратно. Опечатка не ломает ничего, кроме смысла.<br>Пример: на странице товара записано <code>ctx.slugType</code>, а <code>GetSlugInfo</code> читает <code>ctx.slug</code> — товарная страница запрашивала slug прошлой категории или <code>/</code>.</td><td><code>scenarios/catalog/products.js:5</code>, <code>requests/GetSlugInfo.js:15</code>; то же с <code>ctx.eventType</code>, <code>ctx.menuName</code>, <code>ctx.backInStockFirst</code>, <code>ctx.keyword</code>, <code>ctx.page</code></td><td><span class="tag t-c">баг</span></td><td>slug исправлен, механизм тот же</td></tr>
+<tr><td>2</td><td><b>Состояние течёт между итерациями.</b> <code>ctx</code> создаётся один раз на VU. Токен прошлого пользователя уходил в «анонимную» главную; выбранная категория фильтровала следующий поиск.</td><td><code>main.js:18-25</code>, <code>Token.js:66</code>; в 26-25 добавлен <code>resetJourney()</code> — ручной список из 25 полей. Не сброшены <code>selectedItem</code>, <code>isConfigurable</code>, <code>hasVariations</code>, <code>configurationSections</code>, <code>pageId</code>, <code>selectedOrder</code>, <code>eventType</code>, <code>reorderItems</code>, <code>menuName</code>, <code>backInStockFirst</code>, <code>permalink</code></td><td><span class="tag t-c">баг</span></td><td><span class="tag t-h">частично</span> каждый новый ключ надо не забыть</td></tr>
+<tr><td>3</td><td><b>Объект запроса хранит результат последнего вызова.</b> Объекты запросов — одиночки на VU; в них лежат <code>this.response</code>, <code>this.payload</code>, <code>this.failed</code>, <code>this.phaseTag</code>. Описание операции и её выполнение смешаны.</td><td><code>_ParentRequest.js:16-48</code>, <code>_Init.js</code></td><td colspan="2"><span class="tag t-h">дизайн</span></td></tr>
+<tr><td>4</td><td><b>Базовый класс-«бог».</b> В одном классе: HTTP, проверки, <code>op_errors</code>, время шага, строка <code>LOADTEST_ERROR</code>, разбор ошибок корзины, два легаси-Trend со значением <code>timings.connecting</code>, отладочный вывод.</td><td><code>_ParentRequest.js</code> — 332 строки, <code>checkGraphqlErrors</code> — 130 строк</td><td colspan="2"><span class="tag t-h">дизайн</span></td></tr>
+<tr><td>5</td><td><b>Запись метрик можно переопределить из зоны спринта.</b> <code>Token</code> и <code>Logout</code> уже переопределяют <code>request()</code> и сами зовут <code>http.post</code>; подкласс может затенить <code>record()</code> или <code>checkStatusCode200()</code>, и правило зон этого не заметит.</td><td><code>Token.js:10-44</code>, <code>Logout.js:10-35</code> (ревью 9 дек., D7, D21)</td><td colspan="2"><span class="tag t-h">безопасность метрик</span></td></tr>
+<tr><td>6</td><td><b>Копипаст.</b> <code>storeId</code>, <code>cultureName</code>, <code>currencyCode</code>, <code>userId</code> вручную в 32 из 44 классов; одинаковый скелет четырёх групп в <code>main.js</code>; цена в фильтре захардкожена как <code>price.USD</code> при настраиваемой валюте.</td><td><code>SearchProducts.js:21</code>, <code>GetCategory.js:18</code>, <code>SearchProducts_Variation.js:19</code>, <code>main.js:45-116</code>; в main ещё <code>Categories.js:15</code> шлёт <code>ctx.conf.env.UserId</code>, которого нет</td><td><span class="tag t-m">хрупко</span></td><td><span class="tag t-m">хрупко</span></td></tr>
+<tr><td>7</td><td><b>Тест делает меньше и остаётся зелёным.</b> Неудачный вход пропускает весь путь без ошибки; пустой поиск — без товара; исключение в разборе ответа обрывает итерацию. Нет метрики «путь завершён / пропущен и почему».</td><td><code>main.js:51</code>, <code>categories.js:31</code>, <code>reorder.js:8</code>, <code>AddItem.js:34</code> (D5, D6, D10, D23)</td><td colspan="2"><span class="tag t-c">меряет не то</span></td></tr>
+<tr><td>8</td><td><b>Шаг пользователя угадывается.</b> <code>step_duration</code> относит запрос к шагу циклическим поиском по <code>requestMap</code>; одинаковые операции в разных шагах атрибутируются неверно.</td><td><code>lib/step-map.js:19-29</code> (D4, F-18)</td><td colspan="2"><span class="tag t-h">метрики</span></td></tr>
+<tr><td>9</td><td><b>Методология разбросана и не вся в хеше.</b> Вероятности, число поисков, паузы — константы в <code>k6.config.js</code>; в 26-25 новые паузы появились в коде <code>scenarios/think-time.js</code>. Правила 0.5.0 метят новую паузу как <code>critical: load</code> только в <code>conf.delay</code> — пауза в коде сценария проходит как <code>script</code>.</td><td><code>k6.config.js:117-173</code>, 26-25 <code>scenarios/think-time.js</code>, <code>branch-rules.mjs:18,464-478</code></td><td><span class="tag t-m">сравнимость</span></td><td><span class="tag t-h">дыра в правилах</span></td></tr>
+<tr><td>10</td><td><b>Случайность без контроля.</b> Аккаунт — <code>Math.random()</code> по диапазону на каждой итерации: два VU могут делить одну корзину; выбор товаров и категорий не воспроизводится между прогонами.</td><td><code>utils.js:20-28</code> (D8)</td><td colspan="2"><span class="tag t-h">флак</span></td></tr>
+<tr><td>11</td><td><b>Гигиена.</b> <code>Utils</code> — свалка (сон, аккаунты, случайность, логи, мёртвые функции); <code>COLOR_MODE='azdo'</code> в GitHub Actions; <code>DomenName</code>; удалённые импорты jslib, неиспользуемый <code>jsonpath</code> в 7 файлах; мёртвый <code>GetSuppliers.js</code> (класс <code>SearchSuppliers</code>); Dockerfile собирает k6 и расширение <code>@latest</code>.</td><td><code>lib/utils.js</code>, <code>k6.config.js:19</code>, <code>Dockerfile.k6:5,8</code></td><td colspan="2"><span class="tag t-l">обслуживание</span></td></tr>
+</tbody></table>
+</div>
+<p style="margin-top:14px">Пункты 2, 5, 7, 8, 10 подробно разобраны в ревью от 9 декабря (D1–D25); тогда исправления заморозили, чтобы сначала отладить плагин. Пункт 1 (опечатка <code>slugType</code>) и пункт 9 (пауза в коде сценария обходит правило зон 0.5.0) — новые.</p>
+</div></section>
+
+<!-- VARIANTS -->
+<section id="variants" class="alt"><div class="wrap">
+<h2>Варианты: от заплаток до смены движка</h2>
+<div class="grid2">
+<div class="box"><h3>A. Заплатки на текущей структуре</h3>
+<p>Сброс всех полей ctx, исправление багов, проверки результата, лимит цикла.</p>
+<ul><li><span class="tag t-ok">+</span>Быстро, плагин почти не трогается.</li><li><span class="tag t-c">−</span>Корень остаётся: каждое новое поле ctx — новая утечка или опечатка. Ручной список сброса уже отстаёт на 11 полей.</li><li><span class="tag t-c">−</span>Метрики по-прежнему пишутся в зоне спринта.</li></ul>
+<p><b>Усилие:</b> малое. <b>Через полгода:</b> то же самое.</p></div>
+<div class="box rec"><h3>B. Пересборка на месте — рекомендую</h3>
+<p>Тот же k6 и JavaScript, та же модель и CI. Внутри — слои с явными объектами: сессия на итерацию, операции без состояния, страницы, пути. Данные идут через аргументы и возвращаемые значения.</p>
+<ul><li><span class="tag t-ok">+</span>Убирает корневую причину, а не следствия.</li><li><span class="tag t-ok">+</span>Каркас (клиент, метрики, шаги) отделён от того, что меняет спринт, — по построению, а не правилом.</li><li><span class="tag t-ok">+</span>Операции и страницы проверяются в Node на ответах HAR без заглушек k6.</li><li><span class="tag t-c">−</span>Нужно перенести 42 операции и адаптировать инструменты плагина под новые пути.</li></ul>
+<p><b>Усилие:</b> среднее; перенос операций в основном механический. <b>Сравнимость:</b> новая линия истории — она и так начинается.</p></div>
+<div class="box"><h3>C. B + TypeScript</h3>
+<p>То же, что B, но файлы <code>.ts</code>; типы переменных GraphQL можно генерировать из схемы.</p>
+<ul><li><span class="tag t-ok">+</span>Опечатки вроде <code>slugType</code> и неверная форма переменных ловятся до запуска.</li><li><span class="tag t-c">−</span>Инструменты плагина (dry-run, разбор файлов, правила зон) разбирают JS — их придётся переводить. Поддержку TS в нашем образе k6 нужно проверить: Dockerfile собирает <code>@latest</code>, версия в образе не закреплена.</li></ul>
+<p><b>Компромисс, который предлагаю:</b> B на JS с JSDoc-типами и <code>tsc --checkJs --noEmit</code> в CI. Ловит те же опечатки, а рантайм и инструменты не меняются.</p></div>
+<div class="box"><h3>D. Другой движок (Gatling, Locust, JMeter)</h3>
+<ul><li><span class="tag t-c">−</span>Теряются вывод в Elasticsearch, статистика, <code>summary.json</code>, весь контракт плагина и dry-run.</li><li><span class="tag t-c">−</span>k6 нам подходит: проблемы не в движке, а в устройстве скрипта.</li></ul>
+<p><b>Не рекомендую.</b></p></div>
+</div>
+</div></section>
+
+<!-- TARGET -->
+<section id="target"><div class="wrap">
+<h2>Целевая архитектура: пять слоёв, зависимости идут только вниз</h2>
+<p class="lead">Каждый слой знает только нижний. Путь пользователя не видит HTTP, страница не видит метрик, операция не видит ни сессии целиком, ни соседних операций. Всё общее — в каркасе, который правит только человек в main.</p>
+<figure>
+<svg viewBox="0 0 1000 460" role="img" aria-label="Пять слоёв: пути пользователя, страницы, операции, клиент API с телеметрией, сессия и конфигурация; зависимости идут сверху вниз">
+<defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="20" y="20" width="700" height="66" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="36" y="46" font-weight="600" font-size="15">journeys/ — путь пользователя</text>
+<text x="36" y="68">SearchJourney · CatalogJourney · OrderJourney · ReorderJourney — порядок страниц, циклы, вероятности</text>
+<rect x="20" y="110" width="700" height="66" rx="12" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="36" y="136" font-weight="600" font-size="15">pages/ — страница витрины = один шаг</text>
+<text x="36" y="158">HomePage · SignIn · SearchPage · CategoryPage · ProductPage · CartPage · CheckoutPage · OrdersPage</text>
+<rect x="20" y="200" width="700" height="66" rx="12" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="36" y="226" font-weight="600" font-size="15">operations/ — одна GraphQL-операция = один класс</text>
+<text x="36" y="248">variables(input, scope) → parse(data) → доменный объект; свои checks; без состояния</text>
+<rect x="20" y="290" width="700" height="66" rx="12" fill="#ff7a1a" fill-opacity=".12" stroke="#ff7a1a" stroke-width="2"/>
+<text x="36" y="316" font-weight="600" font-size="15">core/ — каркас: ApiClient, AuthClient, Telemetry, Step, Think, Rng</text>
+<text x="36" y="338">отправка, теги, op_errors, step_duration, journey_outcome, LOADTEST_ERROR — переопределить нельзя</text>
+<rect x="20" y="380" width="340" height="62" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="36" y="405" font-weight="600" font-size="15">Session — на итерацию</text>
+<text x="36" y="426">identity · headers (своя копия) · cart</text>
+<rect x="380" y="380" width="340" height="62" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="396" y="405" font-weight="600" font-size="15">LoadConfig — один раз</text>
+<text x="396" y="426">model.json + stand + профиль, заморожен</text>
+<line x1="370" y1="86" x2="370" y2="108" stroke="currentColor" marker-end="url(#m2)"/>
+<line x1="370" y1="176" x2="370" y2="198" stroke="currentColor" marker-end="url(#m2)"/>
+<line x1="370" y1="266" x2="370" y2="288" stroke="currentColor" marker-end="url(#m2)"/>
+<line x1="190" y1="356" x2="190" y2="378" stroke="currentColor" marker-end="url(#m2)"/>
+<line x1="550" y1="356" x2="550" y2="378" stroke="currentColor" marker-end="url(#m2)"/>
+<rect x="760" y="20" width="220" height="156" rx="12" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="5 4"/>
+<text x="776" y="46" font-weight="600">Человек, main</text>
+<text x="776" y="68">journeys/, core/,</text><text x="776" y="86">config, main.js</text>
+<text x="776" y="114" font-weight="600">Спринт-ветка</text>
+<text x="776" y="136">operations/, graphql/,</text><text x="776" y="154">pages/ (с классом)</text>
+<rect x="760" y="200" width="220" height="156" rx="12" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="5 4"/>
+<text x="776" y="226" font-weight="600">Запрещено</text>
+<text x="776" y="248">operations/ и pages/</text><text x="776" y="266">импортируют k6/http,</text><text x="776" y="284">k6/metrics, sleep —</text><text x="776" y="302">проверяет правило</text><text x="776" y="320">зон по импортам</text>
+</g></svg>
+<figcaption>Оранжевый слой — каркас. Через него проходит каждый запрос, поэтому метрики и логи нельзя обойти: у операции просто нет метода, который их пишет.</figcaption>
+</figure>
+
+<h3>Структура папок</h3>
+<pre><code>K6_Platform/load-tests/
+├── main.js                  точка входа: options, Group-функции (по одной строке), handleSummary
+├── model.json               методология: группы, доли, шаги, профили, пороги, вердикт
+│                            + methodology: паузы, вероятности, число поисков, размер корзины, слова (в хеше)
+├── stands/vcptcore-loadtest.json   стенд: URL, store, catalog, culture, currency (D-031)
+├── core/                    ── каркас, только main ──
+│   ├── LoadConfig.js        читает и проверяет model + stand + профиль, считает версии, Object.freeze
+│   ├── options.js           scenarios и thresholds из LoadConfig и реестра операций
+│   ├── ApiClient.js         send(Operation, input) → Result; один POST, теги, проверки, телеметрия
+│   ├── AuthClient.js        signIn(account) / signOut(session) — REST /connect/token и /revoke/token
+│   ├── Result.js            ok, status, data, errors, durationMs; никогда не бросает
+│   ├── Session.js           состояние одной итерации: identity, headers (копия), cart
+│   ├── AccountPool.js       аккаунт по номеру VU в группе, без совпадений
+│   ├── Telemetry.js         op_errors, step_duration, journey_outcome, orders_completed; политика тегов
+│   ├── ErrorLog.js          строка LOADTEST_ERROR без секретов
+│   ├── Step.js              step(name, fn): время шага по факту кода
+│   ├── Think.js             think(name) — паузы только из model.methodology
+│   ├── Rng.js               воспроизводимая случайность (randomSeed k6)
+│   └── Journey.js           базовый класс пути: шаблон «главная → вход → тело → выход»
+├── operations/              ── спринт-ветка ──
+│   ├── GraphQLOperation.js  базовый класс: name, document, variables(), parse(), checks
+│   ├── index.js             реестр: все классы операций (из него — пороги по операциям)
+│   ├── store/   InitializeApplication.js, GetPageContext.js, GetMenu.js …
+│   ├── catalog/ SearchProducts.js, GetProduct.js, GetCategoryTree.js …
+│   ├── cart/    AddItem.js, GetFullCart.js, ClearCart.js, AddOrUpdateCartShipment.js …
+│   └── orders/  CreateOrderFromCart.js, GetOrders.js, GetFullOrder.js
+├── graphql/                 ── спринт-ветка ── документы, как сейчас
+├── pages/                   ── спринт-ветка, изменения классифицируются ──
+│   ├── Page.js              базовый: api, think, rng, step; shell() общей оболочки
+│   ├── HomePage.js  SignIn.js  SearchPage.js  CategoryPage.js  ProductPage.js
+│   └── CartPage.js  CheckoutPage.js  OrdersPage.js
+├── journeys/                ── только main ──
+│   ├── index.js             { Group1: SearchJourney, … } — сверяется с model.groups
+│   ├── SearchJourney.js  CatalogJourney.js  OrderJourney.js  ReorderJourney.js
+├── domain/                  JSDoc-типы: Product, Category, Cart, Order, Address
+├── vendor/                  k6-summary, k6-utils — копии вместо загрузки по сети
+└── reports/NN-NN/           как сейчас</code></pre>
+</div></section>
+
+<!-- PAIRS -->
+<section id="pairs" class="alt"><div class="wrap">
+<h2>До и после в коде</h2>
+<p class="lead">Восемь пар. Слева — как сейчас (main или 26-25), справа — как будет. Код справа — эскиз уровня интерфейсов, не готовая реализация.</p>
+
+<div class="pair"><h3>1. Передача данных: побочный канал → аргументы</h3>
+<div class="grid2">
+<div><p class="lbl">До — scenarios/catalog/categories.js, products.js</p>
+<pre><code>ctx.selectedCategory = Utils.randomChoice(ctx.categories);
+ctx.slug = ctx.selectedCategory.slug;
+ctx.requests.getSlugInfo.request(ctx);
+ctx.requests.getCategory.request(ctx);
+…
+ctx.slugType = ctx.selectedItem.slug;   // опечатка: GetSlugInfo читает ctx.slug
+ctx.requests.getSlugInfo.request(ctx);
+ctx.eventType = "click";
+ctx.requests.pushHistoricalEvent.request(ctx);</code></pre></div>
+<div><p class="lbl">После — pages/ProductPage.js</p>
+<pre><code>open(product) {
+  return this.step('product page', () =&gt; {
+    this.api.send(GetSlugInfo, { permalink: product.slug });
+    const details = this.api.send(GetProduct, { id: product.id }).value;
+    if (details.hasVariations) this.api.send(SearchVariations, { productId: product.id });
+    this.api.send(PushHistoricalEvent, { eventType: 'click', productId: product.id });
+    return details;               // следующий шаг получает товар как аргумент
+  });
+}</code></pre></div>
+</div>
+<ul class="why"><li>Что нужно вызову — видно в строке вызова. Опечатка в имени параметра — ошибка проверки типов, а не тихо неверный запрос.</li><li>Выбранная категория и товар — локальные переменные страницы: им некуда утечь.</li></ul></div>
+
+<div class="pair"><h3>2. Состояние: один ctx на VU → Session на итерацию</h3>
+<div class="grid2">
+<div><p class="lbl">До — main.js + 26-25 initialization.js</p>
+<pre><code>const ctx = {                    // один раз на VU, навсегда
+  conf: conf, headers: conf.headers,  // тот же объект, что conf
+  requests: InitRequests(), …
+};
+function resetJourney(ctx) {     // 26-25: ручной список
+  ctx.isLogin = false;
+  delete ctx.headers['authorization'];
+  ctx.userId = undefined;
+  … ещё 22 поля …                // selectedItem, pageId и др. забыты
+}</code></pre></div>
+<div><p class="lbl">После — core/Session.js</p>
+<pre><code>export class Session {
+  constructor(config, account) {
+    this.account  = account;
+    this.headers  = { ...config.browserHeaders };   // своя копия
+    this.identity = null;          // { userId, organizationId } после входа
+    this.cart     = new CartState();
+  }
+  authorize(token)  { this.headers.authorization = `Bearer ${token}`; }
+  scope() { return { storeId, cultureName, currencyCode, userId: this.identity?.userId }; }
+}
+// core/Journey.js: const session = new Session(config, pool.next());
+// каждая итерация начинает с чистого объекта — сбрасывать нечего</code></pre></div>
+</div>
+<ul class="why"><li>В сессии только то, что действительно живёт всю итерацию: кто вошёл, заголовки, корзина. Остальное — локальные переменные.</li><li>Новый ключ не может «забыть сброситься»: объекта прошлой итерации нет.</li></ul></div>
+
+<div class="pair"><h3>3. Операция: класс-одиночка с состоянием → описание без состояния</h3>
+<div class="grid2">
+<div><p class="lbl">До — requests/SearchProducts.js (сокращено)</p>
+<pre><code>export class SearchProducts extends Request {
+  getVars(ctx){ return {
+    "storeId": ctx.conf.env.StoreId,
+    "userId": ctx.userId,
+    "cultureName": ctx.conf.env.CultureName,
+    "currencyCode": ctx.conf.env.CurrencyCode,
+    "query": (ctx.keyword != '' &amp;&amp; ctx.keyword != undefined) ? ctx.keyword : '',
+    "filter": `category.subtree:${…}${ctx.selectedCategory …} price.USD:(0 TO) …`,
+    "after": `${(ctx.page != undefined)?ctx.page*16:"0"}`, … } }
+  extractVariables(ctx) {
+    ctx.items = [];
+    const responseData = JSON.parse(this.response.body);   // бросит на data: null
+    … ctx.items.push(…); ctx.outline = …; ctx.previousOutline = …
+  }
+}</code></pre></div>
+<div><p class="lbl">После — operations/catalog/SearchProducts.js</p>
+<pre><code>const PAGE_SIZE = 16;
+export class SearchProducts extends GraphQLOperation {
+  constructor() { super('SearchProducts'); }        // → graphql/SearchProducts.graphql
+
+  /** @param {{query?: string, categoryId?: string, page?: number}} input */
+  variables({ query = '', categoryId, page = 0 }, scope) {
+    return { ...scope.base(), query, first: PAGE_SIZE, after: String(page * PAGE_SIZE),
+             filter: scope.catalogFilter(categoryId) };   // валюта из стенда, не 'USD'
+  }
+  /** @returns {{items: Product[], outline?: string}} */
+  parse(data) {
+    return { items: data.products.items.map(Product.fromSearch),
+             outline: data.products.filters?.find(f =&gt; f.name === '__outline')?.termValues?.[0]?.value };
+  }
+  checks() { return { 'has items array': d =&gt; Array.isArray(d?.products?.items) }; }
+}</code></pre></div>
+</div>
+<ul class="why"><li>Операция не хранит ответ и не пишет в чужие поля: вход → переменные, данные → значение. Её можно проверить в Node на ответе из HAR без k6.</li><li>Ошибка разбора не обрывает итерацию: клиент ловит её и возвращает <code>Result</code> с <code>ok: false</code> и классом <code>script</code>.</li><li>Общие поля магазина — одна функция <code>scope.base()</code> вместо 32 копий.</li></ul></div>
+
+<div class="pair"><h3>4. Отправка и метрики: в базовом классе зоны спринта → в каркасе</h3>
+<div class="grid2">
+<div><p class="lbl">До — _ParentRequest.js, Token.js</p>
+<pre><code>request(ctx) {                    // переопределяется подклассом
+  this.begin();
+  this.response = http.post(url, this.payload, {…});
+  try { this.assertions(ctx); } finally { this.record(ctx); }
+  this.extractVariables(ctx);
+}
+// Token.js: свой request() со своим http.post,
+// своим begin() / record() — копия логики</code></pre></div>
+<div><p class="lbl">После — core/ApiClient.js</p>
+<pre><code>export class ApiClient {
+  constructor(session, telemetry, config) { … }
+  send(Operation, input) {
+    const op = registry.get(Operation);              // описание, без состояния
+    const res = this.#post(op.name, op.document, op.variables(input, this.session));
+    const result = Result.from(res, op);              // разбор и checks — внутри, с try
+    this.telemetry.record(op.name, result);           // op_errors, step_duration
+    if (!result.ok) this.errorLog.write(op, result);  // LOADTEST_ERROR без секретов
+    return result;
+  }
+}
+// AuthClient — то же для /connect/token и /revoke/token</code></pre></div>
+</div>
+<ul class="why"><li>У операции нет метода, который пишет метрики, — затенять нечего (D7, D21 закрываются построением).</li><li>Правило зон упрощается: файлы <code>operations/</code> и <code>pages/</code> не импортируют <code>k6/http</code>, <code>k6/metrics</code>, <code>sleep</code>. Это проверка импортов, а не разбор тел методов.</li></ul></div>
+
+<div class="pair"><h3>5. Шаг пользователя: угадывание по requestMap → явная метка</h3>
+<div class="grid2">
+<div><p class="lbl">До — lib/step-map.js</p>
+<pre><code>// для запроса op искать шаги ЦИКЛИЧЕСКИ от курсора,
+// первый шаг, чей requestMap содержит op, — его шаг
+for (let k = 0; k &lt; n; k++) {
+  const i = (current + k) % n;
+  if (map[steps[i]]?.includes(op)) return i;
+}
+// GetSlugInfo есть и в «категории», и в «товаре» —
+// попадает в первый найденный</code></pre></div>
+<div><p class="lbl">После — core/Step.js и страница</p>
+<pre><code>step(name, fn) {
+  this.config.assertStep(this.group, name);    // имя есть в model.groups.G.steps
+  const instance = this.telemetry.beginStep(this.group, name);
+  try { return fn(); }
+  finally { instance.end(); }                  // сумма времени запросов шага
+}
+// requestMap в model.json — декларация; dry-run собирает
+// фактическую карту по меткам и сверяет с ней</code></pre></div>
+</div>
+<ul class="why"><li>Шаг — факт кода: запрос относится к тому шагу, внутри которого он вызван.</li><li><code>requestMap</code> остаётся для плагина (триаж, пороги), но больше не определяет метрику. Это пересмотр §6.1a и D-019 — решение владельца.</li></ul></div>
+
+<div class="pair"><h3>6. Путь пользователя: четыре копии скелета → шаблонный метод</h3>
+<div class="grid2">
+<div><p class="lbl">До — main.js (×4)</p>
+<pre><code>export function Group3(){
+  ctx.groupName = "Group3";
+  beginJourney(ctx, "Group3");
+  try {
+    initialization(ctx);
+    login(ctx);
+    if(ctx.isLogin){                 // иначе тихо ничего
+      clearCart(ctx);
+      selectProductsToOrder(ctx);    // while без лимита
+      checkout(ctx); createOrder(ctx);
+      clearCart(ctx); logout(ctx);
+    }
+  } finally { endJourney(ctx); }
+}</code></pre></div>
+<div><p class="lbl">После — core/Journey.js + journeys/OrderJourney.js</p>
+<pre><code>export class Journey {
+  run() {
+    const s = this.newSession();
+    this.pages(s).home.open();
+    if (!this.pages(s).signIn.submit()) return this.outcome('skipped', 'sign-in');
+    try   { return this.outcome('completed', this.body(this.pages(s))); }
+    catch (e) { return this.outcome('failed', e.kind ?? 'script'); }
+    finally { this.pages(s).signIn.signOut(); }
+  }
+}
+export class OrderJourney extends Journey {
+  body(p) {
+    p.cart.clear();
+    for (let i = 0; p.cart.lines &lt; this.m.cartLineItems; i++) {
+      if (i === this.m.maxBrowseAttempts) return 'cart-not-filled';
+      this.rng.chance(this.m.searchShare) ? p.search.findAndAdd() : p.category.findAndAdd();
+    }
+    p.checkout.complete(); p.checkout.placeOrder();
+  }
+}
+// main.js: export function Group3() { harness.run('Group3'); }</code></pre></div>
+</div>
+<ul class="why"><li>Каждый путь заканчивается записью <code>journey_outcome{group, result, reason}</code>: пропуск больше не невидим (D5, D6, D23).</li><li>Цикл набора корзины ограничен, а выход по лимиту учитывается (D11).</li><li>Новый путь — новый класс и строка в реестре; скелет не копируется.</li></ul></div>
+
+<div class="pair"><h3>7. Методология: константы в коде → model.methodology в хеше</h3>
+<div class="grid2">
+<div><p class="lbl">До — k6.config.js + 26-25 think-time.js</p>
+<pre><code>probability: { openProductPage: 80, addProductToCart: 15, searchMethod: 20 },
+search: { countSearchRequests: 10, … },
+delay: { login: { min: 1, max: 3 }, … },
+// 26-25, scenarios/think-time.js — зона «script»:
+const ADDED = { searchSubmit: { min: 1, max: 2 }, … };</code></pre></div>
+<div><p class="lbl">После — model.json</p>
+<pre><code>"methodology": {
+  "think": { "login": [1,3], "categoryPage": [3,5], "searchSubmit": [1,2], … },
+  "chance": { "openProductPage": 80, "addProductToCart": 15, "searchShare": 20 },
+  "search": { "requestsPerJourney": 10 },
+  "order": { "cartLineItems": 40, "maxBrowseAttempts": 200 },
+  "keywords": ["bolt", "car", …]
+}
+// core/Think.js: think('x') без ключа в methodology — ошибка при старте</code></pre></div>
+</div>
+<ul class="why"><li>Всё, что меняет нагрузку, — в одном месте и в хеше: правка начинает новую линию истории сама (D12, D22).</li><li>Новая пауза — правка <code>model.json</code>, её видит правило зон. Дыра из пункта 9 диагноза закрывается.</li></ul></div>
+
+<div class="pair"><h3>8. Аккаунт и случайность: Math.random → пул и зерно</h3>
+<div class="grid2">
+<div><p class="lbl">До — lib/utils.js</p>
+<pre><code>username: `${prefix}${this.getRandomNumber(from, to)}@${domain}`
+// на каждой итерации случайно: двое VU — одна корзина
+static randomChoice(arr){ … Math.random() … }</code></pre></div>
+<div><p class="lbl">После — core/AccountPool.js, core/Rng.js</p>
+<pre><code>next() {                    // номер VU в группе + шаг по итерациям
+  const i = (this.vuInGroup + this.iteration * this.vusInGroup) % this.size;
+  return this.range.at(i);  // два VU одной группы никогда не совпадают
+}
+// Rng: randomSeed(seed из профиля) — выбор слов, категорий, товаров
+// воспроизводится от прогона к прогону</code></pre></div>
+</div>
+<ul class="why"><li>Нет общих корзин между VU (D8).</li><li>Одинаковое зерно — одинаковая последовательность выборов: разница между прогонами — от продукта, а не от случая.</li></ul></div>
+</div></section>
+
+<!-- GAINS -->
+<section id="gains"><div class="wrap">
+<h2>Что даёт вариант B</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Критерий</th><th>Сейчас</th><th>После</th></tr></thead>
+<tbody>
+<tr><td><b>Корректность</b></td><td>Утечки между итерациями, неверные параметры через ctx, тихие пропуски</td><td>Сессия на итерацию, параметры — аргументы, каждый путь с исходом</td></tr>
+<tr><td><b>ООП</b></td><td>Один базовый класс на всё; объекты-одиночки хранят ответы; <code>Utils</code> — свалка</td><td>Одна ответственность на класс: <code>ApiClient</code>, <code>Session</code>, <code>Telemetry</code>, операция, страница, путь; зависимости через конструктор</td></tr>
+<tr><td><b>Расширяемость</b></td><td>Новая операция: класс + регистрация + поля в ctx + не забыть сброс</td><td>Новая операция: класс в <code>operations/</code> + строка в реестре. Новая страница: класс. Новый путь: класс + строка в <code>journeys/index.js</code></td></tr>
+<tr><td><b>Обслуживание</b></td><td>Чтобы понять запрос, надо проследить всю историю ctx</td><td>Всё нужное видно в сигнатуре; JSDoc + <code>tsc --checkJs</code> ловят опечатки до запуска</td></tr>
+<tr><td><b>Проверяемость</b></td><td>Нужен загрузчик-заглушка k6 и весь граф модулей</td><td>Операции и страницы — обычные классы: <code>parse()</code> проверяется на ответах HAR, страница — на фальшивом <code>ApiClient</code></td></tr>
+<tr><td><b>Безопасность метрик</b></td><td>Запись метрик в зоне спринта, обход затенением</td><td>Метрики только в <code>core/</code>; правило зон — по импортам</td></tr>
+<tr><td><b>Сравнимость</b></td><td>Часть методологии вне хеша; шаги угадываются</td><td>Вся методология в хеше; шаг — факт кода; воспроизводимые выборы</td></tr>
+<tr><td><b>Производительность генератора</b></td><td>Теги <code>__VU</code>/<code>__ITER</code> на каждом запросе, два легаси-Trend с payload в тегах, удалённые импорты</td><td>Теги только <code>name</code>, <code>phase</code>, <code>step</code>, <code>scenario</code>; легаси-метрики убраны; vendor вместо сети</td></tr>
+</tbody></table>
+</div>
+<p style="margin-top:14px"><b>Что сохраняется без изменений:</b> k6 и образ с выводом в Elasticsearch, workflow и его входы, <code>summary.json</code> с ключами <code>op_errors</code>, <code>step_duration</code>, <code>orders_completed</code>, строки <code>LOADTEST_ERROR</code>, <code>run.json</code>, debug-режим. Добавляется метрика <code>journey_outcome</code>.</p>
+</div></section>
+
+<!-- PLUGIN -->
+<section id="plugin" class="alt"><div class="wrap">
+<h2>Что придётся поменять в плагине</h2>
+<p>Плагин 0.5.0 опирается на нынешние пути и имена. Вместе с харнесом меняются:</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Где</th><th>Сейчас</th><th>После</th></tr></thead>
+<tbody>
+<tr><td><code>knowledge/harness-rules.md</code>, <code>branch-rules.mjs</code></td><td>Зоны: <code>requests/</code>, <code>scenarios/</code>, <code>workflows/</code>, разбор <code>conf.delay</code></td><td>Зоны: <code>operations/</code>, <code>graphql/</code>, <code>pages/</code>; <code>model.methodology</code> — <code>critical: load</code>; запрет импортов <code>k6/http</code>, <code>k6/metrics</code>, <code>sleep</code> в зоне спринта. Разбор литерала <code>conf.delay</code> больше не нужен</td></tr>
+<tr><td>Триаж (<code>script-files.mjs</code>, <code>triage.mjs</code>)</td><td>Форма переменных из <code>getVars()</code></td><td>Из <code>variables()</code>; проще, потому что вход — явный объект</td></tr>
+<tr><td>Dry-run</td><td>Заглушки k6, прокси на <code>conf.delay</code>, перехват <code>http.post</code></td><td>Подменяется один <code>ApiClient</code>; паузы проверяет сам <code>Think</code> при старте</td></tr>
+<tr><td>Отчёт и вердикт</td><td>—</td><td>Читают <code>journey_outcome</code>: пропущенные пути видны в отчёте</td></tr>
+</tbody></table>
+</div>
+<div class="q"><b>Найдено попутно в 0.5.0</b>Правило зон помечает новую паузу как <code>critical: load</code> только в <code>conf.delay</code>. Пауза, заданная в коде сценария (как <code>scenarios/think-time.js</code> в 26-25), проходит как <code>script</code>. Если пересборка откладывается, это стоит закрыть отдельной правкой в #802 или сразу после.</div>
+</div></section>
+
+<!-- PLAN -->
+<section id="plan"><div class="wrap">
+<h2>План: каркас, перенос, проверка паритета, одна новая линия</h2>
+<ol class="steps">
+<li><div><b>Каркас в main.</b> <code>core/</code>, <code>LoadConfig</code>, <code>model.methodology</code>, <code>stands/</code>, vendor, закреплённые версии в Dockerfile. Старый скрипт пока работает рядом.</div></li>
+<li><div><b>Перенос операций.</b> 42 класса из <code>requests/</code> в <code>operations/</code>: <code>getVars</code> → <code>variables(input, scope)</code>, <code>extractVariables</code> → <code>parse(data)</code>. Механически; удобно делать агентом с проверкой <code>parse()</code> на ответах HAR 26-25.</div></li>
+<li><div><b>Страницы и пути.</b> <code>pages/</code> по шагам из <code>model.groups.*.steps</code>, <code>journeys/</code> по четырём группам. Сюда же — исправления багов: <code>Logout</code> с токеном, лимит цикла, исходы пути.</div></li>
+<li><div><b>Паритет.</b> Dry-run старого и нового скрипта на одном HAR: последовательность операций по каждой группе должна совпасть, кроме заранее перечисленных намеренных отличий (исправленный slug, снятый токен на главной и т. п.).</div></li>
+<li><div><b>Плагин.</b> Правила зон, триаж, dry-run, отчёт — под новые пути; релиз плагина вместе с харнесом.</div></li>
+<li><div><b>Smoke и новая линия истории.</b> Smoke в debug-индексе, затем первый официальный прогон на новой архитектуре — начало новой линии. Пороги выводятся заново.</div></li>
+</ol>
+</div></section>
+
+<!-- DECIDE -->
+<section id="decide" class="alt"><div class="wrap">
+<h2>Что решить владельцу</h2>
+<div class="q"><b>1. Вариант: B (рекомендую), A или C.</b>B — корень исправлен, движок и контракт прежние.</div>
+<div class="q"><b>2. Типы: JSDoc + <code>tsc --checkJs</code> (рекомендую) или TypeScript.</b>JSDoc не меняет рантайм и инструменты плагина; TypeScript требует проверить образ k6 и перевести инструменты.</div>
+<div class="q"><b>3. Шаг — явная метка в коде, <code>requestMap</code> — декларация.</b>Пересмотр §6.1a и D-019.</div>
+<div class="q"><b>4. Методология в <code>model.json</code> → <code>methodology</code>, в хеше.</b>Паузы, вероятности, число поисков, размер корзины, лимит попыток, слова.</div>
+<div class="q"><b>5. Смысловые имена групп</b> (<code>search</code>, <code>catalog</code>, <code>order</code>, <code>reorder</code>) вместо <code>Group1…4</code>. Линия истории всё равно новая; теги в Grafana станут читаемыми.</div>
+<div class="q"><b>6. Аккаунт по номеру VU и зерно случайности из профиля.</b>Меняет разброс нагрузки по аккаунтам — тоже часть новой линии.</div>
+<div class="q"><b>7. <code>pages/</code> в зоне спринта.</b>Страница — это последовательность вызовов шага; если ветка может её менять, правило зон сверяет фактическую карту шагов из dry-run с <code>requestMap</code>.</div>
+</div></section>
+
+<footer><div class="wrap">Основа: код <code>vc-loadtests</code> — main @ c8cad0b (ветка <code>feat/loadtest-debug-mode</code>) и <code>origin/loadtest/sprint-26-25</code>; ревью харнеса от 9 декабря (дефекты D1–D25); плагин vc-loadtest 0.5.0 (ai-tools#802). Код не менялся, нагрузка не запускалась. Эскизы кода — уровень интерфейсов, не реализация.</div></footer>
+</body>
+</html>

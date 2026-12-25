@@ -107,6 +107,8 @@ Companion to `~/.claude/plans/functional-singing-cosmos.md` (the strategic plan)
 | `qa-plan/` | **B** | E2E scenario catalog — scenarios are C, the planning skill is B. |
 | `qa-seed-data/` | **C** | Storefront data seeding (catalogs, orgs, products). Per-project. |
 | `qa-docs/` | **B** | Documentation method, template and film helper are generic; each ticket document and film is a Tier C artifact. |
+| `qa-docs-site/` | **B** | Gather, page-search, style, screenshot and branch/PR method for the vc-docs site is generic; each docs PR is a Tier C artifact. |
+| `qa-monthly-release-notes/` | **B** | Release window, filtering and post shape are generic; each monthly draft is a Tier C artifact. |
 | `qa-test-mind-map/` | **B** | Behaviour-graph method + schema are generic; each `<name>.mind-map.json` is a Tier C artifact. |
 | `qa-test-data-model/` | **B** | Data-contract method + schema are generic; each data model names Tier C seeders and aliases, by reference only. |
 
@@ -206,7 +208,7 @@ These don't exist yet and must be created to ship the plugin to VC customers:
 | JIRA project key parameterization | `JIRA_PROJECT_KEY` env var; `qa-bug` skill reads it instead of vcst-default. | `skills/qa-bug/` + env |
 | PII / secret scanner | Lints `aliases.json` for real-looking emails/phones; scrubs HAR / screenshots before they land in `reports/`. | **PLANNED — neither script exists yet.** Nearest shipped guard is `td:reconcile`’s secret-hygiene check (fails a bare password literal in a committed CSV) |
 | Distribution decision | Claude Code plugin (agents/skills/commands/knowledge) + npm package (scripts/ci) — confirmed in Phase 2. | `docs/distribution.md` |
-| **Skill→script dependency manifest** | Skills now hard-depend on `scripts/` helpers via `npm run` aliases (`suites:append`, `suites:review`, `metrics:compute`, plus `scripts/lib/axe-runner.ts` imported into snippets). These calls **cross the plugin↔npm-package boundary** — a customer who installs the plugin but not the npm package gets a skill that references a command that doesn't exist. Need: (a) an enumerated list of which `npm run` aliases each skill requires, validated in CI; (b) a graceful-degradation or hard-fail message in each skill when the alias is absent; (c) the `/project-init` step verifies the npm package is present. | `docs/distribution.md` + `skills/project-init/` |
+| **Skill→script dependency manifest** | Skills now hard-depend on `scripts/` helpers via `npm run` aliases (`suites:append`, `suites:review`, `metrics:compute`, plus `scripts/lib/axe-runner.ts` imported into snippets). These calls **cross the plugin↔npm-package boundary** — a customer who installs the plugin but not the npm package gets a skill that references a command that doesn't exist. Need: (a) an enumerated list of which `npm run` aliases each skill requires, validated in CI; (b) a graceful-degradation or hard-fail message in each skill when the alias is absent; (c) the `/project-init` step verifies the npm package is present. | `docs/distribution.md` + `plugins/vc-init/skills/project-init/` |
 | Support runbook | Who answers customer questions, SLA, escalation, upgrade guide. | **NOT PRESENT** — `docs/support-runbook.md` was removed 2026-09-09 as stale; there is no standing runbook |
 | Versioning + changelog policy | Semver for Tier A (breaking changes forbidden post-v1.0), changelog mandatory on each release. | `CHANGELOG.md` + `docs/versioning.md` |
 

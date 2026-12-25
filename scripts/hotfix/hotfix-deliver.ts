@@ -56,18 +56,23 @@
  *      or --probe never returned --probe-expect within the timeout)
  *   2  tool error: task/repo unresolved, missing env coords, GitHub auth/rate-limit
  *
- * Auth: GIT_TOKEN with contents:write + actions:read on vc-deploy-dev, and repo read on the product
- * repo (a PAT with `repo`/`workflow`). Read from the process env, then .env.local, then .env.defaults
- * (first found wins). The /api/platform/modules check needs the env's admin credentials.
+ * Auth: GitHub and Jira reads go through vc-secrets ($VC_RUN — the PAT never enters this process). The one
+ * write (Contents PUT on vc-deploy-dev) goes through `gh` on its own login — the bridge admits reads only.
+ * Without either, GIT_TOKEN (contents:write + actions:read on vc-deploy-dev, repo read on the product repo)
+ * and JIRA_EMAIL + JIRA_API_TOKEN from the process env, then .env.local, then .env.defaults (first found
+ * wins). The /api/platform/modules check needs the env's admin credentials.
  */
 
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, resolve } from 'node:path';
-import { parse as parseDotenv } from 'dotenv';
+import { dirname, resolve } from 'node:path';
 import { getAdminToken, probeLiveModules, type AdminAuth, type ProbeStatus } from '../deploy/lib/live.ts';
 import { platformApiKey } from '../deploy/lib/env.ts';
+import { findEnv, ownEnv, readEnvFile } from '../lib/env-layers.mjs';
+import { applyOperatorSecrets } from '../lib/github-token.js';
+import { NO_CREDENTIAL, canRead, getToken, ghJson as ghRead, ghUser, ghWrite, setToken } from '../deploy/lib/github.ts';
+import { jiraGet, canReadJira } from '../deploy/lib/jira.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -84,7 +89,6 @@ const HEALTH_SLICE_MS = 300_000;
 const DEFAULT_TIMEOUT_S = 1200; // deploy build + cloud rollout + platform restart ~ up to 20 min
 const PRODUCT_REPO_RE = /^vc-module(-x)?-[a-z0-9.-]+$/i;
 const isProductRepo = (n: string) => n === 'vc-platform' || n === 'vc-frontend' || PRODUCT_REPO_RE.test(n);
-const JIRA_BASE = (process.env.JIRA_BASE_URL || 'https://virtocommerce.atlassian.net').replace(/\/$/, '');
 
 // ── types ──────────────────────────────────────────────────────────────────────
 interface SemVer { major: number; minor: number; patch: number; }
@@ -101,56 +105,44 @@ interface EnvResult {
 
 // ── env / token ──────────────────────────────────────────────────────────────
 function loadToken(): string | undefined {
-  // A variable already set is never overwritten, so the file read FIRST wins: .env.local before .env.defaults gives
-  // the documented order (process env, then .env.local, then .env.defaults). The reverse let a default beat a local value.
-  for (const f of ['.env.local', '.env.defaults']) {
-    const p = resolve(REPO_ROOT, f);
-    if (existsSync(p)) { const vars = parseDotenv(readFileSync(p)); for (const [k, v] of Object.entries(vars)) if (!process.env[k]) process.env[k] = v; }
-  }
+  // The operator's own secrets, shared with bundle:check and release:diff (scripts/lib/github-token.ts): the process
+  // environment, then .env.local, then .env.defaults — never a committed .env.<env>'s identity.
+  applyOperatorSecrets(REPO_ROOT, ["GIT_TOKEN", "GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN", "GITHUB_PERSONAL_ACCESS_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_BASE_URL"], null); // no _<ENV> pin: the session's env is not the stand a hotfix delivers to
   // This script performs a WRITE (Contents PUT) to vc-deploy-dev, so prefer the write-scoped classic
   // token (GITHUB_FIX_BUGS_TOKEN — the same PAT /qa-fix uses to push to VirtoCommerce repos) over the
   // read-only GITHUB_TOKEN, which typically lacks contents:write on vc-deploy-dev (→ HTTP 403).
   return process.env.GIT_TOKEN || process.env.GITHUB_FIX_BUGS_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
 }
-let TOKEN: string | undefined;
-function ghHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vc-hotfix-deliver', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}), ...extra };
-}
 
-/** Parse one .env file into a plain object (no process.env mutation). */
-function readEnvFile(path: string): Record<string, string> {
-  return existsSync(path) ? parseDotenv(readFileSync(path)) : {};
-}
 /** Deploy + connection coords for a target env, from `.env.vcptcore_<env>` (+ .env.local secrets). */
 function loadEnvCoords(env: string, passwordOverride?: string): EnvCoords {
   const key = env.replace(/^vcptcore[_-]?/, '').replace(/[^a-z0-9]/gi, '').toLowerCase(); // "stable" | "regression"
-  const file = resolve(REPO_ROOT, `.env.vcptcore_${key}`);
-  if (!existsSync(file)) throw new Error(`No env file for "${env}" (looked for .env.vcptcore_${key}). Known: stable, regression.`);
-  const e = readEnvFile(file);
-  const local = readEnvFile(resolve(REPO_ROOT, '.env.local'));
+  const envName = `vcptcore_${key}`;
+  // The env's own files, as the loader finds them: the root's `.env.<env>`, or its QA_ENV_PATH folder's.
+  const file = findEnv(envName, { root: REPO_ROOT });
+  if (!file) throw new Error(`No env file for "${env}" (looked for .env.${envName}). Known: stable, regression.`);
+  const { vars: merged, credentials: creds } = ownEnv(envName, { root: REPO_ROOT });
+  // As scripts/deploy/lib/env.ts resolveEnvCoords: an env the project root defines takes its coords from the root's file
+  // ONLY — a QA_ENV_PATH folder's override is for that ticket's runs, never for which repo/branch a delivery commits to.
+  const rootVars = readEnvFile(resolve(REPO_ROOT, `.env.${envName}`));
+  const e = rootVars ?? merged;
+  const overridden = rootVars ? ['DEPLOY_REPO', 'DEPLOY_BRANCH', 'DEPLOY_PACKAGES_PATH', 'BACK_URL'].filter((k) => merged[k] !== undefined && merged[k] !== rootVars[k]) : [];
+  if (overridden.length) console.warn(`[hotfix] a QA_ENV_PATH file sets ${overridden.join(', ')} for ${envName}, a project env: ignored — the delivery changes the stand the project's .env.${envName} names.`);
+  const local = readEnvFile(resolve(REPO_ROOT, '.env.local')) ?? {};
   const repoSpec = e.DEPLOY_REPO || '';
   const [deployOwner, deployRepo] = repoSpec.includes('/') ? repoSpec.split('/') : [OWNER, repoSpec];
   if (!deployRepo || !e.DEPLOY_BRANCH || !e.DEPLOY_PACKAGES_PATH) {
     throw new Error(`${file} is missing DEPLOY_REPO/DEPLOY_BRANCH/DEPLOY_PACKAGES_PATH — add the deploy coords (see .env.vcptcore_stable).`);
   }
-  const suffix = key.toUpperCase(); // per-env secret override, e.g. ADMIN_PASSWORD_STABLE
-  // scripts/deploy/lib/env.ts's order: the .env.local pin, then the env's own password file
-  // (.env.playwright.vcptcore_<key>, which this skipped — a machine that keeps env passwords only there
-  // fell through to a guessed password), then the legacy suffix form and the shared fallbacks. No guess:
-  // an empty password skips the sign-in (getAdminToken) instead of a failed attempt against the shared admin.
-  const envName = basename(file).replace(/^\.env\./, ''); // the env's own name, as its file spells it
-  const own = readEnvFile(resolve(REPO_ROOT, `.env.playwright.${envName}`));
-  const password = passwordOverride
-    || local[`ADMIN_PASSWORD_VCPTCORE_${suffix}`]
-    || own.ADMIN_PASSWORD
-    || local[`ADMIN_PASSWORD_${suffix}`]
-    || local.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '';
+  // The env's admin password is the test-account store's (test-accounts.local.json), as scripts/deploy/lib/env.ts
+  // reads it. No guess: an empty password skips the sign-in (getAdminToken) instead of a failed attempt against the shared admin.
+  const password = passwordOverride || creds.ADMIN_PASSWORD || '';
   // The env's read-only service-account key, named and looked up by scripts/deploy/lib/env.ts: used instead of the shared admin.
-  const apiKey = passwordOverride ? '' : platformApiKey(envName, local, own);
+  const apiKey = passwordOverride ? '' : platformApiKey(envName, local);
   const backUrl = (e.BACK_URL || '').replace(/\/$/, '');
   return {
     env: key, file, deployOwner, deployRepo, branch: e.DEPLOY_BRANCH, path: e.DEPLOY_PACKAGES_PATH,
-    backUrl, admin: e.ADMIN || 'admin', password,
+    backUrl, admin: creds.ADMIN || e.ADMIN || 'admin', password,
     ...(apiKey && backUrl ? { apiKey, apiKeyFor: backUrl } : {}),
   };
 }
@@ -165,18 +157,10 @@ const tagOf = (s: SemVer, patch: number) => `${s.major}.${s.minor}.${patch}`;
 const cmpSemVer = (a: SemVer, b: SemVer) => a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 
 // ── GitHub API ───────────────────────────────────────────────────────────────
-async function ghJson(url: string): Promise<any | null> {
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 404) return null;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status}). ${TOKEN ? 'Wait for reset.' : 'Set GIT_TOKEN in .env.local.'}`);
-  if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
-}
+// Reads: scripts/deploy/lib/github.ts — vc-secrets via $VC_RUN, else the env token; null on 404.
+const ghJson = (url: string): Promise<any | null> => ghRead(url);
 async function tagExists(repo: string, tag: string): Promise<boolean> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/tags/${encodeURIComponent(tag)}`, { headers: ghHeaders() });
-  if (res.status === 200) return true;
-  if (res.status === 404) return false;
-  throw new Error(`GitHub API error ${res.status} for tag ${tag} in ${repo}`);
+  return (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/tags/${encodeURIComponent(tag)}`)) !== null;
 }
 async function refContains(repo: string, ref: string, sha: string): Promise<boolean> {
   const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/compare/${encodeURIComponent(ref)}...${encodeURIComponent(sha)}`);
@@ -279,12 +263,10 @@ async function resolveTask(task: string, repoOverride?: string, prOverride?: str
 /** FALLBACK only: when no PR references the task on GitHub, parse the PR link out of the JIRA issue
  * description (same approach as hotfix-precheck.ts's prFromJiraDescription). */
 async function prFromJiraDescription(task: string): Promise<{ repo: string; number: number } | null> {
-  const email = process.env.JIRA_EMAIL, token = process.env.JIRA_API_TOKEN;
-  if (!email || !token) { console.error(`[hotfix-deliver] no GitHub PR found for ${task}; JIRA description fallback needs JIRA_EMAIL + JIRA_API_TOKEN in .env.local`); return null; }
-  const auth = Buffer.from(`${email}:${token}`).toString('base64');
-  const res = await fetch(`${JIRA_BASE}/rest/api/3/issue/${encodeURIComponent(task)}?fields=description`, { headers: { Authorization: `Basic ${auth}`, Accept: 'application/json', 'User-Agent': 'vc-hotfix-deliver' } });
-  if (!res.ok) { console.error(`[hotfix-deliver] JIRA fetch for ${task} failed (HTTP ${res.status})`); return null; }
-  const j = await res.json();
+  if (!canReadJira()) { console.error(`[hotfix-deliver] no GitHub PR found for ${task}; JIRA description fallback needs the Jira token in vc-secrets (/project-init) or JIRA_EMAIL + JIRA_API_TOKEN in .env.local`); return null; }
+  let j: any;
+  try { j = await jiraGet(`/rest/api/3/issue/${encodeURIComponent(task)}?fields=description`); }
+  catch (e: any) { console.error(`[hotfix-deliver] JIRA fetch for ${task} failed (${String(e?.message ?? e).slice(0, 200)})`); return null; }
   // description is ADF (JSON) — the PR href lives in a link mark; stringify + regex finds it.
   const blob = JSON.stringify(j?.fields?.description ?? '');
   const m = /github\.com\/[^/"\\]+\/([a-z0-9._-]+)\/pull\/(\d+)/i.exec(blob);
@@ -292,12 +274,8 @@ async function prFromJiraDescription(task: string): Promise<{ repo: string; numb
 }
 /** FALLBACK title: the JIRA summary (for a clean commit message), if creds are present. */
 async function jiraSummary(task: string): Promise<string | null> {
-  const email = process.env.JIRA_EMAIL, token = process.env.JIRA_API_TOKEN;
-  if (!email || !token) return null;
-  const auth = Buffer.from(`${email}:${token}`).toString('base64');
-  const res = await fetch(`${JIRA_BASE}/rest/api/3/issue/${encodeURIComponent(task)}?fields=summary`, { headers: { Authorization: `Basic ${auth}`, Accept: 'application/json', 'User-Agent': 'vc-hotfix-deliver' } });
-  if (!res.ok) return null;
-  return (await res.json())?.fields?.summary ?? null;
+  if (!canReadJira()) return null;
+  return (await jiraGet(`/rest/api/3/issue/${encodeURIComponent(task)}?fields=summary`))?.fields?.summary ?? null;
 }
 
 // ── deploy manifest (vc-deploy-dev packages.json) ──────────────────────────────
@@ -344,12 +322,10 @@ function countChangedLines(before: string, after: string): number {
 }
 /** Gated write: commit the new manifest to the branch. Returns the commit sha. */
 async function commitManifest(c: EnvCoords, newText: string, sha: string, message: string): Promise<string> {
-  const res = await fetch(`https://api.github.com/repos/${c.deployOwner}/${c.deployRepo}/contents/${c.path.split('/').map(encodeURIComponent).join('/')}`, {
-    method: 'PUT', headers: ghHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ message, content: Buffer.from(newText, 'utf8').toString('base64'), sha, branch: c.branch }),
-  });
-  if (!res.ok) { const b = await res.text().catch(() => ''); throw new Error(`Contents PUT failed (HTTP ${res.status}) on ${c.branch}. ${b.slice(0, 300)}`); }
-  return (await res.json())?.commit?.sha ?? '';
+  const res = await ghWrite('PUT', `repos/${c.deployOwner}/${c.deployRepo}/contents/${c.path.split('/').map(encodeURIComponent).join('/')}`,
+    { message, content: Buffer.from(newText, 'utf8').toString('base64'), sha, branch: c.branch });
+  if (res.status < 200 || res.status >= 300) throw new Error(`Contents PUT failed (HTTP ${res.status}) on ${c.branch}. ${res.text.slice(0, 300)}`);
+  return res.json?.commit?.sha ?? '';
 }
 
 // ── deploy Action poll (match by head_sha of our commit) ───────────────────────
@@ -513,8 +489,9 @@ async function main() {
 
   if (!task || !/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(task)) fail('Usage: npx tsx scripts/hotfix-deliver.ts <TASK-KEY> [--envs=stable,regression] [--dry-run (default) | --apply] [--repo=] [--pr=] [--version=] [--json]');
 
-  TOKEN = loadToken();
-  if (!TOKEN) fail('No GIT_TOKEN — a PAT with contents:write on vc-deploy-dev is required (read .env.local).');
+  setToken(loadToken());
+  if (!canRead()) fail(NO_CREDENTIAL);
+  if (apply && !ghUser() && !getToken()) fail('No GitHub write credential — sign in with `gh auth login` (contents:write on vc-deploy-dev), or set GIT_TOKEN in .env.local.');
   if (apply && !asJson) console.error('[hotfix-deliver] --apply: gated WRITES enabled (one commit per env).');
   else if (!asJson) console.error('[hotfix-deliver] dry-run (read-only) — pass --apply to commit.');
 

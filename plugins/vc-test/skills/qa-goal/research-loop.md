@@ -161,5 +161,7 @@ It prints `{ "path": … }` and exits 0; the text is scrubbed of the project's s
 Per coordinate this run established: the behaviour **matches** an entry you opened ⇒ `mcp__kb__kb_confirm` it; it
 **contradicts** one ⇒ `mcp__kb__kb_dispute` it (a dispute flags, a person decides — never a second entry); **no
 entry** ⇒ `mcp__kb__kb_capture`, anchored on the route or request, never on a label. The base is public: no
-customer's name, host, data or credential, ever. The entry id goes on its finding as `kbRef` through `finding set`.
-No `kb` server ⇒ nothing is written; the verdict's context line says "kb: not written (no kb server)".
+customer's name, host, data or credential, ever. Never asked of the operator: write, then report. The entry id goes on its finding as `kbRef` through `finding set`.
+A write that does not land is never silent: a refusal still standing after its one retry, `disabled`, or no `kb`
+server ⇒ `⚠ kb NOT WRITTEN — <subject> — <reason>`; `queued` with `⚠ NOT PUBLISHED YET` ⇒ `⚠ kb NOT PUBLISHED —
+<subject> — <reason>`. Each line goes on the verdict's context line and in the closing message, where the operator reads it.

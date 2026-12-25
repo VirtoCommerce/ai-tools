@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как устроены vc-loadtest и харнес</title>
+<meta name="claude:search" content="Иллюстрированное объяснение с раскрываемым деревом файлов харнеса, устройства плагина нагрузочного тестирования vc-loadtest и k6-харнеса: где что живёт, как идёт спринтовый цикл обновления скрипта, какие зоны харнеса можно менять и что изменилось в версии 0.5.0. Схемы потоков, карта файлов с цветными зонами, сравнения до и после.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb2c8);
+--sky:#4fb3e8;--skyf:light-dark(#e3f3fc,#12324a);--org:#ff7a1a;--orgf:light-dark(#fff0e4,#3a2414);
+--red:light-dark(#c0322b,#ff6b63);--redf:light-dark(#fde8e7,#3b1716);--line:light-dark(#d5e1ec,#22384f);--card:light-dark(#f5f9fc,#102236)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px);margin-top:.2em}h3{font-size:20px}
+p{max-width:70ch;margin:.4em 0 .9em}
+code{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:var(--card);padding:1px 4px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--sky);color:#10223a;padding:36px 0 28px}
+header p{font-size:18px;color:#10223a}
+header code{background:#ffffff99}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:8px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px;flex:none}
+nav a:hover,nav a:focus-visible{background:var(--skyf);outline:none}
+@media(max-width:900px){nav{position:static}}
+.scroll{overflow-x:auto}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+section.alt{background:var(--card)}
+figure{margin:18px 0}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+.lead{font-size:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+section.alt .box{background:var(--bg)}
+.box h3{margin-bottom:.3em}
+.before{border-top:6px solid var(--mute)}.after{border-top:6px solid var(--sky)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;margin-right:6px;white-space:nowrap}
+.t-s{background:var(--skyf);color:var(--ink)}.t-c{background:var(--orgf);color:var(--ink);box-shadow:inset 0 0 0 1px var(--org)}
+.t-r{background:var(--redf);color:var(--red)}.t-n{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-family:Outfit,Inter,sans-serif;font-weight:600;font-size:15px}
+td:first-child{white-space:normal}
+ul{padding-left:1.2em;margin:.3em 0}li{margin:.25em 0}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.steps li::before{content:counter(s);font:600 18px Outfit,sans-serif;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sky);color:#10223a}
+.steps li.new::before{background:var(--org)}
+.steps b{display:block}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 4px;font-size:14px;color:var(--mute)}
+.big{font:600 40px/1 Outfit,sans-serif;color:var(--org)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:22px}
+.facts div{background:#ffffffcc;border-radius:12px;padding:12px 14px;color:#10223a}
+.facts b{display:block;font:600 26px/1.1 Outfit,sans-serif}
+.tree{font-size:15px;margin-top:10px}
+.tree details{margin-left:22px;border-left:1px solid var(--line);padding-left:12px}
+.tree>details{margin-left:0;border:0;padding:0}
+.tree summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:7px 8px;border-radius:8px;list-style:none;min-height:40px}
+.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"▸";width:14px;color:var(--mute);transition:transform .15s}
+.tree details[open]>summary::before{transform:rotate(90deg)}
+.tree summary:hover,.tree summary:focus-visible{background:var(--skyf);outline:none}
+.nm{font:600 15px/1.3 ui-monospace,Menlo,Consolas,monospace}
+.ds{color:var(--mute);font-size:14px}
+.leaf{margin:2px 0 10px 30px;padding:10px 14px;background:var(--card);border-radius:10px;max-width:90ch}
+.leaf ul{margin:0}
+.cls{margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+table.mini{font-size:14px}table.mini td{padding:6px 8px}
+.k-e{background:#ff7a1a;color:#10223a}.k-c{background:var(--orgf);color:var(--ink)}.k-k{background:#4fb3e8;color:#10223a}.k-f{background:var(--skyf);color:var(--ink)}.k-d{background:var(--card);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+.tbtn{display:flex;gap:8px;margin:12px 0 4px}
+.tbtn button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tbtn button:hover,.tbtn button:focus-visible{background:var(--skyf);outline:2px solid var(--sky)}
+@media(prefers-reduced-motion:reduce){.tree summary::before{transition:none}}
+footer{padding:28px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header>
+<div class="wrap">
+<h1>Плагин готовит скрипт и запускает прогон, харнес нагружает стенд</h1>
+<p>Устройство vc-loadtest 0.5.0 и k6-харнеса из репозитория <code>vc-loadtests</code>, по слоям: где что живёт, как проходит один спринт, что ветка спринта может менять. Сравнения «до/после» показывают, что изменила версия 0.5.0.</p>
+<div class="facts">
+<div><b>2 репозитория</b>ai-tools — плагин, vc-loadtests — харнес</div>
+<div><b>1 PR на спринт</b>скрипт, конфигурация и отчёт вместе</div>
+<div><b>0 секретов у агента</b>токены и пароли живут только в мосту vc-init</div>
+<div><b>1 официальный прогон</b>все остальные идут в индекс <code>debug__</code></div>
+</div>
+</div>
+</header>
+
+<nav aria-label="Разделы"><div class="scroll">
+<a href="#overview">Общая картина</a><a href="#harness">Харнес</a><a href="#tree">Дерево</a><a href="#ci">Прогон в CI</a><a href="#plugin">Плагин</a><a href="#cycle">Цикл спринта</a><a href="#zones">Зоны</a><a href="#debug">Debug</a><a href="#diff">До и после</a>
+</div></nav>
+
+<!-- 1. OVERVIEW -->
+<section id="overview">
+<div class="wrap">
+<h2>Три места: машина оператора, GitHub и CI-раннер</h2>
+<p class="lead">Плагин работает на машине оператора и сам ничего не нагружает. Он меняет файлы харнеса в ветке спринта, пушит их и запускает workflow. Нагружает стенд k6 в CI. Все токены и пароли лежат в мосту vc-init; агент видит только результат.</p>
+<figure>
+<svg viewBox="0 0 1000 530" role="img" aria-label="Схема: плагин на машине оператора через мост vc-init пушит ветку спринта и запускает workflow в GitHub; CI-раннер запускает k6 против стенда, пишет метрики в Elasticsearch и отдаёт артефакт обратно плагину">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="a1o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<!-- operator -->
+<rect x="20" y="30" width="300" height="400" rx="14" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<text x="36" y="56" font-weight="600" font-size="15">Машина оператора</text>
+<rect x="40" y="72" width="260" height="96" rx="10" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="54" y="96" font-weight="600">Claude Code + vc-loadtest</text>
+<text x="54" y="118">/loadtest-init · /loadtest-script</text>
+<text x="54" y="136">/loadtest-run · /loadtest</text>
+<text x="54" y="156" fill-opacity=".7">scripts/*.mjs — вся логика</text>
+<rect x="40" y="184" width="260" height="62" rx="10" fill="none" stroke="currentColor" stroke-opacity=".5"/>
+<text x="54" y="208" font-weight="600">Браузер playwright-chrome</text>
+<text x="54" y="228" fill-opacity=".7">проходы по витрине → HAR</text>
+<rect x="40" y="262" width="260" height="70" rx="10" fill="#ff7a1a" fill-opacity=".14" stroke="#ff7a1a" stroke-width="2"/>
+<text x="54" y="286" font-weight="600">Мост vc-init ($VC_RUN)</text>
+<text x="54" y="306">git · gh · dispatch · whoami</text>
+<text x="54" y="323" fill-opacity=".7">секрет не выходит наружу</text>
+<rect x="40" y="350" width="260" height="62" rx="10" fill="none" stroke="currentColor" stroke-opacity=".5"/>
+<text x="54" y="374" font-weight="600">vc-secrets</text>
+<text x="54" y="394" fill-opacity=".7">хранилище ОС: PAT, пароли стенда</text>
+<line x1="170" y1="168" x2="170" y2="262" stroke="currentColor" stroke-dasharray="3 3" marker-end="url(#a1)" stroke-opacity=".7"/>
+<line x1="170" y1="350" x2="170" y2="334" stroke="currentColor" marker-end="url(#a1)" stroke-opacity=".7"/>
+<text x="178" y="345" font-size="11" fill-opacity=".7">выдаёт секрет</text>
+<!-- github -->
+<rect x="370" y="30" width="260" height="290" rx="14" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<text x="386" y="56" font-weight="600" font-size="15">GitHub: vc-loadtests</text>
+<rect x="390" y="72" width="220" height="44" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="404" y="99" font-weight="600">main</text><text x="446" y="99" fill-opacity=".7">ветка по умолчанию</text>
+<rect x="390" y="160" width="220" height="44" rx="10" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="404" y="187" font-weight="600">loadtest/sprint-NN-NN</text>
+<line x1="500" y1="160" x2="500" y2="118" stroke="currentColor" marker-end="url(#a1)"/>
+<text x="508" y="143" font-size="12">1 PR · мержит владелец</text>
+<rect x="390" y="236" width="220" height="62" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="404" y="260" font-weight="600">workflow main.yml</text>
+<text x="404" y="280" fill-opacity=".7">«Load test», 1 прогон за раз</text>
+<!-- CI -->
+<rect x="680" y="30" width="300" height="300" rx="14" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<text x="696" y="56" font-weight="600" font-size="15">CI-раннер (GitHub Actions)</text>
+<rect x="700" y="72" width="260" height="60" rx="10" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="714" y="96" font-weight="600">k6 в Docker</text>
+<text x="714" y="116" fill-opacity=".7">main.js с кодом ветки</text>
+<rect x="700" y="164" width="260" height="66" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="714" y="188" font-weight="600">Elasticsearch</text>
+<text x="714" y="207">индекс прогона + статистика</text>
+<text x="714" y="223" fill="#ff7a1a" font-weight="600">debug__… — без статистики</text>
+<rect x="700" y="252" width="260" height="60" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="714" y="276" font-weight="600">Артефакт loadtest-&lt;runId&gt;</text>
+<text x="714" y="296" fill-opacity=".7">run.json · summary.json · report.html</text>
+<line x1="830" y1="132" x2="830" y2="162" stroke="currentColor" marker-end="url(#a1)"/>
+<text x="838" y="151" font-size="12">метрики</text>
+<!-- stand -->
+<rect x="370" y="440" width="610" height="66" rx="14" fill="#4fb3e8" fill-opacity=".3" stroke="#4fb3e8" stroke-width="2"/>
+<text x="390" y="468" font-weight="600" font-size="15">Стенд vcptcore-loadtest</text>
+<text x="390" y="490" fill-opacity=".8">витрина + GraphQL xAPI + платформа</text>
+<!-- arrows -->
+<path d="M300 286 C340 286 350 182 388 182" fill="none" stroke="#ff7a1a" stroke-width="2" marker-end="url(#a1o)"/>
+<text x="322" y="226" font-size="12" fill="#ff7a1a" font-weight="600">push, PR</text>
+<path d="M300 306 C350 306 350 268 388 268" fill="none" stroke="#ff7a1a" stroke-width="2" marker-end="url(#a1o)"/>
+<text x="318" y="262" font-size="12" fill="#ff7a1a" font-weight="600">dispatch</text>
+<path d="M610 266 C650 266 660 102 698 102" fill="none" stroke="currentColor" marker-end="url(#a1)"/>
+<text x="634" y="188" font-size="12">запуск</text>
+<line x1="890" y1="330" x2="890" y2="438" stroke="currentColor" stroke-width="2" marker-end="url(#a1)"/>
+<text x="898" y="390" font-size="12" font-weight="600">нагрузка k6</text>
+<path d="M300 215 H345 V470 H368" fill="none" stroke="currentColor" stroke-dasharray="5 4" marker-end="url(#a1)"/>
+<text x="232" y="455" font-size="12" text-anchor="end">проход по витрине,</text><text x="232" y="471" font-size="12" text-anchor="end">запись HAR</text>
+<path d="M700 300 H655 V360 H320" fill="none" stroke="currentColor" marker-end="url(#a1)"/>
+<text x="480" y="352" font-size="12">артефакт и лог (через мост)</text>
+</g>
+</svg>
+<figcaption>Оранжевые стрелки идут через мост vc-init: токен GitHub есть только внутри него, и мост разрешает только закреплённые при /loadtest-init действия — этот репозиторий, этот workflow, ветки <code>main</code> и <code>loadtest/sprint-NN-NN</code>, хост этого стенда.</figcaption>
+</figure>
+</div>
+</section>
+
+<!-- 2. HARNESS -->
+<section id="harness" class="alt">
+<div class="wrap">
+<h2>Харнес: k6-скрипт из четырёх слоёв и две конфигурации</h2>
+<p class="lead">Всё лежит в <code>K6_Platform/load-tests/</code>. <code>main.js</code> объявляет группы виртуальных пользователей. Каждая группа — это путь пользователя по сценариям, сценарий шлёт запросы, запрос берёт GraphQL-документ. Сколько пользователей, с какими паузами и порогами — решают две конфигурации сбоку.</p>
+<figure>
+<svg viewBox="0 0 1000 470" role="img" aria-label="Слои харнеса: main.js с группами вызывает scenarios и workflows, они вызывают requests, requests берут документы из graphql; k6.config.js и model.json задают нагрузку, пороги и карту шагов; lib считает step_duration и modelVersion">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<!-- call chain -->
+<rect x="20" y="20" width="560" height="78" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="36" y="46" font-weight="600" font-size="15">main.js</text>
+<text x="36" y="68">Group1 поиск · Group2 каталог · Group3 заказ · …</text>
+<text x="36" y="87" fill-opacity=".7">initialization → login → действия → logout</text>
+<rect x="20" y="130" width="560" height="78" rx="12" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="36" y="156" font-weight="600" font-size="15">scenarios/ и workflows/</text>
+<text x="36" y="178">auth/login.js · catalog/search.js · cart/checkout.js · orders/create-order.js</text>
+<text x="36" y="197" fill-opacity=".7">что делает пользователь, в каком порядке, с какими паузами</text>
+<rect x="20" y="240" width="560" height="78" rx="12" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="36" y="266" font-weight="600" font-size="15">requests/*.js</text>
+<text x="36" y="288">GetProduct.js · AddItem.js · CreateOrderFromCart.js · _Init.js</text>
+<text x="36" y="307" fill-opacity=".7">getVars() — переменные запроса; check() — проверка ответа</text>
+<rect x="20" y="350" width="560" height="78" rx="12" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/>
+<text x="36" y="376" font-weight="600" font-size="15">graphql/*.graphql</text>
+<text x="36" y="398">тексты операций — те же, что шлёт витрина</text>
+<text x="36" y="417" fill-opacity=".7">POST ${conf.env.X}/graphql на стенд</text>
+<line x1="300" y1="98" x2="300" y2="128" stroke="currentColor" marker-end="url(#a2)"/><text x="310" y="118" font-size="12">вызывает</text>
+<line x1="300" y1="208" x2="300" y2="238" stroke="currentColor" marker-end="url(#a2)"/><text x="310" y="228" font-size="12">шлёт</text>
+<line x1="300" y1="318" x2="300" y2="348" stroke="currentColor" marker-end="url(#a2)"/><text x="310" y="338" font-size="12">берёт текст</text>
+<!-- config -->
+<rect x="640" y="20" width="340" height="132" rx="12" fill="#ff7a1a" fill-opacity=".12" stroke="#ff7a1a"/>
+<text x="656" y="46" font-weight="600" font-size="15">k6.config.js</text>
+<text x="656" y="68">conf.delay — паузы пользователя</text>
+<text x="656" y="87">conf.probability, search, order</text>
+<text x="656" y="106">scenarios(), thresholds(), factor()</text>
+<text x="656" y="125">conf.env — адреса, conf.headers</text>
+<text x="656" y="142" fill-opacity=".7">→ options для k6</text>
+<rect x="640" y="172" width="340" height="150" rx="12" fill="#ff7a1a" fill-opacity=".12" stroke="#ff7a1a"/>
+<text x="656" y="198" font-weight="600" font-size="15">model.json</text>
+<text x="656" y="220">groups.G.steps — шаги пути</text>
+<text x="656" y="239">groups.G.requestMap — операция → шаг</text>
+<text x="656" y="258">profiles — smoke, sprint-closed, …</text>
+<text x="656" y="277">thresholds — пороги на операцию</text>
+<text x="656" y="296">accounts, verdict, environment</text>
+<text x="656" y="314" fill-opacity=".7">схема v1, читает и плагин</text>
+<rect x="640" y="342" width="340" height="86" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="656" y="368" font-weight="600" font-size="15">lib/</text>
+<text x="656" y="390">steps.js + step-map.js → step_duration</text>
+<text x="656" y="409">model.js → modelVersion (sha256, 8 зн.)</text>
+<line x1="638" y1="80" x2="582" y2="60" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+<line x1="638" y1="240" x2="582" y2="170" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+<text x="590" y="216" font-size="11" fill-opacity=".8">паузы</text>
+<line x1="638" y1="380" x2="582" y2="290" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+<text x="586" y="350" font-size="11" fill-opacity=".8">время шага</text>
+</g>
+</svg>
+<figcaption>Голубым отмечен «скрипт»: его меняют вслед за витриной. Оранжевым — конфигурации: от них зависят нагрузка, пороги и сравнимость прогонов. <code>modelVersion</code> — короткий хеш model.json; при его смене в истории начинается новая линия, и прошлые прогоны с новыми не сравниваются.</figcaption>
+</figure>
+<div class="grid3">
+<div class="box"><h3>Время шага</h3><p>Каждый запрос через <code>requestMap</code> относится к шагу пути, например «Поиск» или «Корзина». <code>step_duration</code> — это сумма времени запросов одного экземпляра шага. Поэтому неверная карта шагов искажает отчёт, хотя k6 ничего не замечает.</p></div>
+<div class="box"><h3>Пороги</h3><p>В <code>main.js</code> каждая операция получает порог, который не может упасть: так в итоге видна разбивка по операциям. Настоящие пороги задаёт <code>model.json</code> → <code>thresholds</code> профиля.</p></div>
+<div class="box"><h3>Пароль пула</h3><p>Нагрузочные аккаунты входят с <code>__ENV.LOADTEST_ACCOUNT_PASSWORD</code>. В CI это секрет репозитория; скрипт видит его только как переменную окружения контейнера.</p></div>
+</div>
+</div>
+</section>
+
+<!-- 2b. TREE -->
+<section id="tree">
+<div class="wrap">
+<h2>Дерево харнеса: где файл запуска, конфиг, запросы и классы</h2>
+<p class="lead">Нажмите на папку или файл, чтобы раскрыть. Метка справа — роль файла, цветная метка — что ветка спринта может с ним делать (зоны описаны <a href="#zones">ниже</a>).</p>
+<div class="key"><span><span class="tag k-e">запуск</span>точка входа k6</span><span><span class="tag k-c">конфиг</span>настройки нагрузки</span><span><span class="tag k-k">класс</span>JS-класс</span><span><span class="tag k-f">функции</span>набор функций</span><span><span class="tag k-d">данные</span>не код</span></div>
+<div class="tbtn"><button type="button" id="tOpen">Развернуть всё</button><button type="button" id="tClose">Свернуть всё</button></div>
+<div class="tree" id="tree-root">
+<details open><summary><span class="nm">vc-loadtests/</span><span class="ds">репозиторий харнеса</span></summary>
+ <details><summary><span class="nm">.github/workflows/main.yml</span><span class="tag k-c">CI</span><span class="tag t-r">refused</span><span class="ds">workflow «Load test»</span></summary>
+  <div class="leaf">Запускается плагином через <code>workflow_dispatch</code> с параметрами <code>profile</code>, <code>runId</code>, <code>thresholdFactor</code>, <code>debugMode</code>. Один прогон на стенде за раз (<code>concurrency</code>). Девять шагов — в разделе <a href="#ci">«Прогон в CI»</a>.</div></details>
+ <details open><summary><span class="nm">K6_Platform/</span><span class="ds">всё, что нужно для прогона</span></summary>
+  <details><summary><span class="nm">Dockerfile.k6</span><span class="tag k-c">инфра</span><span class="tag t-r">refused</span><span class="ds">сборка k6 с выводом в Elasticsearch</span></summary>
+   <div class="leaf">Собирает k6 через xk6 с расширением <code>xk6-output-elasticsearch</code>. В CI используется готовый tar-образ, а не сборка.</div></details>
+  <details><summary><span class="nm">docker-compose.yml</span><span class="tag k-c">инфра</span><span class="tag t-r">refused</span><span class="ds">сервис k6</span></summary>
+   <div class="leaf">Монтирует <code>load-tests/</code> в <code>/load-tests</code> и папку результатов в <code>/results</code>. Пароль пула <code>LOADTEST_ACCOUNT_PASSWORD</code> и пароль Elasticsearch передаются через окружение контейнера, никогда не через командную строку.</div></details>
+  <details><summary><span class="nm">pipeline/</span><span class="tag k-c">инфра</span><span class="tag t-r">refused</span><span class="ds">скрипты шагов workflow</span></summary>
+   <div class="leaf"><ul>
+   <li><code>get-installed-version.ps1</code> — спрашивает у стенда версии модулей и задаёт имя индекса Elasticsearch; для debug-прогона оно начинается с <code>debug__</code>.</li>
+   <li><code>create-statistics-index.ps1</code> — индекс статистики; для debug-прогона не запускается.</li>
+   <li><code>write-run-json.mjs</code> — пишет <code>run.json</code>: sha, профиль, версии, код выхода k6, <code>debug</code>.</li></ul></div></details>
+  <details><summary><span class="nm">results/</span><span class="tag k-d">вывод</span><span class="ds">не в git</span></summary>
+   <div class="leaf">Сюда k6 пишет <code>summary.json</code> и <code>report.html</code>, а workflow — <code>run.json</code>. Все три уходят в артефакт <code>loadtest-&lt;runId&gt;</code>.</div></details>
+  <details open><summary><span class="nm">load-tests/</span><span class="ds">сам k6-скрипт</span></summary>
+
+   <details><summary><span class="nm">main.js</span><span class="tag k-e">запуск</span><span class="tag t-r">refused</span><span class="ds">точка входа: <code>k6 run main.js</code></span></summary>
+    <div class="leaf">
+    <ul>
+    <li><code>options</code> — берёт <code>conf.options</code> из k6.config.js и добавляет пороги по каждой операции и каждому шагу.</li>
+    <li><code>ctx</code> — общий контекст пользователя: адреса, заголовки, все объекты запросов из <code>InitRequests()</code>, найденные по пути товары и корзина.</li>
+    <li><code>Group1()</code> — поиск товаров, <code>Group2()</code> — каталог, <code>Group3()</code> — заказ, <code>Group4()</code> — повторный заказ. Каждая группа — это сценарий k6 (группа виртуальных пользователей): <code>beginJourney</code> → initialization → login → действия → logout → <code>endJourney</code>.</li>
+    <li><code>handleSummary()</code> — пишет <code>summary.json</code> с разбивкой по операциям и шагам.</li>
+    </ul></div></details>
+
+   <details><summary><span class="nm">k6.config.js</span><span class="tag k-c">конфиг</span><span class="tag t-c">частично</span><span class="ds">настройки нагрузки, собранные из model.json</span></summary>
+    <div class="leaf"><table class="mini"><tbody>
+    <tr><td><code>model</code>, <code>profile</code>, <code>versions</code></td><td>читает model.json, выбирает профиль из <code>__ENV.PROFILE</code>, считает <code>modelVersion</code></td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>scenarios()</code>, <code>thresholds()</code>, <code>factor()</code>, <code>phases</code></td><td>сколько пользователей в каждой группе, разгон и плато, пороги профиля</td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>conf.env</code></td><td>адрес витрины, магазин, язык, валюта, каталог — из <code>model.environment</code></td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>conf.probability</code>, <code>conf.search</code>, <code>conf.order</code></td><td>вероятность открыть товар или добавить в корзину, число поисков, размер корзины</td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>conf.delay</code></td><td>паузы пользователя между действиями</td><td><span class="tag t-c">только новая</span></td></tr>
+    <tr><td><code>conf.headers</code>, <code>conf.logValidationErrors</code></td><td>заголовки запросов; операции, у которых логируются ошибки валидации корзины</td><td><span class="tag t-s">script</span></td></tr>
+    </tbody></table></div></details>
+
+   <details><summary><span class="nm">model.json</span><span class="tag k-d">данные</span><span class="tag t-c">частично</span><span class="ds">модель нагрузки; её читают и k6, и плагин</span></summary>
+    <div class="leaf"><table class="mini"><tbody>
+    <tr><td><code>groups.G.share</code>, <code>accounts</code>, <code>orders</code></td><td>доля пользователей группы, её пул аккаунтов, заказы</td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>groups.G.steps</code></td><td>шаги пути пользователя: «Вход», «Поиск», «Корзина»…</td><td><span class="tag t-c">comparability</span></td></tr>
+    <tr><td><code>groups.G.requestMap</code></td><td>какая операция к какому шагу относится</td><td><span class="tag t-c">comparability</span></td></tr>
+    <tr><td><code>profiles</code></td><td><code>smoke</code> (<code>debug: true</code>), <code>sprint-closed</code> и другие: пользователи, разгон, плато</td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>thresholds.P.operations</code></td><td>пороги на операцию</td><td><span class="tag t-c">только перенос</span></td></tr>
+    <tr><td><code>thresholds.P.overall</code>, <code>verdict</code></td><td>общие пороги и правила вердикта</td><td><span class="tag t-r">refused</span></td></tr>
+    <tr><td><code>environment</code>, <code>data</code>, <code>sprint</code></td><td>стенд, данные (размер корзины), профиль текущего спринта</td><td><span class="tag t-r">refused</span></td></tr>
+    </tbody></table></div></details>
+
+   <details><summary><span class="nm">scenarios/</span><span class="tag k-f">функции</span><span class="tag t-s">script</span><span class="ds">действия пользователя</span></summary>
+    <div class="leaf">Каждая функция получает <code>ctx</code>, вызывает нужные запросы из <code>ctx.requests</code> и делает паузы через <code>Utils.sleep(conf.delay…)</code>.</div>
+    <details><summary><span class="nm">auth/</span><span class="ds">вход и выход</span></summary>
+     <div class="leaf"><ul><li><code>initialization.js</code> → <code>initialization(ctx)</code> — первая загрузка витрины: магазин, пользователь, оформление, меню, корзина, главная страница.</li><li><code>login.js</code> → <code>login(ctx)</code> — аккаунт из пула, токен, <code>ctx.isLogin</code>.</li><li><code>logout.js</code> → <code>logout(ctx)</code>.</li></ul></div></details>
+    <details><summary><span class="nm">catalog/</span><span class="ds">поиск, категории, товар</span></summary>
+     <div class="leaf"><ul><li><code>search.js</code> → <code>browseCatalogBySearch(ctx)</code>.</li><li><code>categories.js</code> → <code>browseCatalogByCategory(ctx)</code>, <code>categoryPage(ctx)</code>.</li><li><code>products.js</code> → <code>productPage(ctx)</code>.</li></ul></div></details>
+    <details><summary><span class="nm">cart/</span><span class="ds">корзина и оформление</span></summary>
+     <div class="leaf"><ul><li><code>add-items.js</code> → <code>addToCart(ctx)</code>, <code>clearCart(ctx)</code>.</li><li><code>checkout.js</code> → <code>checkout(ctx)</code> — доставка, оплата, адреса.</li></ul></div></details>
+    <details><summary><span class="nm">orders/</span><span class="ds">заказы</span></summary>
+     <div class="leaf"><ul><li><code>create-order.js</code> → <code>createOrder(ctx)</code>.</li><li><code>reorder.js</code> → <code>reorder(ctx)</code>.</li></ul></div></details>
+   </details>
+
+   <details><summary><span class="nm">workflows/</span><span class="tag k-f">функции</span><span class="tag t-s">script</span><span class="ds">составные пути</span></summary>
+    <div class="leaf"><code>browse-and-buy.js</code> → <code>selectProductsToOrder(ctx)</code> — набирает корзину нужного размера; каждый раз выбирает поиск или каталог с вероятностью <code>conf.probability.searchMethod</code>. Используется группой «Заказ».</div></details>
+
+   <details><summary><span class="nm">requests/</span><span class="tag k-k">классы</span><span class="tag t-s">script</span><span class="ds">44 файла: по классу на операцию</span></summary>
+    <details><summary><span class="nm">_ParentRequest.js</span><span class="tag k-k">класс Request</span><span class="ds">базовый класс всех запросов</span></summary>
+     <div class="leaf">
+     <pre class="cls">class Request
+  constructor(operationName, subName = "", method = "gql")
+  request(ctx)          // POST ${conf.env.DomenName}/graphql, затем assertions → record → extractVariables
+  getVars(ctx)          // ← переопределяет каждый запрос: переменные GraphQL
+  getRequestPayload(ctx)
+  assertions(ctx)       // check(): статус 200, нет ошибок GraphQL
+  extractVariables(ctx) // ← переопределяет запрос: кладёт данные ответа в ctx
+  record(ctx)           // op_errors + время в step_duration (trackStep)
+  logError(ctx, kind)   // строка LOADTEST_ERROR {json} в лог
+  loadQuery()           // читает graphql/&lt;operationName&gt;.graphql
+  getFullOperationName() // "AddOrUpdateCartShipment_Init"</pre></div></details>
+    <details><summary><span class="nm">_Init.js</span><span class="tag k-f">InitRequests()</span><span class="ds">создаёт по одному объекту на каждый запрос</span></summary>
+     <div class="leaf">Возвращает объект <code>{ getStore: new GetStore(), getMe: new GetMe(), token: new Token(), … }</code>, который <code>main.js</code> кладёт в <code>ctx.requests</code>. Из этого же списка строятся пороги по операциям, поэтому новый запрос нужно добавить сюда.</div></details>
+    <details><summary><span class="nm">Вход и пользователь</span><span class="ds">3 класса</span></summary>
+     <div class="leaf"><code>Token</code> и <code>Logout</code> — не GraphQL (<code>method = "http"</code>), у них свой <code>request()</code>. <code>GetMe</code> — текущий пользователь.</div></details>
+    <details><summary><span class="nm">Магазин и навигация</span><span class="ds">6 классов</span></summary>
+     <div class="leaf"><code>GetStore</code>, <code>GetMenu</code>, <code>GetPage</code>, <code>GetSlugInfo</code>, <code>WhiteLabelingSettings</code>, <code>GetPushMessages</code></div></details>
+    <details><summary><span class="nm">Каталог и поиск</span><span class="ds">15 классов</span></summary>
+     <div class="leaf"><code>SearchProducts</code>, <code>SearchProducts_Variation</code>, <code>GetSearchResults</code>, <code>GetSearchHistory</code>, <code>SaveSearchQuery</code>, <code>Categories</code>, <code>GetCategory</code>, <code>GetProduct</code>, <code>GetProductConfigurations</code>, <code>GetProductRecommendations</code>, <code>GetCustomerReviews</code>, <code>CanLeaveFeedback</code>, <code>GetRecentlyBrowsed</code>, <code>PushHistoricalEvent</code>, <code>GetSuppliers</code></div></details>
+    <details><summary><span class="nm">Корзина</span><span class="ds">14 классов</span></summary>
+     <div class="leaf"><code>GetShortCart</code>, <code>GetFullCart</code>, <code>AddItem</code>, <code>ClearCart</code>, <code>CreateConfiguredLineItem</code>, <code>GetSavedForLater</code>; <code>AddOrUpdateCartShipment</code> и <code>AddOrUpdateCartPayment</code> — каждый с тремя вариантами <code>_Init</code>, <code>_UpdateAddress</code>, <code>_UpdateMethod</code>: один GraphQL-документ, разные переменные и <code>subName</code>.</div></details>
+    <details><summary><span class="nm">Заказы</span><span class="ds">4 класса</span></summary>
+     <div class="leaf"><code>CreateOrderFromCart</code>, <code>GetOrders</code>, <code>GetFullOrder</code>, <code>GetOrganizationAddresses</code></div></details>
+    <details><summary><span class="nm">Как выглядит один запрос</span><span class="ds">пример: GetProduct.js</span></summary>
+     <div class="leaf"><pre class="cls">export class GetProduct extends Request {
+  constructor() { super('GetProduct') }        // → graphql/GetProduct.graphql
+  getVars(ctx) {                               // переменные из ctx и conf.env
+    return { storeId: ctx.conf.env.StoreId, id: ctx.selectedItem.id, … }
+  }
+  extractVariables(ctx) {                      // ответ → ctx для следующих шагов
+    ctx.outline = …; ctx.hasVariations = …; ctx.isConfigurable = …
+  }
+}</pre></div></details>
+   </details>
+
+   <details><summary><span class="nm">graphql/</span><span class="tag k-d">документы</span><span class="tag t-s">script</span><span class="ds">32 файла .graphql</span></summary>
+    <div class="leaf">Тексты операций, такие же, как шлёт витрина: <code>GetProduct.graphql</code>, <code>AddItem.graphql</code>, <code>CreateOrderFromCart.graphql</code>… Имя файла = <code>operationName</code> класса. Документов меньше, чем классов: варианты <code>_Init</code>/<code>_Update*</code> делят один документ, у <code>Token</code> и <code>Logout</code> документа нет.</div></details>
+
+   <details><summary><span class="nm">lib/</span><span class="tag k-f">функции</span><span class="tag t-c">частично</span><span class="ds">общие модули</span></summary>
+    <details><summary><span class="nm">utils.js</span><span class="tag k-k">класс Utils</span><span class="tag t-s">script</span><span class="ds">статические помощники</span></summary>
+     <div class="leaf"><code>sleep(min, max)</code> <span class="tag t-c">load</span>, <code>getCredentials()</code> <span class="tag t-c">security</span>, <code>getRandomNumber</code>, <code>randomChoice</code>, <code>randomProbability</code>, <code>getKeywords</code>, <code>getItemsToReorder</code>, <code>getThreadsFromPerc</code>, <code>generateSuppliersFilter</code>, <code>debugLog</code>, <code>errorLog</code>.</div></details>
+    <details><summary><span class="nm">model.js</span><span class="tag t-r">refused</span><span class="ds">схема и хеш model.json</span></summary>
+     <div class="leaf"><code>validateModel</code>, <code>resolveProfileName</code>, <code>canonical</code> (для <code>modelVersion</code>), <code>durationMs</code>. Его же вызывают workflow и плагин, поэтому хеш у всех один.</div></details>
+    <details><summary><span class="nm">steps.js</span><span class="tag t-r">refused</span><span class="ds">метрика step_duration</span></summary>
+     <div class="leaf"><code>beginJourney</code>, <code>trackStep</code>, <code>endJourney</code>: время одного экземпляра шага — сумма времени его запросов.</div></details>
+    <details><summary><span class="nm">step-map.js</span><span class="tag t-r">refused</span><span class="ds">операция → шаг</span></summary>
+     <div class="leaf"><code>nextStepIndex</code> — к какому шагу отнести запрос по <code>requestMap</code>; <code>stepThresholds</code> — пороги по шагам для разбивки.</div></details>
+    <details><summary><span class="nm">metrics.js</span><span class="tag t-r">refused</span><span class="ds">свои метрики k6</span></summary>
+     <div class="leaf"><code>op_errors</code> (доля ошибок по операции), <code>orders_completed</code>, <code>phase()</code> — разгон или плато.</div></details>
+   </details>
+
+   <details><summary><span class="nm">reports/NN-NN/</span><span class="tag k-d">отчёт</span><span class="ds">появляется на ветке спринта</span></summary>
+    <div class="leaf"><code>decisions.json</code> — журнал спринта: каждое отличие, находка, правка и попытки smoke. <code>script-update.html</code> — цветная страница до/после для владельца. Код сюда класть нельзя.</div></details>
+  </details>
+ </details>
+</details>
+</div>
+</div>
+</section>
+
+<!-- 3. CI -->
+<section id="ci">
+<div class="wrap">
+<h2>Прогон в CI: девять шагов workflow, а результат — три файла</h2>
+<p>Плагин запускает <code>main.yml</code> с параметрами <code>profile</code>, <code>runId</code>, <code>thresholdFactor</code> (только для smoke) и <code>debugMode</code>. Дальше всё делает GitHub Actions.</p>
+<ol class="steps">
+<li><div><b>Проверить параметры и выбрать профиль</b>Профиль ищется в <code>model.json</code> через <code>lib/model.js</code>. Debug = параметр <code>debugMode</code> или флаг <code>debug: true</code> у профиля.</div></li>
+<li><div><b>Имя индекса Elasticsearch</b><code>get-installed-version.ps1</code> спрашивает у стенда версии модулей. Для debug-прогона имя индекса начинается с <code>debug__</code>.</div></li>
+<li><div><b>Образ k6</b>Скачивается tar с k6 и расширением Elasticsearch, его sha256 и версия k6 попадают в run.json.</div></li>
+<li><div><b>Запуск k6</b><code>docker compose run k6 run main.js</code>. Пароли передаются через окружение контейнера, не через командную строку. Код 99 означает, что пороги нарушены: это результат, а не сбой.</div></li>
+<li><div><b>Индекс статистики</b>Только для не-debug прогона. Debug-прогон никогда не попадает в общую статистику.</div></li>
+<li><div><b>run.json</b><code>write-run-json.mjs</code> пишет sha, профиль, версии, код выхода и <code>debug</code>.</div></li>
+<li><div><b>Артефакт</b><code>loadtest-&lt;runId&gt;</code>: run.json, summary.json, report.html; хранится 90 дней.</div></li>
+<li><div><b>Остановить контейнер</b></div></li>
+<li><div><b>Статус job по коду k6</b></div></li>
+</ol>
+<p>Плагин ждёт прогон (опрос раз в 5 минут, можно продолжить после перерыва), скачивает артефакт и лог в <code>test-results/&lt;runId&gt;/</code> и разбирает строки <code>LOADTEST_ERROR {json}</code> из лога.</p>
+</div>
+</section>
+
+<!-- 4. PLUGIN -->
+<section id="plugin" class="alt">
+<div class="wrap">
+<h2>Плагин: четыре команды, четыре скрипта и общая библиотека</h2>
+<p class="lead">Команда — это Markdown-инструкция для Claude. Вся проверяемая логика — в Node-скриптах: команда вызывает глагол скрипта, получает JSON и решает, что показать оператору.</p>
+<figure>
+<svg viewBox="0 0 1000 440" role="img" aria-label="Слои плагина: команды вызывают скрипты init, script-check, run и chain; скрипты используют lib и tools; tools запускаются через мост vc-init">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<text x="20" y="30" font-weight="600" fill-opacity=".7">commands/</text>
+<rect x="20" y="42" width="225" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="34" y="66" font-weight="600">/loadtest-init</text><text x="34" y="86" fill-opacity=".7">настройка, один раз</text>
+<rect x="265" y="42" width="225" height="56" rx="10" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/><text x="279" y="66" font-weight="600">/loadtest-script NN-NN</text><text x="279" y="86" fill-opacity=".7">обновить скрипт</text>
+<rect x="510" y="42" width="225" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="524" y="66" font-weight="600">/loadtest-run</text><text x="524" y="86" fill-opacity=".7">прогон в CI</text>
+<rect x="755" y="42" width="225" height="56" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="769" y="66" font-weight="600">/loadtest NN-NN</text><text x="769" y="86" fill-opacity=".7">скрипт, затем прогон</text>
+<text x="20" y="138" font-weight="600" fill-opacity=".7">scripts/</text>
+<rect x="20" y="150" width="225" height="70" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="34" y="174" font-weight="600">init.mjs</text><text x="34" y="194" fill-opacity=".7">клон, пины, секреты,</text><text x="34" y="211" fill-opacity=".7">живые проверки</text>
+<rect x="265" y="150" width="225" height="70" rx="10" fill="#4fb3e8" fill-opacity=".18" stroke="#4fb3e8"/><text x="279" y="174" font-weight="600">script-check.mjs</text><text x="279" y="194" fill-opacity=".7">11 глаголов: begin … pr</text><text x="279" y="211" fill-opacity=".7">модули в script-check/</text>
+<rect x="510" y="150" width="225" height="70" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="524" y="174" font-weight="600">run.mjs</text><text x="524" y="194" fill-opacity=".7">start [--debug] · wait</text><text x="524" y="211" fill-opacity=".7">register · resume</text>
+<rect x="755" y="150" width="225" height="70" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="769" y="174" font-weight="600">chain.mjs</text><text x="769" y="194" fill-opacity=".7">с первого незаконченного</text><text x="769" y="211" fill-opacity=".7">шага</text>
+<line x1="132" y1="98" x2="132" y2="148" stroke="currentColor" marker-end="url(#a3)"/>
+<line x1="377" y1="98" x2="377" y2="148" stroke="currentColor" marker-end="url(#a3)"/>
+<line x1="622" y1="98" x2="622" y2="148" stroke="currentColor" marker-end="url(#a3)"/>
+<line x1="867" y1="98" x2="867" y2="148" stroke="currentColor" marker-end="url(#a3)"/>
+<path d="M755 185 C700 240 560 240 490 200" fill="none" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a3)" stroke-opacity=".7"/>
+<path d="M867 220 C867 250 760 250 735 210" fill="none" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#a3)" stroke-opacity=".7"/>
+<text x="20" y="282" font-weight="600" fill-opacity=".7">scripts/lib/ — общие чистые функции</text>
+<rect x="20" y="294" width="470" height="120" rx="10" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="34" y="320"><tspan font-weight="600" fill="#ff7a1a">branch-rules.mjs</tspan> — classifyBranchDiff: зоны</text>
+<text x="34" y="342"><tspan font-weight="600">debug-mode.mjs</tspan> — официальный или debug</text>
+<text x="34" y="364"><tspan font-weight="600">core.mjs</tspan> — model.json, modelVersion, версии</text>
+<text x="34" y="386"><tspan font-weight="600">decisions.mjs</tspan> — журнал decisions.json</text>
+<text x="34" y="405" fill-opacity=".7">log-lines · sign-in · lane-check</text>
+<text x="510" y="282" font-weight="600" fill-opacity=".7">scripts/tools/ — работают внутри моста</text>
+<rect x="510" y="294" width="470" height="120" rx="10" fill="#ff7a1a" fill-opacity=".12" stroke="#ff7a1a" stroke-width="2"/>
+<text x="524" y="320"><tspan font-weight="600">dispatch.mjs</tspan> — запуск workflow; заново проверяет</text>
+<text x="524" y="338">  зоны ветки и откажет, если что-то не так</text>
+<text x="524" y="362"><tspan font-weight="600">stand.mjs</tspan> — whoami: вход на стенд, одна попытка</text>
+<text x="524" y="386"><tspan font-weight="600">guard.mjs</tspan> — без моста и пинов откажет</text>
+<text x="524" y="405" fill-opacity=".7">пароль и токен есть только здесь</text>
+<line x1="377" y1="220" x2="300" y2="292" stroke="currentColor" marker-end="url(#a3)" stroke-opacity=".7"/>
+<line x1="622" y1="220" x2="700" y2="292" stroke="currentColor" marker-end="url(#a3)" stroke-opacity=".7"/>
+<text x="668" y="262" font-size="12">через $VC_RUN</text>
+</g>
+</svg>
+<figcaption>Правила зон (<code>branch-rules.mjs</code>) работают в двух местах: в <code>fix</code> перед каждым пушем и в <code>dispatch.mjs</code> внутри моста перед каждым запуском. Вторую проверку агент обойти не может.</figcaption>
+</figure>
+<h3>Модули script-check/</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Глагол</th><th>Модуль</th><th>Что делает</th></tr></thead>
+<tbody>
+<tr><td><code>begin</code>, <code>walk-plan</code>, <code>mark</code>, <code>save-har</code></td><td>walk.mjs, har.mjs</td><td>Ветка спринта, план прохода, отметки шагов, сохранение HAR</td></tr>
+<tr><td><code>triage</code>, <code>schema</code></td><td>cycle.mjs, triage.mjs, diff.mjs, schema.mjs, script-files.mjs</td><td>Сравнение HAR с файлами скрипта; каждое отличие попадает в одну корзину: следовать, находка или шум</td></tr>
+<tr><td><code>fix</code></td><td>fix.mjs + lib/branch-rules.mjs</td><td>Механические правки, классификация всего диффа ветки, коммит и пуш</td></tr>
+<tr><td><code>dry-run</code> <span class="tag t-c">новое</span></td><td>dry-run.mjs, dry-run/*</td><td>Каждая группа один раз в Node на ответах из HAR, k6 подменён заглушками</td></tr>
+<tr><td><code>smoke</code></td><td>smoke.mjs</td><td>Smoke в CI на запушенном sha, до трёх попыток</td></tr>
+<tr><td><code>report</code></td><td>report-html.mjs</td><td>Цветная страница до/после <code>script-update.html</code></td></tr>
+<tr><td><code>pr</code> <span class="tag t-c">новое</span></td><td>pr.mjs</td><td>Открывает или обновляет один PR спринта; никогда не мержит</td></tr>
+</tbody></table>
+</div>
+</div>
+</section>
+
+<!-- 5. CYCLE -->
+<section id="cycle">
+<div class="wrap">
+<h2>Один спринт: от прохода по витрине до PR</h2>
+<p class="lead"><code>/loadtest-script 26-25</code> приводит скрипт к тому, что сейчас делает витрина. Оранжевые номера — шаги, которые появились или изменились в 0.5.0.</p>
+<ol class="steps">
+<li><div><b>Проход по витрине</b>Два прохода на каждую группу в браузере playwright-chrome, вход под аккаунтом из пула. Пароль вводится по имени <code>LOADTEST_ACCOUNT_PASSWORD</code>, его значение подставляет дорожка. Каждый проход сохраняется в HAR.</div></li>
+<li><div><b>Разбор</b>HAR сравнивается с файлами скрипта: шаги × requestMap из model.json, документы из graphql/, форма переменных из getVars(). Каждое отличие попадает в корзину по правилу, без вопросов человеку.</div></li>
+<li class="new"><div><b>Правка и классификация</b>Механические правки применяются сами; остальное — скрипт, карта шагов, перенос порога, новая пауза — подключает агент. Перед каждым пушем весь дифф ветки против <code>main</code> раскладывается по зонам. Запрещённое изменение останавливает пуш.</div></li>
+<li class="new"><div><b>Dry-run</b>Без стенда и без пароля. Ловит исключения, неизвестные паузы, запросы, на которые в HAR нет ответа, зацикливание (больше 500 запросов за итерацию) и упавшие check(). Smoke не начнётся, пока dry-run не прошёл на текущем sha.</div></li>
+<li class="new"><div><b>Smoke в CI</b>Всегда в индекс debug__. Зачитывается только прогон на том же sha. Если в CI все входы упали с <code>invalid_grant</code>, а локально пароль подходит, попытка помечается <code>blocked-secret</code> и не считается; оператор получает команду <code>gh secret set</code>.</div></li>
+<li class="new"><div><b>Цветной отчёт</b><code>reports/NN-NN/script-update.html</code>: сначала вердикт, сразу за ним критичные изменения, потом карта шагов до/после, операции с доказательствами, dry-run, smoke и полный дифф.</div></li>
+<li class="new"><div><b>Один PR</b>Из ветки спринта в <code>main</code>: скрипт, конфигурация и отчёт вместе. В описании — smoke, <code>passedSha</code> и раздел «Critical — owner approval needed».</div></li>
+</ol>
+<p>После мержа владельцем <code>/loadtest-run sprint</code> запускает официальный прогон: с ветки спринта, на sha, где прошёл smoke. Если после этого менялись только файлы <code>reports/NN-NN/</code>, этот sha остаётся годным.</p>
+</div>
+</section>
+
+<!-- 6. ZONES -->
+<section id="zones" class="alt">
+<div class="wrap">
+<h2>Что ветке спринта можно менять: правило проверяет смысл, а не путь</h2>
+<p class="lead">Источник правил — <code>knowledge/harness-rules.md</code> (решение D-063), код — <code>classifyBranchDiff</code>. model.json сравнивается как JSON, по ключам; в k6.config.js читаются конкретные ключи <code>conf</code>.</p>
+<div class="key"><span><span class="tag t-s">script</span>свободно, по HAR</span><span><span class="tag t-c">critical</span>можно, но владелец утверждает в PR</span><span><span class="tag t-r">refused</span>пуш и запуск будут отклонены</span></div>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Что</th><th>Класс</th><th>Условие</th></tr></thead>
+<tbody>
+<tr><td><code>graphql/</code>, <code>requests/</code>, <code>scenarios/</code>, <code>workflows/</code></td><td><span class="tag t-s">script</span></td><td>Свободно, вслед за витриной</td></tr>
+<tr><td><code>lib/utils.js</code> — новые и изменённые помощники</td><td><span class="tag t-s">script</span></td><td>Перечисляются в отчёте</td></tr>
+<tr><td><code>Utils.getCredentials</code>, строки с паролем</td><td><span class="tag t-c">security</span></td><td>Только когда это нужно изменению</td></tr>
+<tr><td><code>Utils.sleep</code></td><td><span class="tag t-c">load</span></td><td>Только когда нужно</td></tr>
+<tr><td><code>model.json → groups.G.requestMap</code>, <code>steps</code></td><td><span class="tag t-c">comparability</span></td><td>Только вслед за витриной, с HAR как доказательством; <code>modelVersion</code> меняется, начинается новая линия истории</td></tr>
+<tr><td><code>k6.config.js → conf.delay</code></td><td><span class="tag t-c">load</span></td><td>Только <b>новая</b> пауза для нового действия; существующую нельзя ни менять, ни удалять</td></tr>
+<tr><td><code>thresholds.P.operations</code></td><td><span class="tag t-c">thresholds</span></td><td>Только перенос при переименовании (с записью в <code>_carriedOver</code>) и удаление операции, которую витрина больше не шлёт. Новое число не пишется никогда</td></tr>
+<tr><td><code>conf.logValidationErrors</code>, <code>conf.headers</code></td><td><span class="tag t-s">script</span></td><td>Вслед за витриной</td></tr>
+<tr><td><code>conf.probability</code>, <code>search</code>, <code>order</code>, остальной k6.config.js</td><td><span class="tag t-r">refused</span></td><td>Решение владельца</td></tr>
+<tr><td>Методика: <code>profiles</code>, <code>accounts</code>, <code>verdict</code>, <code>overall</code>, остальные <code>lib/</code>, <code>main.js</code></td><td><span class="tag t-r">refused</span></td><td>Только PR человека</td></tr>
+<tr><td>Инфраструктура: <code>.github/</code>, <code>pipeline/</code>, Docker</td><td><span class="tag t-r">refused</span></td><td>Никогда: ветка попадает в CI с секретами раньше любого ревью</td></tr>
+<tr><td>Новый хост, новое чтение <code>__ENV</code>, <code>http.*</code> не на <code>${conf.env.X}/</code>, удалённый <code>check()</code></td><td><span class="tag t-r">refused</span></td><td>Защита от утечки секрета и от ослабления проверок</td></tr>
+<tr><td><code>reports/NN-NN/</code> своего спринта</td><td><span class="tag t-n">—</span></td><td>Можно, кроме файлов кода</td></tr>
+</tbody></table>
+</div>
+<h3 style="margin-top:28px">Пример на реальных данных: PR #228, спринт 26-25</h3>
+<div class="grid2">
+<div class="box before"><h3>Как прислали</h3>
+<ul>
+<li><span class="tag t-r">refused</span>порог переименован, <code>_carriedOver</code> не записан — 2 раза</li>
+<li><span class="tag t-r">refused</span>новый ключ <code>_changes</code> в thresholds</li>
+</ul>
+<p>Пуш остановлен, запуск отклонён.</p></div>
+<div class="box after"><h3>После исправления</h3>
+<ul>
+<li><span class="tag t-c">thresholds</span>2 порога перенесены, 2 удалены</li>
+<li><span class="tag t-c">comparability</span><code>modelVersion 447ef39c → bde47e47</code></li>
+</ul>
+<p>Отказов нет, dry-run проходит. Владелец видит всё это в блоке «Critical» первым.</p></div>
+</div>
+</div>
+</section>
+
+<!-- 7. DEBUG -->
+<section id="debug">
+<div class="wrap">
+<h2>Debug-режим: в статистику попадает только официальный прогон</h2>
+<p class="lead"><code>official = !debug &amp;&amp; profile !== "smoke" &amp;&amp; factor === 1</code>. Все остальные прогоны — smoke, диагностические, прогоны ветки без пройденного smoke, запуски с <code>--debug</code> — идут в индекс <code>debug__</code>.</p>
+<figure>
+<svg viewBox="0 0 1000 250" role="img" aria-label="Решение о режиме прогона: официальный прогон идёт в индекс статистики, все остальные в debug__">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="20" y="85" width="210" height="80" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="36" y="112" font-weight="600">run.mjs start</text><text x="36" y="132" fill-opacity=".7">сам решает, нужен ли</text><text x="36" y="150" fill-opacity=".7">--debug</text>
+<rect x="290" y="85" width="230" height="80" rx="12" fill="#ff7a1a" fill-opacity=".12" stroke="#ff7a1a" stroke-width="2"/>
+<text x="306" y="112" font-weight="600">мост: dispatch.mjs</text><text x="306" y="132" fill-opacity=".8">без debug — только ветка</text><text x="306" y="150" fill-opacity=".8">спринта и не-debug профиль</text>
+<rect x="580" y="85" width="170" height="80" rx="12" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+<text x="596" y="112" font-weight="600">main.yml</text><text x="596" y="132" fill-opacity=".7">debugMode или</text><text x="596" y="150" fill-opacity=".7">profile.debug</text>
+<rect x="810" y="20" width="170" height="80" rx="12" fill="#4fb3e8" fill-opacity=".22" stroke="#4fb3e8" stroke-width="2"/>
+<text x="826" y="48" font-weight="600">Официальный</text><text x="826" y="68">индекс + статистика</text><text x="826" y="86" fill-opacity=".7">official: true</text>
+<rect x="810" y="150" width="170" height="80" rx="12" fill="#ff7a1a" fill-opacity=".14" stroke="#ff7a1a"/>
+<text x="826" y="178" font-weight="600">debug__…</text><text x="826" y="198">без статистики</text><text x="826" y="216" fill-opacity=".7">debug: true</text>
+<line x1="230" y1="125" x2="288" y2="125" stroke="currentColor" marker-end="url(#a4)"/>
+<line x1="520" y1="125" x2="578" y2="125" stroke="currentColor" marker-end="url(#a4)"/>
+<path d="M750 115 C780 115 780 60 808 60" fill="none" stroke="currentColor" marker-end="url(#a4)"/>
+<path d="M750 135 C780 135 780 190 808 190" fill="none" stroke="currentColor" marker-end="url(#a4)"/>
+</g>
+</svg>
+<figcaption>Флаг проверяется трижды: плагин его ставит, мост не пропустит прогон без него с неподходящей ветки или профиля, а <code>checkRunJson</code> отвергнет run.json, где <code>debug: true</code>, но индекс не начинается с <code>debug__</code>. Чтобы мост принял <code>--debug</code>, понадобился vc-init 0.15.0.</figcaption>
+</figure>
+</div>
+</section>
+
+<!-- 8. BEFORE / AFTER -->
+<section id="diff" class="alt">
+<div class="wrap">
+<h2>До и после: что изменила 0.5.0</h2>
+<p class="lead">Слева 0.4.4 (правило D-051), справа 0.5.0 (D-063). Изменения выросли из того, что пошло не так в спринте 26-25.</p>
+
+<h3>1. Сколько PR на спринт</h3>
+<div class="grid2">
+<div class="box before"><h3>До: два PR</h3>
+<figure><svg viewBox="0 0 460 170" role="img" aria-label="До: ветка спринта меняет только скрипт, карта шагов и паузы идут отдельным PR в main">
+<defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="160" y="10" width="140" height="40" rx="8" fill="none" stroke="currentColor"/><text x="230" y="35" text-anchor="middle" font-weight="600">main</text>
+<rect x="10" y="115" width="190" height="44" rx="8" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="105" y="134" text-anchor="middle">sprint: graphql, requests,</text><text x="105" y="151" text-anchor="middle">scenarios, отчёт</text>
+<rect x="260" y="115" width="190" height="44" rx="8" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="355" y="134" text-anchor="middle">вторая ветка: карта шагов,</text><text x="355" y="151" text-anchor="middle">паузы, помощники</text>
+<path d="M105 113 L200 52" stroke="currentColor" marker-end="url(#b1)"/><text x="88" y="80">PR 1</text>
+<path d="M355 113 L262 52" stroke="currentColor" marker-end="url(#b1)"/><text x="340" y="80">PR 2</text>
+</g></svg></figure>
+<p>Владельцу приходилось ревьюить два PR, которые имеют смысл только вместе, и сливать их в правильном порядке.</p></div>
+<div class="box after"><h3>После: один PR</h3>
+<figure><svg viewBox="0 0 460 170" role="img" aria-label="После: одна ветка спринта несёт скрипт, конфигурацию и отчёт в одном PR">
+<defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="160" y="10" width="140" height="40" rx="8" fill="none" stroke="currentColor"/><text x="230" y="35" text-anchor="middle" font-weight="600">main</text>
+<rect x="70" y="110" width="320" height="52" rx="8" fill="#4fb3e8" fill-opacity=".2" stroke="#4fb3e8"/><text x="230" y="131" text-anchor="middle" font-weight="600">loadtest/sprint-NN-NN</text><text x="230" y="150" text-anchor="middle">скрипт + конфигурация + отчёт</text>
+<line x1="230" y1="108" x2="230" y2="52" stroke="currentColor" stroke-width="2" marker-end="url(#b2)"/><text x="240" y="85">1 PR, критичное — первым</text>
+</g></svg></figure>
+<p>Безопасность обеспечивает классификация изменений, а не запрет на пути.</p></div>
+</div>
+
+<h3 style="margin-top:28px">2. Как проверяется ветка</h3>
+<div class="grid2">
+<div class="box before"><h3>До: по путям</h3><p>Белый список папок. <code>model.json</code> и <code>k6.config.js</code> трогать было нельзя совсем, даже чтобы переименовать операцию в карте шагов. В отчёте не было видно, какое изменение влияет на сравнимость прогонов.</p></div>
+<div class="box after"><h3>После: по смыслу</h3><p>model.json сравнивается по ключам, k6.config.js — по ключам <code>conf</code>, плюс подсчёт хостов, чтений <code>__ENV</code> и адресов <code>http.*</code>. Каждое изменение получает класс; <code>modelVersion</code> считается до и после кодом самого харнеса.</p></div>
+</div>
+
+<h3 style="margin-top:28px">3. Путь от правки до smoke</h3>
+<div class="grid2">
+<div class="box before"><h3>До</h3>
+<figure><svg viewBox="0 0 460 90" role="img" aria-label="До: правка сразу идёт в smoke в CI">
+<defs><marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="10" y="25" width="120" height="40" rx="8" fill="none" stroke="currentColor"/><text x="70" y="50" text-anchor="middle">fix + push</text>
+<rect x="190" y="25" width="140" height="40" rx="8" fill="none" stroke="currentColor"/><text x="260" y="50" text-anchor="middle">smoke в CI</text>
+<line x1="130" y1="45" x2="188" y2="45" stroke="currentColor" marker-end="url(#b3)"/>
+<text x="345" y="40" font-size="12" fill-opacity=".8">ошибка видна</text><text x="345" y="56" font-size="12" fill-opacity=".8">только в CI</text>
+</g></svg></figure>
+<p>Опечатка в скрипте или зацикленная группа обнаруживались только в CI, и каждая такая попытка тратила одну из трёх.</p></div>
+<div class="box after"><h3>После</h3>
+<figure><svg viewBox="0 0 460 90" role="img" aria-label="После: между правкой и smoke стоит dry-run в Node, smoke ждёт его">
+<defs><marker id="b4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<rect x="0" y="25" width="120" height="40" rx="8" fill="none" stroke="currentColor"/><text x="60" y="44" text-anchor="middle">fix + классы</text><text x="60" y="59" text-anchor="middle" font-size="11">+ push</text>
+<rect x="160" y="25" width="120" height="40" rx="8" fill="#ff7a1a" fill-opacity=".14" stroke="#ff7a1a" stroke-width="2"/><text x="220" y="44" text-anchor="middle" font-weight="600">dry-run</text><text x="220" y="59" text-anchor="middle" font-size="11">Node + HAR</text>
+<rect x="320" y="25" width="130" height="40" rx="8" fill="none" stroke="currentColor"/><text x="385" y="50" text-anchor="middle">smoke в CI</text>
+<line x1="120" y1="45" x2="158" y2="45" stroke="currentColor" marker-end="url(#b4)"/>
+<line x1="280" y1="45" x2="318" y2="45" stroke="currentColor" marker-end="url(#b4)"/>
+<text x="300" y="20" text-anchor="middle" font-size="11" fill-opacity=".8">тот же sha</text>
+</g></svg></figure>
+<p>За секунды, без стенда и пароля. Smoke не начинается, пока dry-run не прошёл на текущем sha.</p></div>
+</div>
+
+<h3 style="margin-top:28px">4. Надёжность smoke и прогона</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Ситуация</th><th>До (0.4.4)</th><th>После (0.5.0)</th></tr></thead>
+<tbody>
+<tr><td>Нашёлся прогон другого sha</td><td>Мог зачесться как smoke текущей ветки</td><td>Отбрасывается, никогда не используется повторно</td></tr>
+<tr><td>Неверный пароль пула в секретах CI</td><td>Обычная проваленная попытка из трёх</td><td><code>blocked-secret</code>: попытка не считается, оператор получает команду <code>gh secret set</code></td></tr>
+<tr><td>Не скачался артефакт</td><td>Сразу «зарегистрируйте заново»</td><td>4 повтора с паузами 15, 30, 60, 60 с</td></tr>
+<tr><td>Диагностический прогон с полным профилем</td><td>Попадал в общую статистику</td><td>Индекс <code>debug__</code>, без статистики</td></tr>
+</tbody></table>
+</div>
+</div>
+</section>
+
+<footer>
+<div class="wrap">Источники: <code>plugins/vc-loadtest/README.md</code>, <code>knowledge/harness-rules.md</code> (ветка <code>feat/vc-loadtest-0.5.0</code>, ai-tools#802) и <code>.github/workflows/main.yml</code> харнеса (ветка <code>feat/loadtest-debug-mode</code>, vc-loadtests#229). Оба PR пока не смержены.</div>
+</footer>
+<script>{const r=document.getElementById('tree-root'),set=o=>r.querySelectorAll('details').forEach(d=>d.open=o);document.getElementById('tOpen').addEventListener('click',()=>set(true));document.getElementById('tClose').addEventListener('click',()=>{set(false);r.querySelector('details').open=true})}</script>
+</body>
+</html>

@@ -5,11 +5,20 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "^(Bash|PowerShell|Write|Edit|MultiEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-catalog-wipe.mjs\""
+          }
+        ]
+      },
+      {
         "matcher": "^mcp__.+__(browser_evaluate|browser_run_code_unsafe|evaluate_script)$",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-real-user.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/warn-forged-input.mjs\""
           }
         ]
       },
@@ -117,13 +126,17 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/kb-register.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/plugins/vc-init/scripts/lanes-reap.mjs\" --quiet",
+            "timeout": 30
           }
         ]
       }
     ]
   },
   "enabledPlugins": {
-    "serena@claude-plugins-official": true,
     "code-review@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
@@ -135,5 +148,5 @@
     "vc-fix@ai-tools": true
   },
   "teammateMode": "in-process",
-  "_comment_telemetry": "The vc-fix self-diagnostics collector is deliberately NOT registered here. It ships with the vc-fix plugin (plugins/vc-fix/hooks/hooks.json), which is enabled at the USER level on the team's machines, so registering the .claude/ mirror as well ran TWO collector processes per event against the same .vc-fix/diagnostics/<sid>.* files — duplicated span records and racing saveState() writes with lost cursor updates (observed: two finalize records 12ms apart reporting 292 vs 290 spans). The mirror FILE stays (it is the copy a client-side .claude/ install would use; keep it in lock-step BY HAND — the mirror-parity gate was removed 2026-09-19); only the registration is gone, so this repo exercises exactly the copy a client runs. Trade-off: a checkout WITHOUT the vc-fix plugin installed gets no telemetry here — acceptable, since this repo's telemetry was corrupt while both were live."
+  "_comment_telemetry": "The vc-fix self-diagnostics collector is deliberately NOT registered here. It ships with the vc-fix plugin (plugins/vc-fix/hooks/hooks.json), which is enabled at the USER level on the team's machines, so registering a .claude/ copy as well ran TWO collector processes per event against the same .vc-fix/diagnostics/<sid>.* files — duplicated span records and racing saveState() writes with lost cursor updates (observed: two finalize records 12ms apart reporting 292 vs 290 spans). The .claude/ copy was deleted 2026-12-08 after it drifted, so this repo runs exactly the copy a client runs. Trade-off: a checkout WITHOUT the vc-fix plugin installed gets no telemetry here — acceptable, since this repo's telemetry was corrupt while both were live."
 }

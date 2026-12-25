@@ -18,6 +18,7 @@ import os from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { outputRoot } from "./lib/paths.mjs";
+import { RUNNER_SETUP } from "../../bridge/runner.mjs";
 
 const MARKETPLACE = "ai-tools";
 
@@ -43,6 +44,8 @@ export const PLUGIN_ACTIONS = {
     ],
   },
 };
+
+const hasScriptRoots = (p) => Array.isArray(p?.test?.scriptRoots) && p.test.scriptRoots.some((r) => typeof r === "string" && r.trim());
 
 const hasPerf = (p) => Boolean(p && p.perf && typeof p.perf === "object" && Object.keys(p.perf).length);
 
@@ -93,6 +96,12 @@ export function renderNextSteps(profile, plugins, { env = "" } = {}) {
       if (when && !when(profile)) continue;
       rows.push([cmd.replace("{KEY}", key), what]);
     }
+  }
+  // The runner ($VC_RUN runner node <file>) runs a project script with the test users' passwords, only from the
+  // folders the profile's test block names (bridge/runner.mjs). vc-test's init writes that block; without it, say how.
+  if (!gov && !hasScriptRoots(profile)) {
+    rows.push([installed.has("vc-test") ? "/vc-test:init" : RUNNER_SETUP,
+      "let `node \"$VC_RUN\" runner node <file>` run your own scripts with the test-user passwords (names the folders it may run from)"]);
   }
   rows.push(["/project-init --add-env", "add another environment (URLs + test-user passwords)"]);
   // A guest profile from before 0.5.0 has no websiteAuth yet: add-user then lets the host's slots decide.

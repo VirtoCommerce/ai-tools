@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ARTIFACT_NEEDS, ARTIFACTS_FOR, computeFloors, domainMapTextOf, isAbandoned, p01NamesOf, PIXEL_REQUIREMENT, readCapabilitiesOrExit, readJsonOrExit } from "./floors.mjs";
+import { fixturesOf } from "../../../lib/strategy-artifacts.mjs";
 
 const CAP = 120; // lines per round section (D9)
 // A lane that opens no browser, by its leading word. Every other lane counts toward the three of agents.md §Parallel
@@ -51,7 +52,7 @@ const RISK_REF = /\bR-?\d+\b/;
 // cell's leading token list is read (`FLOW, DT, VISUAL:PIXEL`); prose after it ("FLOW (not VISUAL)") is no token.
 // Case-insensitive, so `visual:pixel` is that token and a lowercase `visual` cannot slip past clause 4. Clauses 4 and 6
 // both read a technique through techniqueTokens(), so they never disagree on what it names.
-export const INSTRUMENTS = ["PIXEL", "DESIGN", "PROBE", "CONTENT"];
+export const INSTRUMENTS = ["PIXEL", "DESIGN", "PROBE", "CONTENT", "USER"];
 const TOKEN = new RegExp(`\\s*([a-z][\\w-]*)(?::([^\\s,·()|]+(?:,[^\\s,·()|]+|\\s*,\\s*(?:${INSTRUMENTS.join("|")})\\b)*))?`, "iy");
 const TOKEN_SEP = /\s*[,·+/]\s*/y;
 // An instrument after anything but a comma (`VISUAL:DESIGN PIXEL`) would drop out of the list unseen: it is `stray`.
@@ -116,6 +117,10 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
       else if (t.stray) errors.push(`4: ${x.r} technique VISUAL:${t.instruments.join(",")} is followed by ${t.stray} without a comma — several instruments are one comma-separated token: VISUAL:DESIGN,PIXEL`);
       else for (const i of t.instruments.filter((y) => !INSTRUMENTS.includes(y))) errors.push(`4: ${x.r} technique VISUAL names "${i}", not an instrument — ${INSTRUMENTS.join(", ")}; several are comma-separated: VISUAL:DESIGN,PIXEL`);
     }
+    // USER is the vs. USER axis: only vc-test:ui-ux-expert loads qa-design and its personas, so another agent in the cell
+    // would run the task as a functional check with no persona — the gap this instrument exists to close.
+    if (instrumentsOf(a.technique).includes("USER") && !NOT_IN_INSTALL.test(a.lane) && !/\bui-ux-expert\b/.test(a.lane))
+      errors.push(`4: ${x.r} takes VISUAL:USER but its lane cell names no ui-ux-expert — the vs. USER axis and its personas run only there (visual-axis.md §2a)`);
   }
   for (const a of approach) if (!registered.has(a.r)) errors.push(`4: approach row ${a.r} names no registered risk`);
   for (const a of approach) if (/\{HYPOTHESIS\}/.test(a.oracle) && !/\b(EXPLORE|MODEL)\b/.test(a.technique)) errors.push(`5: ${a.r} decides on a {HYPOTHESIS} oracle`);
@@ -124,6 +129,7 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
   const fired = floors.floors.filter((f) => f.fired).map((f) => f.id);
   const running = (name) => /^RUN\b/i.test((artifacts.get(name) ?? "").trim());
   const isModel = (r) => /\bMODEL\b/.test(approach.find((a) => a.r === r)?.technique ?? "");
+  const isSec = (r) => /\bSEC\b/.test(approach.find((a) => a.r === r)?.technique ?? "");
   const names = (x, id) => new RegExp(`\\bfloor:${id}\\b`).test(x.source);
   // vc-test (a change map is given) runs no regression (vc-test spec U7, §5.3): F5 then asks for the cases at risk and
   // the follow-up in Out of scope (6h), not for the regression row.
@@ -148,6 +154,10 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
     for (const name of requiredFor(id)) if (!satisfied(id, name)) errors.push(`6: ${id} fired but '${name}' is not RUN (SKIP, N/A, missing or other)`);
     if (MODEL_RISK_FOR[id] && !risks.some((x) => names(x, id) && isModel(x.r)))
       errors.push(`6: ${id} fired but no risk carries floor:${id} in its Source with technique MODEL (${MODEL_RISK_FOR[id]} risk, M10)`);
+    if (id === "F14" && !risks.some((x) => names(x, id) && isSec(x.r)))
+      errors.push("6: F14 fired but no risk carries floor:F14 in its Source with technique SEC (security-abuse-cases.md)");
+    if (id === "F15" && !risks.some((x) => names(x, id) && instrumentsOf(approach.find((a) => a.r === x.r)?.technique ?? "").includes("USER")))
+      errors.push("6: F15 fired but no risk carries floor:F15 in its Source with technique VISUAL:USER — one user task done as its persona (visual-axis.md §2a)");
   }
   const skippedLine = /^Floors fired:[^\n]*?\bskipped:([^\n]*)/m.exec(sec)?.[1] ?? "";
   for (const f of floors.floors.filter((x) => x.skipped)) {
@@ -170,6 +180,12 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
   if (high.length && !satisfied("6b", "Exploratory")) errors.push(`6b: ${high.map((x) => x.r).join(", ")} High/Critical ⇒ Exploratory runs (F1)`);
   for (const x of high) { const a = approach.find((y) => y.r === x.r); if (a && /\{HYPOTHESIS\}/.test(a.oracle) && !isModel(x.r)) errors.push(`6c: ${x.r} High/Critical on {HYPOTHESIS} needs MODEL (M1)`); }
   if (fired.includes("F6") && !/Deployed:\s*NO\b/.test(sec)) errors.push("6d: F6 fired but the header does not say 'Deployed: NO'");
+  // 6n: a PR the operator excluded from the stand (bundle deploy.excluded[], ticket-context `deploy --exclude`) is no
+  // blocker, so the strategy says it instead: one Out of scope line naming the PR and "not deployed on purpose".
+  for (const e of bundle.deploy?.excluded ?? []) {
+    if (!outOfScope.split("\n").some((l) => l.toLowerCase().includes(String(e.pr).toLowerCase()) && /not deployed on purpose/i.test(l)))
+      errors.push(`6n: ${e.pr} is excluded from the stand on purpose (${String(e.reason).slice(0, 60)}) but no Out of scope line says '${e.pr} — not deployed on purpose — <reason>'`);
+  }
   const modelRisks = risks.filter((x) => isModel(x.r)).map((x) => x.r);
   // Under vc-test the scenarios, not a model file, carry a MODEL risk (B18): 6e's "RUN" half becomes clause 13.
   if (!vcTest && modelRisks.length && !running("Test model")) errors.push(`6e: ${modelRisks.join(", ")} technique MODEL ⇒ Test model is RUN (M9)`);
@@ -250,6 +266,22 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
       if (!want) errors.push(`14: ${pb} Severity "${severity ?? ""}" is not Critical/High/Medium`);
       if (!risk) errors.push(`14: ${pb} names no risk of the round ("${r ?? ""}")`);
       else if (want && risk.level && RANK.indexOf(risk.level) < RANK.indexOf(want)) errors.push(`14: ${pb} is ${severity}, but ${risk.r}'s Level is ${risk.level} — a prior bug's risk is never below its severity`);
+    }
+  }
+  // 16 (vc-test): a `### Shared fixtures` table, when there is one, is something plan-run.mjs can place — each F-n once,
+  // provided by `seeder <name>`, `live-discover` or `create once`, used by ids this round has (S-n, PB-n, ac-checks), no
+  // two rows for the same state. Whether two scenarios need one state that no F-n covers is judgment: the verifier's.
+  if (vcTest && HEADING("Shared fixtures").test(sec)) {
+    const have = new Set([...rows(block(sec, "Scenarios")).map((c) => c[0]), ...rows(block(sec, "Prior bugs")).map((c) => c[0]), "ac-checks"].filter(Boolean));
+    const seen = new Map();
+    for (const f of fixturesOf(sec)) {
+      const state = f.state.trim().toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(f.f)) errors.push(`16: ${f.f} is listed twice`);
+      else if ([...seen.values()].includes(state) && state) errors.push(`16: ${f.f} states the same data state as another row — one fixture per state`);
+      seen.set(f.f, state);
+      if (!/^(?:seeder\s+\S|live-discover\b|create once\b)/i.test(f.provided.trim())) errors.push(`16: ${f.f} Provided by "${f.provided}" is not 'seeder <name>', 'live-discover' or 'create once'`);
+      if (!f.users.length) errors.push(`16: ${f.f} Used by names no S-n, PB-n or ac-checks`);
+      for (const u of f.users) if (!have.has(u)) errors.push(`16: ${f.f} names ${u}, which is no scenario, prior bug or ac-checks of this round`);
     }
   }
   // 15, every strategy: the account each risk is checked as — the LAST `·` segment of the lane cell (floors.md §15,

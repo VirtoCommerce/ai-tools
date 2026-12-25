@@ -25,73 +25,71 @@
 [ACT] Login with valid credentials
 [WAIT] Wait for authenticated session
 [ACT] Note the access_token value from /connect/token response
-[ACT] Click user name / avatar in top header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
-[ACT] Click Logout button inside popup (data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
+[ACT] Click Logout button inside popup (data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete and redirect to home or /sign-in
 [ASSERT] /revoke/token call observed in network tab
 [ACT] Attempt to use old token in a direct API request to {{BACK_URL}}","[STATE] Logout completes and user is redirected to login or home page
 [STATE] Old access_token rejected by API (returns 401)
 [NETWORK] POST /revoke/token called during logout","[NETWORK] POST /revoke/token returns HTTP 200
 [NETWORK] Old token returns 401 on subsequent API call
-[CONSOLE] no TypeError or JS errors","Logout does not call /revoke/token; old token still valid after logout; console TypeError","none",regression-qa-theme-26.csv | Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked,"Manual"
-"AUTH-048","Session Expiry During Checkout - Cart Preserved After Re-Auth","Session > Checkout Recovery","Critical","BL-AUTH-001","ECL-1.2, ECL-4.2","User logged in; product in stock; checkout page accessible","email={{USER_EMAIL}};password={{USER_PASSWORD}};sku={{TEST_SKU}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
+[CONSOLE] no TypeError or JS errors","Logout does not call /revoke/token; old token still valid after logout; console TypeError","none",regression-qa-theme-26.csv | Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Manual"
+"AUTH-048","Session Expiry During Checkout - Cart Preserved After Re-Auth","Session > Checkout Recovery","Critical","BL-AUTH-001","ECL-1.2, ECL-4.2","User logged in; product in stock; guest checkout store (B2B-store): /cart and /checkout have no login gate","email={{USER_EMAIL}};password={{USER_PASSWORD}};sku=@td(BUYABLE_PRICED_PRODUCT.sku) (a simple buyable product; TEST_SKU is a configurable one);front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown, click 'Sign in with a password instead'
+[WAIT] Password field visible
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [ACT] Fill 'Password': {{USER_PASSWORD}}
 [ACT] Click 'Sign In'
-[WAIT] Wait for redirect to account or home page
-[NAV] Navigate to {{FRONT_URL}}/product/{{TEST_SKU}}
+[WAIT] Wait for the home page
+[ACT] Type @td(BUYABLE_PRICED_PRODUCT.sku) into the header search and open the matching product from the results
 [WAIT] Wait for product page to load
-[ACT] Click 'Add to Cart'
+[ACT] Click 'Increase quantity' on the product's quantity stepper (the product page has no 'Add to Cart' button; the stepper adds the line) {OBSERVED}
 [WAIT] Wait for cart badge to increment
 [ASSERT] Cart badge shows at least 1 item
 [NAV] Navigate to {{FRONT_URL}}/cart
 [WAIT] Wait for cart page to load
-[ASSERT] Cart contains {{TEST_SKU}}
-[ACT] Click 'Proceed to Checkout' or equivalent
-[WAIT] Wait for checkout page to load
-[ASSERT] Checkout page renders with shipping/billing sections
-[ACT] Clear all cookies and local storage via browser console to simulate session expiry
-[NAV] Reload the checkout page
-[WAIT] Wait for redirect to login page
-[ACT] Fill 'Email': {{USER_EMAIL}}
-[ACT] Fill 'Password': {{USER_PASSWORD}}
-[ACT] Click 'Sign In'
+[ASSERT] Cart contains @td(BUYABLE_PRICED_PRODUCT.sku); the Shipping details and Payment details sections are rendered on /cart
+[KEY] record the cart total and the line quantity
+[ACT] Open a second tab of the same browser on {{FRONT_URL}}, open the account menu and click Logout there (this ends the session for both tabs)
+[WAIT] the second tab shows the signed-out header
+[ACT] Close the second tab and return to the first
+[NAV] Reload {{FRONT_URL}}/cart
+[WAIT] Wait for the cart page to settle
+[ASSERT] /cart renders anonymous: 'Your cart is empty' state, the signed-out header with its 'Sign in' link, no user name in the header, URL stays /cart {OBSERVED}
+[ACT] Click 'Sign in' in the header; if the one-time-code form is shown, click 'Sign in with a password instead'; fill 'Email': {{USER_EMAIL}} and 'Password': {{USER_PASSWORD}}, click 'Sign In'
 [WAIT] Wait for redirect after re-authentication
 [NAV] Navigate to {{FRONT_URL}}/cart
-[WAIT] Wait for cart page to load","[STATE] After session expiry user is redirected to login page
-[STATE] After re-authentication cart still contains {{TEST_SKU}}
+[WAIT] Wait for cart page to load","[STATE] After session loss /cart renders anonymous (signed-out header with its Sign in link, 'Your cart is empty' state) and does NOT redirect to /sign-in on a guest-checkout store {OBSERVED} KB-A5347A19
+[STATE] After re-authentication the cart still contains @td(BUYABLE_PRICED_PRODUCT.sku) {OBSERVED} KB-A5347A19
 [STATE] Cart item quantities are preserved after re-auth
-[DOM] Cart total matches pre-expiry total
-[STATE] Checkout is resumable after re-authentication
-[NAV] User can navigate back to checkout after re-login","[API] cart query returns items including sku={{TEST_SKU}} after re-auth
+[DOM] Cart total matches pre-loss total
+[STATE] The checkout sections (Shipping details, Payment details) are rendered on /cart after re-authentication {OBSERVED} KB-A5347A19","[API] cart query returns items including sku=@td(BUYABLE_PRICED_PRODUCT.sku) (a simple buyable product; TEST_SKU is a configurable one) after re-auth
 [NETWORK] POST /connect/token returns HTTP 200 on re-login
 [CONSOLE] no TypeError or JS errors
-[NETWORK] no 4xx/5xx on /graphql after re-auth","Session expiry does not redirect to login; cart empty after re-authentication; checkout page shows error after re-login; 4xx/5xx on cart query after re-auth; console TypeError","Remove {{TEST_SKU}} from cart after test",E2E-AUTH-001 | Behavior:auth.session.establish.expiry | DataProfile:profile.auth.session-expiry,"Automated"
-"AUTH-049","Concurrent Sessions - Both Active Independently","Session > Concurrent","High","BL-AUTH-003","ECL-4.2","Valid user account; two browser contexts available","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}}","[NAV] In Browser A: Navigate to {{FRONT_URL}}/sign-in
+[NETWORK] no 4xx/5xx on /graphql after re-auth","Cart empty after re-authentication; checkout sections missing on /cart after re-login; 4xx/5xx on cart query after re-auth; /cart still shows the authenticated header after the session is cleared; console TypeError","Remove @td(BUYABLE_PRICED_PRODUCT.sku) from the cart after the test","E2E-AUTH-001 | Behavior:auth.session.establish.expiry | DataProfile:profile.auth.session-expiry | 2026-11-26 (Sprint 26-23 W1 triage): after session loss /cart is anonymous with no redirect to /sign-in on a guest-checkout store; added the post-re-login cart check on /cart; the /product/{{TEST_SKU}} NAV replaced by a header-search step (KB-A5347A19); passed in REG-2026-11-26-1100-W1R on a simple product, add via the quantity stepper","Automated"
+"AUTH-049","Concurrent Sessions - Both Active Independently","Session > Concurrent","High","BL-AUTH-003","ECL-4.2","Valid user account. Browser A is the storefront UI session (the one Playwright lane, one browser context); Browser B is a second PLATFORM PASSWORD GRANT of the same user with storeId (an independent session with its own refresh token), not a second browser context. The check that Browser A's own token no longer resolves the user needs persistent token validation active on the stand (off: that one assertion is BLOCKED, not FAIL; KB-7564A9BF)",email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}};store_id={{STORE_ID}},"[NAV] In Browser A: Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [ACT] Fill 'Password': {{USER_PASSWORD}}
 [ACT] Click 'Sign In'
 [WAIT] Wait for redirect to account or home page
 [ASSERT] User authenticated in Browser A
-[NAV] In Browser B: Navigate to {{FRONT_URL}}/sign-in
-[ACT] Fill 'Email': {{USER_EMAIL}}
-[ACT] Fill 'Password': {{USER_PASSWORD}}
-[ACT] Click 'Sign In'
-[WAIT] Wait for redirect to account or home page
-[ASSERT] User authenticated in Browser B
+[ACT] In Browser A: capture A_ACCESS_TOKEN from the /connect/token response of this sign-in (network tab)
+[HTTP] Browser B: POST {{BACK_URL}}/connect/token (password grant for {{USER_EMAIL}} with {{USER_PASSWORD}}, storeId={{STORE_ID}}, scope offline_access) gives B_ACCESS_TOKEN and B_REFRESH_TOKEN
+[ASSERT] Browser B's grant answers HTTP 200 and B_ACCESS_TOKEN resolves me as the same user on {{BACK_URL}}/graphql ({ me { userName } })
 [NAV] In Browser A: Navigate to {{FRONT_URL}}/account
 [WAIT] Wait for account page to load
-[ASSERT] Browser A still authenticated
-[ACT] In Browser A: click user name in top header to open account-menu popup, then click Logout inside popup (BL-AUTH-007; data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ASSERT] Browser A still authenticated (B's grant did not end A)
+[ACT] In Browser A: click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup, then click Logout inside popup (BL-AUTH-007; data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete and redirect
-[NAV] In Browser B: Navigate to {{FRONT_URL}}/account
-[WAIT] Wait for account page to load","[STATE] Both Browser A and Browser B are authenticated simultaneously
-[STATE] Browser A session is independent of Browser B
-[STATE] After logout in Browser A user is redirected to login/home
-[STATE] Browser B remains authenticated after Browser A logs out
-[NAV] Browser B can still access /account after Browser A logout","[NETWORK] POST /connect/token returns HTTP 200 in both browsers
-[CONSOLE] no TypeError or JS errors in either browser
-[NETWORK] Browser B GET /account returns HTTP 200 after Browser A logout","Login in Browser B invalidates Browser A session; Browser B loses session after Browser A logout; 4xx on account page in either browser; console TypeError","Logout from both browser contexts after test","E2E-AUTH-007","Semi-Automated"
+[ASSERT] Browser A shows the signed-out state (login or home page)
+[HTTP] Browser B: POST {{BACK_URL}}/graphql with B_ACCESS_TOKEN and { me { userName } }
+[HTTP] Browser B: POST {{BACK_URL}}/connect/token grant_type=refresh_token with B_REFRESH_TOKEN
+[HTTP] Browser A's token: POST {{FRONT_URL}}/graphql with A_ACCESS_TOKEN and { me { userName } }","[STATE] Both sessions are authenticated at the same time: Browser A (storefront UI sign-in) and Browser B (its own password grant of the same user), each with its own token {OBSERVED} (vcst, 2026-12-09; KB-7564A9BF)
+[STATE] Browser A session is independent of Browser B: B's grant does not end A, A is still authenticated on /account afterwards {DOC} (Manage Active Sessions: the Security module lists and terminates a user's sessions one by one)
+[STATE] After Browser A logs out (POST /revoke/token 200, session-scoped) Browser B's access token still resolves the same user, not 'Anonymous', on {{BACK_URL}}/graphql and B's refresh grant still answers 200: signing out one session does not end the user's other sessions {OBSERVED} (vcst, 2026-12-09; KB-10CA57B4, KB-7564A9BF)
+[STATE] Browser A's own token no longer resolves the user after its logout (me.userName 'Anonymous' on {{FRONT_URL}}/graphql) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[NETWORK] POST /connect/token returns HTTP 200 for both sessions (the storefront sign-in and B's password grant) {OBSERVED} (vcst, 2026-12-09; KB-7564A9BF)
+[CONSOLE] no TypeError or JS errors in Browser A
+[NETWORK] Browser B's POST /graphql after Browser A's logout returns HTTP 200 {OBSERVED} (vcst, 2026-12-09; KB-10CA57B4)",B's grant ends Browser A's session (A not authenticated on /account after B's grant); Browser B loses its session after Browser A logs out (B's token resolves Anonymous or B's refresh grant fails); 4xx on the account page in Browser A before logout; console TypeError,Revoke Browser B's session (POST {{BACK_URL}}/revoke/token with B_REFRESH_TOKEN); sign out Browser A if still signed in,"E2E-AUTH-007 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-049: the lane has one browser context, so Browser B is a second platform password grant with storeId instead of a second context; observations KB-10CA57B4, KB-7564A9BF","Semi-Automated"
 "AUTH-050","Remember Me - Session Persistence Across Browser Restart","Session > Persistence","High","BL-AUTH-003","ECL-4.2","Login page accessible; 'Remember me' checkbox present on login form","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ASSERT] 'Remember me' checkbox visible on login form
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -122,7 +120,8 @@
 [NAV] User is redirected to login page from /account
 [STATE] Session-only cookies are cleared on browser close","[NETWORK] GET /account returns 302 redirect to login
 [CONSOLE] no TypeError or JS errors","User remains authenticated without Remember Me after browser restart; session cookie persists as permanent cookie; console TypeError","none",E2E-AUTH-006 | Behavior:auth.session.establish.remember-me | DataProfile:profile.auth.session-remember-me,"Semi-Automated"
-"AUTH-057","Token Replay After Logout - API Rejection","Session > Token Security","High","BL-AUTH-003","ECL-4.3","Valid user account; ability to capture network requests","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
+"AUTH-057","Token Replay After Logout - API Rejection","Session > Token Security","High","BL-AUTH-003","ECL-4.3","Valid user account; ability to capture network requests
+Persistent token validation is active on the stand (Authorization__EnablePersistentStorageTokenValidation, a deploy-config property: it is not a registered platform setting, so it is known from the deploy config, the operator, or a behavioural probe: a separately minted session of the same user is terminated through the platform session API and its token replayed on {{FRONT_URL}}/graphql). With it off an issued access token keeps working until expires_in, so the post-logout replay cannot discriminate: record BLOCKED (condition not met), never FAIL (KB-7564A9BF)","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -131,19 +130,22 @@
 [WAIT] Wait for successful login
 [ACT] Capture the access_token from /connect/token response in network tab
 [ASSERT] access_token captured successfully
-[ACT] Click user name / avatar in top header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql (the host that issued the token) with the captured token in the Authorization header, query: { me { userName } } (pre-logout control)
+[ASSERT] HTTP 200 and me.userName is the signed-in user, not 'Anonymous' (the control that makes the post-logout 'Anonymous' meaningful)
+[ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
 [WAIT] the account menu popup is open
-[ACT] Click Logout button inside popup (data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] Click Logout button inside popup (data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete
 [ASSERT] User is redirected to login or home page
-[ACT] Execute fetch request to {{BACK_URL}}/graphql with captured token in Authorization header
-[WAIT] Wait for API response","[STATE] Logout completes and user session is terminated
-[STATE] API call with old token returns 401 Unauthorized
-[STATE] Old token cannot access protected resources after logout
-[STATE] Token revocation is immediate (not delayed)","[NETWORK] POST /revoke/token called during logout returns HTTP 200
-[NETWORK] API call with revoked token returns HTTP 401
-[API] GraphQL response with old token returns authentication error
-[CONSOLE] no TypeError or JS errors","Old token still accepted after logout (token not revoked); API returns 200 with old token; logout does not call revocation endpoint; console TypeError","none",Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked,"Semi-Automated"
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql (the issuing host, never {{BACK_URL}}) with the captured token in the Authorization header, query: { me { userName } }
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql with the same token, query: { orders(first: 1) { totalCount } }
+[WAIT] Wait for API response","[STATE] Logout completes and the user session is terminated: the account-menu Logout fires POST /revoke/token and it answers 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] pre-logout control: the captured token replayed on {{FRONT_URL}}/graphql answers HTTP 200 with me.userName = the signed-in user {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] after logout the same token replayed on {{FRONT_URL}}/graphql answers HTTP 200 with me.userName 'Anonymous': the revoked token no longer resolves the buyer {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] after logout the same token on Query.orders returns errors[] with code Unauthorized ('Anonymous access denied or access token has expired or is invalid.') and no order data {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] Token revocation is immediate (not delayed): the replay is made straight after Logout with no wait {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[NETWORK] POST /revoke/token called during logout returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[API] post-logout replay: HTTP 200, me.userName 'Anonymous', Query.orders errors[] code Unauthorized; xAPI signals a revoked token inside HTTP 200, never HTTP 401 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[CONSOLE] no TypeError or JS errors","Old token still resolves the buyer after logout (me.userName is the user, or Query.orders returns the buyer's orders): token not revoked; the pre-logout control already answers Anonymous (token or host wrong: replay on the issuing host); logout does not call the revocation endpoint; console TypeError","none","Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-057: replay moved from BACK_URL to the issuing host FRONT_URL (a BACK_URL replay answered Anonymous even before logout, so it could never discriminate); the HTTP 401 expectation replaced - xAPI answers a revoked token with HTTP 200 as Anonymous (KB-10CA57B4)","Semi-Automated"
 "AUTH-058","RBAC - Customer Cannot Access Admin API","Authorization > RBAC","High","BL-AUTH-005","ECL-4.3","Valid customer (non-admin) account; backend URL accessible","email={{USER_EMAIL}};password={{USER_PASSWORD}};back_url={{BACK_URL}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
@@ -223,25 +225,28 @@
 [BODY] errors[] absent or empty in GraphQL response","[API] Token successfully authorizes xAPI query
 [NETWORK] No 4xx/5xx on either request
 [CONSOLE] No server errors","POST /connect/token returns non-200; access_token absent; POST /graphql returns 401 for valid active token; me query returns null or errors[]","none",VCST-4576 | Behavior:auth.session.establish.token-validation,"Draft"
-"AUTH-063","Persistent Token Validation — Revoked Token Returns 401 on xAPI","Session > Token Validation > State: Revoked","Critical","BL-AUTH-005, BL-AUTH-006","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
-- Authorization__EnablePersistentStorageTokenValidation=true configured
+"AUTH-063","Persistent Token Validation — Revoked Token Resolves Anonymous on xAPI (HTTP 200, no buyer data)","Session > Token Validation > State: Revoked","Critical","BL-AUTH-005, BL-AUTH-006","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
+- Authorization__EnablePersistentStorageTokenValidation=true configured (off = the token works until expires_in: BLOCKED, condition not met, not FAIL; KB-7564A9BF)
 - BACK_URL and STORE_ID accessible
-- TECHFLOW_BUYER account available (separate from agent pool active sessions)","back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password)","[HTTP] POST {{BACK_URL}}/connect/token for @td(TECHFLOW_BUYER.email) — obtain Token-A
+- TECHFLOW_BUYER account available (separate from agent pool active sessions)",back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password);store_id={{STORE_ID}},"[HTTP] POST {{BACK_URL}}/connect/token (password grant, scope offline_access, storeId={{STORE_ID}}) for @td(TECHFLOW_BUYER.email) — obtain Token-A
 [WAIT] Receive Token-A access_token + refresh_token
-[HTTP] POST {{BACK_URL}}/connect/token for same user — obtain Token-B (distinct authorization entry)
+[HTTP] POST {{BACK_URL}}/connect/token (same grant) for same user — obtain Token-B (distinct authorization entry)
 [WAIT] Receive Token-B
 [HTTP] POST {{BACK_URL}}/revoke/token token=<Token-A refresh_token> token_type_hint=refresh_token Authorization: Bearer <Token-A access_token>
 [WAIT] Revocation returns HTTP 200
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body: {""query"": ""{ me { id } }""}
-[WAIT] Response (expect HTTP 401)
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id } }""}
-[WAIT] Response (expect HTTP 200 — Token-B unaffected)","[STATUS] POST /revoke/token returns HTTP 200
-[STATUS] POST /graphql with revoked Token-A returns HTTP 401 — NOT 200 (persistent validation enforced)
-[BODY] 401 response does not contain user data
-[STATUS] POST /graphql with active Token-B returns HTTP 200
-[BODY] Token-B response data.me.id is non-null","[API] Token-A rejected on xAPI immediately after revocation (no request-level cache when EnablePersistentStorageTokenValidation=true)
-[API] Token-B unaffected — scoped revocation
-[NETWORK] No 5xx on any request","Token-A still returns 200 on xAPI after revocation (persistent validation not active — VCST-4576 regression); Token-B also rejected after Token-A revocation (over-broad); 500 on revocation endpoint","none — Token-A already revoked; Token-B cleanup on next session","VCST-4576; Synced: VCST-5281 (2026-08-04) — endpoint corrected: /connect/revocation does not exist on this platform (404, probed alongside /connect/revoke and /connect/token/revoke); the working revocation path is /revoke/token, already used by AUTH-024 and AUTH-057 in this same suite. The wrong literal is what caused prior runs to re-file the 404 as a security P1 | Behavior:auth.session.establish.token-validation","Draft"
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body: {""query"": ""{ me { id userName } }""}
+[WAIT] Response (expect HTTP 200 with me.userName 'Anonymous' — the revoked token no longer resolves the buyer)
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id userName } }""}
+[WAIT] Response (expect HTTP 200 with me resolved as the buyer — Token-B unaffected)
+[HTTP] POST {{BACK_URL}}/connect/token grant_type=refresh_token with Token-A's revoked refresh_token
+[WAIT] Response (expect HTTP 400 invalid_grant)","[STATUS] POST /revoke/token returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] POST /graphql with revoked Token-A returns HTTP 200 (not 401) and data.me.userName is 'Anonymous' (persistent validation enforced) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[BODY] the Token-A response carries no buyer data: data.me.userName is 'Anonymous' and data.me.id is not the buyer's id (the id Token-B resolves) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] POST /graphql with active Token-B returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[BODY] Token-B response data.me.id is non-null and data.me.userName is the buyer {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] the refresh grant with Token-A's revoked refresh_token answers HTTP 400 invalid_grant (ID2018) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[API] Token-A no longer resolves the buyer on xAPI immediately after revocation, signalled as anonymous inside HTTP 200 (no request-level cache when EnablePersistentStorageTokenValidation=true) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[API] Token-B unaffected — scoped revocation {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[NETWORK] No 5xx on any request","Token-A still resolves the buyer on xAPI after revocation (me.userName is the buyer, or buyer data returned; persistent validation not active — VCST-4576 regression); Token-A's refresh grant still answers 200; Token-B also Anonymous after Token-A revocation (over-broad); 500 on revocation endpoint","none — Token-A already revoked; Token-B cleanup on next session","VCST-4576; Synced: VCST-5281 (2026-08-04) — endpoint corrected: /connect/revocation does not exist on this platform (404, probed alongside /connect/revoke and /connect/token/revoke); the working revocation path is /revoke/token, already used by AUTH-024 and AUTH-057 in this same suite. The wrong literal is what caused prior runs to re-file the 404 as a security P1 | Behavior:auth.session.establish.token-validation | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-063: stale HTTP 401 expectation replaced — xAPI answers a revoked token with HTTP 200 and me Anonymous, errors[] Unauthorized on protected fields, refresh grant 400 invalid_grant ID2018 (KB-10CA57B4); grants carry storeId (alias notes, KB-7564A9BF)","Draft"
 "AUTH-064","Session Invalidation After Password Change — Other-Device Token Invalidated (xAPI)","Session > Session Management > Password Change","Critical","BL-AUTH-003","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
 - Authorization__EnablePersistentStorageTokenValidation=true configured
 - BACK_URL and STORE_ID accessible
@@ -372,7 +377,7 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [ACT] Click [data-test-id=login-button]
 [WAIT] sign-in completes (it is not refused)
 [ASSERT] [DOM] sign-in is NOT refused and does not land in BuildRight: the header shows TechFlow as the active org (BuildRight is locked)
-[ASSERT] [DOM] in the account-menu 'Organizations' listbox the BuildRight option is disabled with the lock-closed icon and cannot be selected (keyboard path only — never force the disabled control)
+[ASSERT] [DOM] in the 'Organizations' listbox of the header Organizations panel (open it with the Organizations control, data-test-id=""organizations-button"") the BuildRight option is disabled with the lock-closed icon and cannot be selected (keyboard path only — never force the disabled control)
 [ASSERT] [STATE] from the network log: the sign-in /connect/token access_token organization_id claim ($LOCKED_ATTEMPT_CLAIM) equals @td(MULTI_ORG_TF_BR.org_techflow_id); record its refresh_token as $RT (minted AFTER the lock)
 [HTTP POST] {{FRONT_URL}}/connect/token grant_type=refresh_token refresh_token=$RT storeId={{STORE_ID}} organization_id=@td(MULTI_ORG_TF_BR.org_buildright_id) — record as $SWITCH (a refresh token minted BEFORE the lock is revoked and fails code-less, KB-D1D30720)
 [ASSERT] [STATUS] 400 with error = invalid_grant
@@ -406,8 +411,8 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [API] GET {{BACK_URL}}/api/platform/security/users/@td(MULTI_ORG_TF_BR.userId)/locked - at every HTTP step: must return {locked: false}
 [API] At unblock screen: search again - BuildRight isLocked=false","Global account locked when org-B membership locked (BL-AUTH-012 violation -- critical); TechFlow login fails after BuildRight block (BL-AUTH-003 org-scope violation); the explicit-switch refusal shows a generic global-lockout message or a code-less invalid_grant (token minted before the lock — verdict void) instead of the org-specific code (BL-AUTH-013 regression); the credential sign-in is refused or lands in the locked BuildRight; BuildRight write actions visible for org-employee (BL-B2B-008 violation); BUG-A regression: TechFlow Company Members shows no Invite button (the fix landed in pr-135-402e -- absence = regression on 402e+)","[HTTP POST] {{BACK_URL}}/api/customer/organization-memberships/@td(MULTI_ORG_TF_BR.buildright_membership_id)/unlock -- ensure BuildRight membership unlocked
 [HTTP POST] {{BACK_URL}}/api/customer/organization-memberships/@td(MULTI_ORG_TF_BR.techflow_membership_id)/unlock -- defensive unlock for TechFlow
-[PRE:CLEAR_SESSION]","VCST-5028; BA-2026-06-15; BL-B2B-001; BL-AUTH-003; BL-AUTH-012; BL-AUTH-013; BL-B2B-007; BL-B2B-008; Technique: State Transition (TechFlow-active>BuildRight-active>BuildRight-locked>TechFlow-unaffected>restored) | Re-based: VCST-6132 — re-run PASS in REG-2026-10-20-1329 (BLOCKED in REG-2026-10-20-0125)","Draft"
-AUTH-076,"Org Access Recovery — Is a 403 Landing Still Reachable, and Does the Account Menu Expose the Org Switcher (Known-Open Storefront Half)",Auth > Org Access Recovery > 403 Landing,High,"BL-AUTH-013, BL-B2B-001","ECL-14.3, ECL-10.2","[PRE:CLEAR_SESSION]
+[PRE:CLEAR_SESSION]",VCST-5028; BA-2026-06-15; BL-B2B-001; BL-AUTH-003; BL-AUTH-012; BL-AUTH-013; BL-B2B-007; BL-B2B-008; Technique: State Transition (TechFlow-active>BuildRight-active>BuildRight-locked>TechFlow-unaffected>restored) | Re-based: VCST-6132 — re-run PASS in REG-2026-10-20-1329 (BLOCKED in REG-2026-10-20-0125) | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Behavior:auth.org.resolve.fallback | Behavior:auth.org.resolve.explicit-switch-refused,"Draft"
+AUTH-076,"Org Access Recovery — Is a 403 Landing Still Reachable, and Does the Header Organizations Control Offer the Accessible Orgs on the Denial Landing",Auth > Org Access Recovery > 403 Landing,High,"BL-AUTH-013, BL-B2B-001","ECL-14.3, ECL-10.2","[PRE:CLEAR_SESSION]
 1. Fixture @td(MULTI_ORG_TF_BR_ALT.email) holds TWO memberships at the seeded baseline: TechFlow (@td(MULTI_ORG_TF_BR_ALT.org_techflow_id), org-maintainer) and BuildRight (@td(MULTI_ORG_TF_BR_ALT.org_buildright_id), org-employee). Baseline per-org OrganizationMembership.Status is Approved on both (declared explicitly) and Contact.Status is Approved, so the effective status resolves to Approved in both orgs; both are unlocked.
 2. FRONTEND LANE fixture — a concurrently running backend-lane case must never bind the same alias, because an OrganizationMembership row is the mutable state this case writes.
 3. READ-ONLY for this case (a write silently changes another lane's outcome): Organization.Roles, organization status, the store settings Customer.ContactDefaultStatus / Customer.OrganizationDefaultStatus, and the OrganizationRolesWhitelist / MembershipRolesWhitelist module settings. Snapshot Organization.Roles at the moment of use; never write it.
@@ -420,7 +425,7 @@ AXIS DISAMBIGUATION — three different fields are called ""status""; every step
   (ii) Contact.Status (global member: New / Approved / Rejected / Deleted / Invited / Locked) — not seeded; written on the contact record via the member API (GET {{BACK_URL}}/api/members/<contactId>, merge, PUT {{BACK_URL}}/api/contacts).
   (iii) OrganizationMembership.Status (per-org — the field VCST-5281 adds: Invited / Approved / Rejected / Deleted) — settable at create (POST /api/customer/organization-memberships), on update (PUT /api/customer/organization-memberships/{id}, full object), AND declarable as a seeded baseline via the optional trailing membership_status column, now present on ALL THREE membership-creating sources (test-data/b2b/organization-memberships.csv — the source for these fixtures — plus test-data/b2b/users.csv and test-data/white-labeling/users.csv, so all 32 seeded memberships can declare one) (legal values Invited | Approved | Rejected | Deleted; blank ⇒ the key is omitted from the create POST and set null on the reconcile PUT, so the effective status inherits the contact's — still the case for all six existing rows MOM-001 to MOM-006). ensureOrgMembership threads status through both create and the reconcile PUT, and npm run td:validate:b2b check [9] hard-fails an illegal status value. Every case here NEVERTHELESS drives the per-org status walk via PUT AS TEST STEPS rather than declaring a seeded baseline: a seeded BLOCKING baseline would make the positive conditions unusable, so the walk belongs in the steps.
   Effective status = ResolveEffectiveStatus(membershipStatus, memberStatus): a non-empty membership status wins, else the contact status, else 'Approved'. The lock axis is independent: IsCurrentlyLocked = IsLocked AND (LockoutEnd is null OR LockoutEnd > utcnow) — so a TEMPORARY lock is IsLocked with a FUTURE LockoutEnd, and a PERMANENT lock is IsLocked with a null LockoutEnd.
-6. STOREFRONT CODE IS UNCHANGED by this fix round: vc-frontend#2399's only new commit is a dev merge, so the storefront half of BUG-multiorg-no-self-recovery-when-pinned-org-blocked-VCST-5281 (no org switcher on the denial page) is expected to be STILL OPEN. This cell documents that half against the new backend behaviour; a missing switcher is reported as the known-open defect, not filed as a new regression.
+6. The org switcher on a storefront landing is the header Organizations control (data-test-id=""organizations-button"", vc-frontend#2667, theme >= 2.63.0), rendered only when two or more orgs are accessible. On this build it was observed on /403 for a multi-org buyer; the sign-in denial path itself was not observed. This cell records what the control does on the denial landing against the new backend behaviour.
 7. Post-fix a partially blocked multi-org member should fall through instead of landing on the denial page, so the first question this cell answers is whether that landing is reachable at all.","front_url={{FRONT_URL}}, back_url={{BACK_URL}}, email=@td(MULTI_ORG_TF_BR_ALT.email), password=@td(MULTI_ORG_TF_BR_ALT.password), techflow_membership=@td(MULTI_ORG_TF_BR_ALT.techflow_membership_id), buildright_membership=@td(MULTI_ORG_TF_BR_ALT.buildright_membership_id)","[SETUP] GET {{BACK_URL}}/api/members/@td(MULTI_ORG_TF_BR_ALT.id) and record the whole contact body as $CONTACT_BASELINE, including currentOrganizationId and defaultOrganizationId
 [SETUP] DISCRIMINATION PIN — PUT {{BACK_URL}}/api/contacts with $CONTACT_BASELINE merged so contact.currentOrganizationId = @td(MULTI_ORG_TF_BR_ALT.org_techflow_id), the org this case then blocks — without it the session lands healthy and the denial-page question this cell exists to answer is never reachable (expect HTTP 204)
 [SETUP] GET {{BACK_URL}}/api/members/@td(MULTI_ORG_TF_BR_ALT.id) again and CONFIRM currentOrganizationId reads @td(MULTI_ORG_TF_BR_ALT.org_techflow_id) — on a mismatch ABORT the case, because this fixture's untouched baseline pins a HEALTHY org and the case would then pass on a broken build
@@ -434,9 +439,11 @@ AXIS DISAMBIGUATION — three different fields are called ""status""; every step
 [ACT] click 'Sign in'
 [WAIT] navigation settles on a storefront route
 [HTTP] record the final route and HTTP status of that landing
-[ACT] click the user name in the top header to open the account-menu popup
-[WAIT] the account-menu popup is rendered
-[HTTP] snapshot every row and control inside the account-menu popup
+[WAIT] the header is rendered
+[SNAP] every control in the header, recording whether the Organizations control (data-test-id=""organizations-button"") is rendered
+[ACT] if that control is rendered, click it
+[WAIT] the Organizations panel (role=dialog) is open and listbox 'Organizations' is rendered, or the control is absent
+[SNAP] the options of listbox 'Organizations'
 [HTTP] POST the endpoint that matches THIS RUNNER'S TOKEN ISSUER — {{FRONT_URL}}/graphql for a BROWSER-SESSION runner (storefront-issued token), {{BACK_URL}}/graphql for a SCRIPT or BEARER runner (backend-issued token, iss = the platform host) — with the SPA's OWN operation GetMe: me { id memberId userName permissions isAdministrator lockedState contact { organizationId organizations { totalCount } } } — and record user.contact.organizations (items plus totalCount) as $PC_ORGS, user.permissions as $PC_PERMS, and user.lockedState as $PC_LOCKED
 [HTTP] if a genuinely PAGE-SCOPED field is needed (slugInfo, store, whiteLabelingSettings), use pageContext(storeId: ..., cultureName: {{CULTURE_NAME}}) instead — it REQUIRES at least storeId or it returns a NULL_REFERENCE resolver error inside HTTP 200. NOTE the storefront does NOT call pageContext on this build (its real operations are GetMe and GetPendingOrganizationInvites), so pageContext is not 'the storefront's own operation'
 [HTTP] ENDPOINT/ISSUER RULE — each endpoint honours ONLY the token its own side minted, so the projection is valid ONLY when endpoint and token issuer MATCH. A mismatch silently answers as Anonymous with permissions [] and contact null inside HTTP 200 and errors null, fabricating a BUG-A divergence in whichever direction it is hit
@@ -445,19 +452,19 @@ AXIS DISAMBIGUATION — three different fields are called ""status""; every step
 [HTTP] note that me { contact { organizations } } is VALID (organizations lives on ContactType); only me { organizations } is the schema error
 [TEARDOWN] PUT both membership rows restoring $TF_BASELINE and $BR_BASELINE verbatim
 [TEARDOWN] PUT {{BACK_URL}}/api/contacts restoring $CONTACT_BASELINE currentOrganizationId and defaultOrganizationId, then GET {{BACK_URL}}/api/members/@td(MULTI_ORG_TF_BR_ALT.id) to CONFIRM the pin matches the recorded baseline","[DOM] RECORD whether the storefront renders an 'Access denied' landing for this state at all — after 2605501d a partially blocked multi-org member is expected to fall through to the healthy org instead {SPEC} (VCST-5281 AC3)
-[DOM] SWITCHER PRECONDITION — the 'Organizations' listbox in the account menu renders only when TWO OR MORE orgs are ACCESSIBLE, because blocked orgs are filtered server-side. In this cell's state (TechFlow blocked, only BuildRight accessible) exactly ONE org is accessible, so an ABSENT switcher is CORRECT behaviour and must NOT be reported as the storefront defect {OBSERVED} (2026-08-03: the switcher is conditional on two or more accessible orgs; earlier observations recorded it absent only because exactly one org was accessible)
+[DOM] SWITCHER PRECONDITION — the header Organizations control and its listbox 'Organizations' render only when TWO OR MORE orgs are ACCESSIBLE, because blocked orgs are filtered server-side. In this cell's state (TechFlow blocked, only BuildRight accessible) exactly ONE org is accessible, so an ABSENT switcher is CORRECT behaviour and must NOT be reported as the storefront defect {OBSERVED} (2026-08-03: the switcher is conditional on two or more accessible orgs; earlier observations recorded it absent only because exactly one org was accessible)
 [DOM] N/A GATE — if no 'Access denied' landing renders at all, which is the EXPECTED post-fix outcome because the pinned blocked org falls through to the healthy one, then the switcher question is NOT APPLICABLE: record N/A explicitly and score this assertion neither PASS nor FAIL {SPEC} (VCST-5281 AC3 — the fall-through removes the very denial landing this cell was written to inspect)
-[DOM] ONLY when a denial landing IS rendered AND two or more orgs are accessible: the account-menu popup must expose the 'Organizations' switcher listing the accessible orgs, not merely the user name and 'Logout' {BL} (BL-AUTH-013 — the org switcher must surface org-specific recovery)
+[DOM] ONLY when a denial landing IS rendered AND two or more orgs are accessible: the header Organizations control (data-test-id=""organizations-button"") renders and opens a listbox 'Organizations' listing the accessible orgs {OBSERVED} (vcst 2.63.0-pr-2667, /403)
 [STATE] the GetMe projection's user.contact.organizations.totalCount ($PC_ORGS) is greater than zero in the same state, proving the data needed to render a switcher is present client-side — this is the storefront's OWN operation, so it is exactly the data the page had available {OBSERVED} (a healthy org was resolvable on the denial page in REG-2026-07-30-1040 suite 011b COMP-E2E-025; the path is corrected here because organizations lives on ContactType, not on the UserType that me returns)
 [STATE] the discrimination premise held: at sign-in contact.currentOrganizationId named the BLOCKED @td(MULTI_ORG_TF_BR_ALT.org_techflow_id) — with the fixture's healthy baseline pin the denial page is never reached and every RECORD below would be vacuous {OBSERVED} (Step-4 gate control token, 2026-08-03)
-[STATE] a missing switcher on the denial page — ONLY when the two-or-more-accessible-orgs precondition above is actually met — is reported as the KNOWN-OPEN storefront half of BUG-multiorg-no-self-recovery-when-pinned-org-blocked-VCST-5281 and is NOT filed as a new regression {OBSERVED} (vc-frontend#2399 commit history reviewed 2026-08-03 — its only new commit is a dev merge)
+[STATE] a missing header Organizations control on a rendered denial landing — ONLY when the two-or-more-accessible-orgs precondition above is actually met — is recorded against BUG-multiorg-no-self-recovery-when-pinned-org-blocked-VCST-5281 (storefront half) and is NOT filed as a new regression {OBSERVED} (vcst 2.63.0-pr-2667: the control renders on /403 for a multi-org buyer; the sign-in denial path was not observed)
 [BODY] CORROBORATING RECORD (not a pass or fail): $EFFECTIVE_STATUS per org from myStatusInOrganization agrees with the status this case set through the membership API, confirming ResolveEffectiveStatus resolved the intended value server-side {OBSERVED} (2026-08-03: myStatusInOrganization returns the effective per-org status, membership.Status falling back to contact.Status)","[API] the pageContext response errors[] is empty even while the storefront route is denied
 [API] POST {{BACK_URL}}/api/customer/organization-memberships/search with a userId scoping filter shows TechFlow blocking and BuildRight healthy during the case, and both at the seeded baseline after teardown
 [CONSOLE] capture any TypeError raised while rendering the denial landing or the account-menu popup
 [NETWORK] record every 403 returned during the case rather than treating one as an automatic failure
 [API] PREFERRED PER-ORG ORACLE for any future status case: me { contact { organizations { items { myStatusInOrganization } } } } returns the server-computed effective status per org, which is strictly better than inferring it from a token refusal code — record $EFFECTIVE_STATUS alongside the code rather than in place of it
 [API] RECONCILED (2026-08-03, both lanes): once GENUINELY authenticated, GetMe on the storefront endpoint and pageContext on the platform endpoint agree EXACTLY — same permissions count, same lockedState, same organizations.totalCount. They never diverge; every apparent divergence traced to an UNAUTHENTICATED fallthrough caused by an endpoint/issuer mismatch, so treat a divergence as a PROBE defect until the positive control is shown to pass
-[API] FILTER SEMANTICS — the two organization counts are NOT inconsistent: the DEFAULT me { contact { organizations } } projection EXCLUDES blocked orgs (totalCount 0 when every org is blocked), while an EXPLICIT organizations(statuses: [""Invited""]) SURFACES them (totalCount 2, each myStatusInOrganization 'Invited'). That is exactly how the dashboard populates its invitations panel. myStatusInOrganization returns the SERVER-COMPUTED ResolveEffectiveStatus — measured 'Invited' for both orgs, matching what the membership API set","The switcher is reported as a defect while only ONE org was accessible (correct behaviour misfiled); the case is scored PASS or FAIL when no denial landing rendered at all instead of N/A; user.userName is 'Anonymous' or user.contact is null while the caller believes it is authenticated — the endpoint does not honour this token's issuer, so the projection is INVALID and MUST NOT be compared against the token claim; a projection compared against a token claim across an ENDPOINT/ISSUER MISMATCH (browser session against {{BACK_URL}}, or script bearer against {{FRONT_URL}}) returns permissions [] and contact null inside HTTP 200 with errors null, fabricating a BUG-A divergence in either direction; Sign-in yields no session at all so there is no page on which a switcher could render; the account-menu popup contains only the user name and Logout while pageContext reports a healthy org; the pageContext probe returns a NULL_REFERENCE resolver error inside HTTP 200 because storeId was omitted; the storefront homepage also returns 403; teardown leaves either membership blocking; navigation stalls >8s","Restore $TF_BASELINE and $BR_BASELINE verbatim and re-read both rows to confirm the fixture is healthy in both orgs. Restore contact.currentOrganizationId and contact.defaultOrganizationId from $CONTACT_BASELINE via PUT {{BACK_URL}}/api/contacts (204) and GET {{BACK_URL}}/api/members/@td(MULTI_ORG_TF_BR_ALT.id) to CONFIRM the pin is back to its recorded baseline — it is writable and resettable, so putting it back is this case's own responsibility. Sign out; leave Organization.Roles and organization status untouched MANDATORY RESTORE (a test restores its own state — never outsource correctness to a later re-seed): restore OrganizationMembership.Status to its seeded baseline (null) and isLocked to false, then GET {{BACK_URL}}/api/customer/organization-memberships/{id} to CONFIRM the restore landed. A left-behind blocking status poisons every later positive condition with a failure that reads like a product bug. SAFETY NET ONLY, for a run that aborted before its teardown: the seeder's reuse check now compares status too, so npm run seed:b2b:memberships -- --only <token> re-converges a dirty fixture and logs the correction (e.g. [drift: status Rejected->Invited], or [drift: status Invited->null] when the declared cell is blank) — that is a recovery path, never this case's primary mechanism.",VCST-5281 BUG-multiorg-no-self-recovery-when-pinned-org-blocked-VCST-5281; Promoted: VCST-5281 -> 032 (2026-08-04),Reviewed
+[API] FILTER SEMANTICS — the two organization counts are NOT inconsistent: the DEFAULT me { contact { organizations } } projection EXCLUDES blocked orgs (totalCount 0 when every org is blocked), while an EXPLICIT organizations(statuses: [""Invited""]) SURFACES them (totalCount 2, each myStatusInOrganization 'Invited'). That is exactly how the dashboard populates its invitations panel. myStatusInOrganization returns the SERVER-COMPUTED ResolveEffectiveStatus — measured 'Invited' for both orgs, matching what the membership API set","The switcher is reported as a defect while only ONE org was accessible (correct behaviour misfiled); the case is scored PASS or FAIL when no denial landing rendered at all instead of N/A; user.userName is 'Anonymous' or user.contact is null while the caller believes it is authenticated — the endpoint does not honour this token's issuer, so the projection is INVALID and MUST NOT be compared against the token claim; a projection compared against a token claim across an ENDPOINT/ISSUER MISMATCH (browser session against {{BACK_URL}}, or script bearer against {{FRONT_URL}}) returns permissions [] and contact null inside HTTP 200 with errors null, fabricating a BUG-A divergence in either direction; Sign-in yields no session at all so there is no page on which a switcher could render; the header Organizations control is absent on a rendered denial landing while two or more orgs are accessible; the pageContext probe returns a NULL_REFERENCE resolver error inside HTTP 200 because storeId was omitted; the storefront homepage also returns 403; teardown leaves either membership blocking; navigation stalls >8s","Restore $TF_BASELINE and $BR_BASELINE verbatim and re-read both rows to confirm the fixture is healthy in both orgs. Restore contact.currentOrganizationId and contact.defaultOrganizationId from $CONTACT_BASELINE via PUT {{BACK_URL}}/api/contacts (204) and GET {{BACK_URL}}/api/members/@td(MULTI_ORG_TF_BR_ALT.id) to CONFIRM the pin is back to its recorded baseline — it is writable and resettable, so putting it back is this case's own responsibility. Sign out; leave Organization.Roles and organization status untouched MANDATORY RESTORE (a test restores its own state — never outsource correctness to a later re-seed): restore OrganizationMembership.Status to its seeded baseline (null) and isLocked to false, then GET {{BACK_URL}}/api/customer/organization-memberships/{id} to CONFIRM the restore landed. A left-behind blocking status poisons every later positive condition with a failure that reads like a product bug. SAFETY NET ONLY, for a run that aborted before its teardown: the seeder's reuse check now compares status too, so npm run seed:b2b:memberships -- --only <token> re-converges a dirty fixture and logs the correction (e.g. [drift: status Rejected->Invited], or [drift: status Invited->null] when the declared cell is blank) — that is a recovery path, never this case's primary mechanism.",VCST-5281 BUG-multiorg-no-self-recovery-when-pinned-org-blocked-VCST-5281; Promoted: VCST-5281 -> 032 (2026-08-04) | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Reviewed
 AUTH-077,Org Access Recovery — The Storefront Homepage Must Not Return 403 for a User With at Least One Healthy Org,Auth > Org Access Recovery > Non-Org Routes,Critical,"BL-AUTH-013, BL-B2B-001",ECL-14.3,"[PRE:CLEAR_SESSION]
 1. Fixture @td(MULTI_ORG_TF_BR_ALT.email) holds TWO memberships at the seeded baseline: TechFlow (@td(MULTI_ORG_TF_BR_ALT.org_techflow_id), org-maintainer) and BuildRight (@td(MULTI_ORG_TF_BR_ALT.org_buildright_id), org-employee). Baseline per-org OrganizationMembership.Status is Approved on both (declared explicitly) and Contact.Status is Approved, so the effective status resolves to Approved in both orgs; both are unlocked.
 2. FRONTEND LANE fixture — a concurrently running backend-lane case must never bind the same alias, because an OrganizationMembership row is the mutable state this case writes.

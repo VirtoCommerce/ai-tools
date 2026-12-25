@@ -171,7 +171,8 @@ and is shown to the operator before Stage 4, with the same two answers as Stage 
 - **Visual** — `Visual lane: RUN`: `vc-test:ui-ux-expert` on the free lane; its brief's first line invokes the
   Skill `vc-test:qa-design` (§Visual).
 - **Regression** — `Coverage triage + regression: RUN` and at least one non-stale case:
-  `/qa-regression <suites> --ids <non-stale case ids> --no-promote`, in its own message **after** every lane
+  `/qa-regression <suites> --ids <the scoped case ids> --no-promote` (scope and cap:
+  [`execution.md`](../skills/qa-test/execution.md) §Regression), in its own message **after** every lane
   above has returned — it takes all three browser slots and pool accounts (§Regression).
 - **Data** is made as each item's Data cell says (§Data); the ledger stays open through Stage 5.
 - **Join** — every bullet of §Join gate. You write the Results into the checklist; runners never edit it.
@@ -201,13 +202,16 @@ In this order ([`close-out.md`](../skills/qa-test/close-out.md) holds the rules)
    one question; on a yes write the returned id into `summary.json.tracker.comment_id`.
 9. **Status** — [`reporting.md`](../skills/qa-test/reporting.md) §5-status: asked, `qa-lead` only, never past
    `TESTED`; `BLOCKED` transitions nothing and the comment names the blocker.
-10. **Docs** — the ticket ends in Tested or Done ⇒ `/qa-docs <TICKET>` (reporting.md §5-docs).
+10. **Docs** — this run takes the ticket to Tested or Done ⇒ `/qa-docs <TICKET>` (reporting.md §5-docs; `/qa-test`'s trigger, not a `/qa-docs` gate).
 11. **Domain-map write-back** — a map exists and the run established something: reporting.md §5-docs-map.
     Non-blocking.
 12. **kb** — for each platform behaviour the verdict states: matched ⇒ `kb_confirm`, contradicted ⇒
     `kb_dispute`, nothing held ⇒ `kb_capture`
     ([`kb-capture-contract.md`](../knowledge/execution/kb-capture-contract.md)); the base is public. Ids into
-    `summary.json.report.kb`.
+    `summary.json.report.kb`. **Never a question** — Stage 5 asks only at steps 4, 8, 9 and 14; run it
+    (a background agent is fine) and report the ids. A write that does not land — this agent's or a
+    specialist's — goes into the closing message and `verdict.md` as its `⚠ kb` line (same file, §Not written);
+    a background kb agent's return is awaited before the closing message, so its lines are in it.
 13. **Run cost** — `run-cost.mjs` again: the per-step table into `summary.json.cost`, its `budget:` line into
     `verdict.md`; re-run `npm run summary:validate`.
 14. **Lifecycle** — `candidate_cases` or `stale_cases` non-empty ⇒ ONE question: `/qa-test-lifecycle

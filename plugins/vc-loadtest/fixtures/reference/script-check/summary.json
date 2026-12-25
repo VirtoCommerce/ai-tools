@@ -1,0 +1,3 @@
+{"schemaVersion":1,"kind":"vc-loadtest-summary","profile":"smoke","state":{"testRunDurationMs":4000},
+ "metrics":{"iterations":{"type":"counter","contains":"default","values":{"count":1,"rate":0.25}},
+  "http_req_duration{name:GetProduct,phase:plateau}":{"type":"trend","contains":"time","values":{"p(95)":182.4,"count":1}}}}

@@ -1,5 +1,5 @@
 ---
-description: "Keep regression-suite cases true to the product and take them out of Draft. After a PR, ticket, module update, deploy diff or release — or for a suite or domain — it syncs stale cases (update, rewrite, remove), writes the missing ones, reviews and fixes them, verifies every new or changed case live, and gives a verdict; for a ticket it then promotes the ticket's Draft cases. `promote VCST-XXXX` promotes only. Not for testing a ticket (/qa-test) or running suites (/qa-regression)."
+description: "Keep regression-suite cases true to the product and take them out of Draft. After a PR, ticket, module update, deploy diff or release — or for a suite or domain — it syncs stale cases (update, rewrite, remove), writes the missing ones, reviews and fixes them, runs only the new cases live (capped — not the regression, not the edited cases), and gives a verdict; for a ticket it then promotes the ticket's Draft cases. `promote VCST-XXXX` promotes only. Not for testing a ticket (/qa-test) or running suites (/qa-regression)."
 argument-hint: "PR <owner/repo>#N | VCST-XXXX | module <name> | diff | changelog <ver> | suite <ids> | domain <name> | promote VCST-XXXX [--run-id <RUN_ID|latest>]"
 ---
 

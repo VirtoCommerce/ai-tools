@@ -221,6 +221,23 @@ rule by inverting an assertion so a case matches current behaviour. Report the g
 `/qa-test-design` §1a → `/qa-test-cases-generator` Step 3 §1, where the chain is modelled first and the
 journey authored from it.
 
+### SEC-001: A security case does not name its probe `[Medium, per case, lint]` · SEC-002: a trust boundary with no refusal case `[judgment]`
+
+**SEC-001 (lint).** A case stamped `Technique:SEC` carries `Probe:SEC-<name>` (the closed set of
+`/qa-test-design` `security-abuse-cases.md` §The probes) and `Archetype:<token>` in `References`.
+Without the probe id the corpus cannot be asked which probes a feature has never had.
+
+**SEC-002 (reviewer judgment, never lint).** A suite whose cases send an operation that crosses one of
+the SEC triggers T1–T9 — a client-sent id, a server-owned value, an interpreter, an issued token, a
+privileged write — and has no `Technique:SEC` case for that operation. Report it as a gap with the
+trigger and the operation; whether a case is *needed* is SEC's four questions, not this rule. A SEC
+case is also checked against the oracle triple: a refusal alone, without the privileged read-back that
+nothing persisted, is a weak case (`security-abuse-cases.md` §The oracle triple).
+
+**Action under `--fix`:** add the missing `Probe:` / `Archetype:` stamp only when the case's steps make
+the probe unambiguous; a SEC-002 gap goes to `/qa-test-design` (SEC) → `/qa-test-lifecycle`, never a
+case synthesised here.
+
 ### T-006: Assertion is presence-only — cannot fail on a wrong value `[Informational file-level / Blocker at the appender]`
 
 **The rule.** Every case must carry ≥1 assertion of class `INV`, `REL`, `DER` or `SHAPE`. `PRES`
@@ -677,6 +694,24 @@ cannot run at all, because it burns triage time and erodes trust in the suite.
 - **Auto-fixable:** **No, deliberately.** Never set `Automation_Status: Deprecated` automatically.
   Deprecation silently removes coverage, so a wrong TRI-006 is invisible until a real regression ships.
   Always a human proposal. (Same reasoning as `/qa-review-bl`'s "retiring is destructive" rule.)
+
+## Stale notes (`STALE-*`)
+
+A case's note that says a defect is open, or a `[EXCLUSIVE:appsettings …]` tag, outlives the fix or the deploy. This is the case-text twin of Dimension 11: the note is a claim about the build, and nothing re-reads it. The rules are exact and live in `scripts/test-cases/stale-notes.ts`; this section is how a review uses them. Rule definitions, the ratchet baseline and what the rules deliberately do not flag: `.claude/knowledge/execution/regression-suites.md` §Stale notes.
+
+**How to run it.** `npm run suites:stale-notes` (add `-- --list` for the excerpt of each hit). It needs `JIRA_EMAIL` / `JIRA_API_TOKEN` / `JIRA_BASE_URL` for A1 and a GitHub token for B2; without them it prints a `skipped STALE-…` line and still judges A2/B1. **Quote every skipped line in the report** — a skipped rule is not a pass. `npm run suites:lint` already runs the offline half (A2, B1) on every PR.
+
+| Code | Finding | Severity | Auto-fixable |
+|------|---------|----------|--------------|
+| STALE-A1 | A note says a defect is open; its ticket is Done/Cancelled in Jira | High | No |
+| STALE-A2 | A note says a defect is open and carries no `VCST-` key | Medium | No |
+| STALE-B1 | `[EXCLUSIVE:appsettings X]` restates a `deployConfig` requirement the pre-flight already checks | Medium | No — dropping the tag also takes the case out of the exclusive wave, so on a stand that lacks the setting it is a decision |
+| STALE-B2 | The same, and the default stand already meets it | Medium | **Yes** — `npm run suites:stale-notes -- --fix` |
+
+- **Report only NEW findings** (the ones `suites:stale-notes` exits 1 for). The baselined ones are a known backlog, not a finding of this review. If a reviewed case is in the baseline, say so and leave it.
+- **Never "fix" a note by deleting it unchecked.** An A1 note is stale only if the fix is on the build under test: re-check the claim (VirtoOZ, the ticket, the PR) first. The safe rewrite when you cannot re-check is the claim-neutral one: *"VCST-N fixed <date>; a red on a build that carries the fix is a regression."* For A2, add the open ticket's key (search Jira) or record that none exists. For B2, `--fix` does it: it drops the tag and adds the case to the requirement's `cases[]` in `config/suite-requirements.json`.
+- **Never edit an expectation, step or assertion to make a hit go away** — only the note. `--fix` (`npm run suites:stale-notes -- --fix`, `--dry-run` first) repairs STALE-B2 only; it needs the GitHub token, edits raw text so the rest of the CSV is unchanged, re-parses every suite it writes and leaves a case alone whose tag also sits outside Preconditions. A1, A2 and a B1 without B2 are never auto-fixed. `/qa-review-tests --fix` runs it.
+- After a fix, `npm run suites:stale-notes -- --update-baseline` drops the entry; it never adds one.
 
 ---
 

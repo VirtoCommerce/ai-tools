@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { enumFlag, flagValue, rejectUnknownFlags } from "../lib/cli-args.ts";
 import { getEnvFacts } from "../lib/env-facts.ts";
 import { findEnv, lookedIn } from "../lib/env-layers.mjs";
+import { laneRoot } from "../lib/browser-secrets.mjs";
 import { checkMcpStatic, loadMcpRequirements, readMcpJson } from "./mcp-static.ts";
 import { buildChecks, CHANGE_FOR, findDuplicate, isBlocking, resolveSprint, type ChangeFor } from "./policy.ts";
 import { renderHuman } from "./render.ts";
@@ -43,7 +44,7 @@ if (expectRaw) {
 try {
   const now = new Date();
   const facts = await getEnvFacts({ components, storefront: argv.includes("--storefront"), now });
-  const mcpJson = readMcpJson(ROOT);
+  const mcpJson = readMcpJson(laneRoot(ROOT));   // a worktree's MCP servers are the main checkout's
   const mcp = { ...checkMcpStatic(forFlag, loadMcpRequirements(ROOT), mcpJson.json), jsonError: mcpJson.error };
   const sprint = forFlag === "ticket" ? resolveSprint(ROOT) : null;
   const duplicate = findDuplicate(ROOT, forFlag, { ticket, domain, env: facts.env, now });

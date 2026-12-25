@@ -44,9 +44,26 @@ function priorBugsOf(sec) {
   });
 }
 
-/** The per-row templates of the registry and the plan-entry prefix of their instances (`scenario:S-n`, `bug:PB-n`). */
-export const INSTANCE_PREFIX = { scenario: "scenario", "prior-bug": "bug" };
-/** The registry template an instance id (`scenario:S-2`, `bug:PB-1`) belongs to, and its row id; null for any other id. */
+// The `### Shared fixtures` table (vc-test, template.md): | F | State | Provided by | Used by | Modified by |. Provided by
+// starts `seeder <name>`, `live-discover` or `create once` — its first word(s) are the fixture's proof (`seeder`,
+// `live-discover`, `create-once`); anything else keeps its own first word, which the planner refuses. Used by and
+// Modified by list ids (`S-n`, `PB-n`, `ac-checks`); a modifier is a user too.
+const FIXTURE_USER = /\b(?:S-\d+|PB-\d+|ac-checks)\b/gi;
+const idsIn = (cell) => [...new Set([...String(cell ?? "").matchAll(FIXTURE_USER)].map((m) => (/^ac-checks$/i.test(m[0]) ? "ac-checks" : m[0].toUpperCase())))];
+export const fixtureProofOf = (provided) => {
+  const p = String(provided ?? "").trim().toLowerCase();
+  return /^seeder\b/.test(p) ? "seeder" : /^live-discover\b/.test(p) ? "live-discover" : /^create once\b/.test(p) ? "create-once" : (p.split(/\s+/)[0] || "missing");
+};
+export function fixturesOf(sec) {
+  return rows(block(sec, "Shared fixtures")).filter((c) => /^F-\d+$/.test(c[0] ?? "")).map((c) => {
+    const modifiers = idsIn(c[4]);
+    return { f: c[0], state: c[1] ?? "", provided: c[2] ?? "", proof: fixtureProofOf(c[2]), users: [...new Set([...idsIn(c[3]), ...modifiers])], modifiers };
+  });
+}
+
+/** The per-row templates of the registry and the plan-entry prefix of their instances (`scenario:S-n`, `bug:PB-n`, `fixture:F-n`). */
+export const INSTANCE_PREFIX = { scenario: "scenario", "prior-bug": "bug", fixture: "fixture" };
+/** The registry template an instance id (`scenario:S-2`, `bug:PB-1`, `fixture:F-1`) belongs to, and its row id; null for any other id. */
 export function instanceOf(registry, id) {
   const m = /^([a-z-]+):([A-Z]+-\d+)$/.exec(id);
   const per = m && Object.keys(INSTANCE_PREFIX).find((p) => INSTANCE_PREFIX[p] === m[1]);
@@ -63,7 +80,7 @@ export function readStrategy(md) {
     .map((c) => ({ s: c[0], cls: Number(c[1]), proof: (c[6] ?? "").toLowerCase(), exploratory: /^exploratory/i.test(c[4] ?? ""), writes: writesOf(c[7]) }));
   // the lines `rounds.mjs append` left for the strategy agent: any left means the round's section is not complete
   const tbd = sec.split("\n").filter((l) => l.includes("TBD — strategy agent")).length;
-  return { round: head ? Number(head[1]) : 0, status, rows: table, scenarios, priorBugs: priorBugsOf(sec), tbd };
+  return { round: head ? Number(head[1]) : 0, status, rows: table, scenarios, priorBugs: priorBugsOf(sec), fixtures: fixturesOf(sec), tbd };
 }
 
 export function loadRegistry(path = join(LIB, "artifacts.json")) {

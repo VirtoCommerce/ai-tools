@@ -13,7 +13,7 @@ You are executing {TASK_DESCRIPTION} for run {RUN_ID}.
 
 **Scope:**
 - Ticket/Suite/Feature: {SCOPE}
-- Environment: TEST_ENV={TEST_ENV} | Frontend: {FRONT_URL} | Backend: {BACK_URL} | Passwords: type {NAME_FORM} (MASTER_PASSWORD in every password field on a master stand; else e.g. ORG_USER_PASSWORD_{ENV} on .env.playwright.all, the bare name on a single-env file)
+- Environment: TEST_ENV={TEST_ENV} | Frontend: {FRONT_URL} | Backend: {BACK_URL} | Passwords: type {NAME_FORM} (MASTER_PASSWORD in every password field on a master stand; else NAME_<ENV>, e.g. ORG_USER_PASSWORD_{ENV})
 
 **Browser:** {BROWSER_SERVER} (fallback: {FALLBACK_BROWSER})
 
@@ -28,7 +28,7 @@ Then close each list by its handle (`kb_show`/`kb_none`).
 On a scripted suite run, ask instead on each deviation (FAIL, BLOCKED, unexpected result, incidental
 observation) and before every capture.
 At close-out, for each platform behaviour you report: matched ⇒ `kb_confirm`, contradicted ⇒
-`kb_dispute`, nothing held ⇒ `kb_capture` (anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`). List the entry ids in your output.
+`kb_dispute`, nothing held ⇒ `kb_capture` (anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`). List the entry ids in your output. Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 
 **Evidence policy:** Follow `skills/qa-evidence/evidence-capture-policy.md`
 - Screenshots: failures only (plus what a bug report, a guide, a visual check or a UI-claim tracker comment needs) — never a passing step

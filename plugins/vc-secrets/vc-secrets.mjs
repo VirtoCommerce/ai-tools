@@ -25,12 +25,13 @@ export {
 } from "./lib/config.mjs";
 
 export {
-    KEY_PREFIX, keyFor, keyToPath, legacyKeyToPath, detectLocalBackend, secretsDir, psEncode, psCommand,
-    PS_CRED_READ, PS_CRED_WRITE, oversizeMarkerPath, recordOversizeMarker, clearOversizeMarker, readOversizeMarker,
-    PS_CRED_DELETE, decodeCredBlobHex, buildLocalRead, buildLocalWrite, buildLocalDelete, deleteEntryIo,
-    PS_CRED_READ_MANY, buildCredReadMany, credReadManyIo, buildKeyvaultRead, TIMEOUT_LOCAL_MS, TIMEOUT_AZ_MS,
+    KEY_PREFIX, keyFor, keyToPath, legacyKeyToPath, detectLocalBackend, oauthBackend, OAUTH_BACKENDS, dpapiKeyToPath, readDpapiFile, renameWithRetry, RENAME_ATTEMPTS, secretsDir,
+    psEncode, psCommand, PS_CRED_READ, PS_CRED_WRITE, PS_CRED_DELETE, decodeCredBlobHex, buildLocalRead, buildLocalWrite, buildLocalDelete, deleteEntryIo,
+    PS_CRED_READ_MANY, buildCredReadMany, credReadManyIo, CS_DPAPI, PS_DPAPI_PROTECT, PS_DPAPI_UNPROTECT_MANY,
+    buildDpapiProtect, unprotectManyIo, buildKeyvaultRead, TIMEOUT_LOCAL_MS, TIMEOUT_AZ_MS,
     SECURITY_LINE_LIMIT, WCM_BLOB_LIMIT, quoteForSecurityInteractive, writeSecretValue, makeSecretResolver,
     mapResolveError, cmdMigrate, newKeyPresent, readLegacyLocalValue,
+    PS_CRED_EXISTS, buildLocalPresence, entryPresent,
 } from "./lib/keystore.mjs";
 
 export {
@@ -66,8 +67,8 @@ export {
 } from "./lib/doctor.mjs";
 
 export {
-    runCli, hardenSpawnEnv, failureLine, applyKeystrokes, promptHidden, cmdSet, cmdUnlock, unlockTargets,
-    emitConfig, cmdEmitConfig,
+    runCli, hardenSpawnEnv, failureLine, applyKeystrokes, promptHidden, cmdSet, cmdHas, mainHas, cmdUnlock,
+    unlockTargets, emitConfig, cmdEmitConfig,
 } from "./lib/cli.mjs";
 
 // Re-exported so the test files and test-fixtures.mjs reach them through the namespace import they
@@ -79,7 +80,7 @@ export {
     clientNames, clientDescriptor, MIN_VERSION_UNKNOWN,
 } from "./clients.mjs";
 export {
-    defaultDataHome, defaultShimDir, defaultShimPath,
+    CLIENT_HOME_DIRS, clientOwning, defaultDataHome, defaultShimDir, defaultShimPath,
 } from "./scripts/shim-path.mjs";
 export {
     PACKAGE_NAME_RE, BIN_NAME_RE,

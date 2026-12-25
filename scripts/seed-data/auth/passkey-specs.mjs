@@ -19,8 +19,10 @@
  *   PK_BO_MANAGER(_2) back-office Manager (not Customer, not Administrator), no contact, no store,
  *                     holding BO_ROLE (our own role, store:access + store:read only). Two accounts so
  *                     the Admin Shell and the AngularJS runs keep independent key sets.
- *   PK_OPERATOR       Manager holding OPERATOR_ROLE (our own role, platform:security:loginOnBehalf only)
- *                     — the impersonation operator. Exists because the shared IMPERSONATION_ADMIN does
+ *   PK_OPERATOR       Manager holding OPERATOR_ROLE (our own role, platform:security:loginOnBehalf only,
+ *                     scoped StoreSelectedScope = STORE_ID — VCST-6608: an unscoped grant is refused
+ *                     403) — the impersonation operator. It can impersonate PK_BUYER (on STORE_ID) and
+ *                     must NOT impersonate PK_FOREIGN_STORE (another store): --verify proves both. Exists because the shared IMPERSONATION_ADMIN does
  *                     not authenticate on every env with the lane's password; seeded on STORE_ID so it
  *                     can sign in to the storefront before it impersonates.
  *   PK_FOREIGN_STORE  personal customer, NO organization, on a FOREIGN store: an existing store that is
@@ -70,11 +72,26 @@ export const BO_ROLE_NAME = BO_ROLE.name;
 export const OPERATOR_ROLE = {
   id: 'AGENT-TEST-PK-Impersonator',
   name: 'AGENT-TEST-PK-Impersonator',
-  description: 'AGENT-TEST VCST-6121 impersonation operator: platform:security:loginOnBehalf only. Safe to delete.',
+  description: 'AGENT-TEST VCST-6121 impersonation operator: platform:security:loginOnBehalf only, scoped to the run store. Safe to delete.',
   permissions: ['platform:security:loginOnBehalf'],
+  /**
+   * permission → the store tokens its StoreSelectedScope names (VCST-6608, vc-platform#3191 +
+   * vc-module-store#201: the impersonate grant needs the target's store in the operator's scoped grants).
+   * A token, resolved at seed time by resolveScopeStores — never a store id literal.
+   */
+  storeScopes: { 'platform:security:loginOnBehalf': [STORE_TOKEN] },
 };
 /** Every role this seeder owns: upserted (pinned id) by the seed, deleted by the teardown. */
 export const OWN_ROLES = [BO_ROLE, OPERATOR_ROLE];
+
+/** `{permission → store ids}` of a role spec, store tokens resolved against the env's STORE_ID ({} = unscoped). */
+export function resolveScopeStores(roleSpec, envStoreId) {
+  const out = {};
+  for (const [perm, tokens] of Object.entries(roleSpec?.storeScopes || {})) {
+    out[perm] = tokens.map((t) => (t === STORE_TOKEN ? String(envStoreId || '') : '')).filter(Boolean);
+  }
+  return out;
+}
 
 export const ORGS = [
   { key: 'ORG-MAIN', alias: 'PK_ORG_MAIN', name: 'AGENT-TEST-PK-Org-Main' },

@@ -6,7 +6,7 @@
 // running, so it is never DEPLOYED. A side that cannot be read is UNKNOWN with its reason — F6 then fires on doubt
 // (§5.2) — and never reads as "not deployed".
 // CLI (the admin password reaches it only through the bridge):
-//   node "$VC_RUN" runner plugin deployed --key <KEY> [--expect <file: [{ id, version }]>]   → <WORK>/deployed.json
+//   node "$VC_RUN" runner plugin deployed --key <KEY> [--expect <file: [{ id, version, excluded? }]>]   → <WORK>/deployed.json
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -101,11 +101,14 @@ export async function deployed({ backUrl, frontUrl, admin, password, fetch = glo
 /**
  * Each expected module against the stand: DEPLOYED, NOT DEPLOYED, or UNKNOWN when the module list could not be read.
  * The right version that is not installed or failed to load is NOT DEPLOYED, with that `reason`: its code is not running.
+ * An expect row the operator excluded on purpose (`excluded: "<reason>"`, the ticket-context bundle's deploy.excluded[])
+ * is EXCLUDED with that reason, whatever the stand runs: it is never NOT DEPLOYED and never a blocker.
  */
 export function compareExpected(d, expect) {
   const known = Array.isArray(d.modules);
   const live = new Map(known ? d.modules.map((m) => [m.id.toLowerCase(), m]) : []);
-  return expect.map(({ id, version }) => {
+  return expect.map(({ id, version, excluded }) => {
+    if (excluded) return { id, expected: version, live: live.get(String(id).toLowerCase())?.version ?? null, verdict: "EXCLUDED", reason: `not deployed on purpose — ${excluded}` };
     if (!known) return { id, expected: version, live: null, verdict: "UNKNOWN" };
     const m = live.get(String(id).toLowerCase());
     const row = { id, expected: version, live: m?.version ?? null };

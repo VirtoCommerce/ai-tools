@@ -48,6 +48,10 @@ The mental model, in more detail: [`docs/using-commands-and-skills.md`](../../..
   ([`../../rules/test-data.md`](../../rules/test-data.md) GOLDEN RULE).
 - Enforced by `npm run context:check`.
 
+**Changing the harness itself** — a hook, a gate, an always-loaded rule, a duplicated file, a
+doer/reviewer pair, the collector or the `kb` wiring — is held to
+[`harness-requirements.md`](harness-requirements.md) and checked by `npm run harness:check`.
+
 ## 4. Mandatory content — cite each rule the component touches
 
 | If the component… | It must carry (as a citation) |
@@ -126,7 +130,9 @@ Mechanic, ask one question: *does its output state how the platform behaves?* If
    
    Door, fields, anchor forms and where each value comes from:
    [`../execution/kb-capture-contract.md`](../execution/kb-capture-contract.md). MCP first, as for
-   the read step. Never capture a second copy of something the base already holds.
+   the read step. Never capture a second copy of something the base already holds. The step is
+   never a question to the operator, and a write that does not land reaches them as a `⚠ kb` line
+   (same file, §Not written); a component's step cites that section, never restates it.
    **The write step also covers what the run noticed on the side**, not only what its verdicts
    state: a case that PASSes can still show something new about the platform. The bar is one
    question — *would the next run otherwise have to find this out again?*
@@ -174,6 +180,7 @@ N. **Bank what the run established** — for each platform behaviour your output
    `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 ```
 
 The dispatch-brief line lives in [`agent-dispatch.md`](../../templates/agent-dispatch.md)
@@ -200,7 +207,7 @@ fixes it. A new component is born compliant (§6) and never gets a row.
 
 **Enforcement, not prose — undecided.** A `SubagentStop` hook reads the subagent transcript. When
 it finds at least N live-observation calls (browser, GraphQL, REST) and zero `kb` calls, it blocks
-completion **once** with a reason. The precedent is `hooks/enforce-real-user.mjs`, and the cost
+completion **once** with a reason. The cost
 argument is in the `kb-harvest.mjs` header: this hook blocks only when the step was skipped, never
 on every turn. It is code, so its detection logic gets a temporary unit test while it is built (deleted before commit, `knowledge/execution/when-to-write-a-test.md` RULE 2). It needs its own
 go-ahead.

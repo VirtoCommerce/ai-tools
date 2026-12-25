@@ -82,8 +82,8 @@ test("token guide: the GitHub token is ONE classic `repo` token, in 3 lines like
   const { fileURLToPath } = await import("node:url");
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   // vc-init moved the token texts out of the .env.local template into lib/token-guide.mjs (VCST-6402:
-  // tokens are stored in vc-secrets); the root .claude/ copy still carries them in scaffold-secrets.
-  for (const rel of ["plugins/vc-init/skills/project-init/lib/token-guide.mjs", ".claude/skills/project-init/scaffold-secrets.mjs"]) {
+  // tokens are stored in vc-secrets).
+  for (const rel of ["plugins/vc-init/skills/project-init/lib/token-guide.mjs"]) {
     const src = readFileSync(join(root, rel), "utf8");
     const entry = src.slice(src.indexOf("  GITHUB_FIX_BUGS_TOKEN: {"), src.indexOf("  ADO_PAT: {"));
     const fields = entry.split("\n").filter((l) => /^\s+(what|why|where):/.test(l));

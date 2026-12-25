@@ -5,7 +5,7 @@ Supporting file for [`SKILL.md`](SKILL.md) §Final step. Read it at the very end
 ## Final step — offer self-diagnostics (consent-gated)
 
 At the **very end of every `/qa-hotfix` run** — whether it published a hotfix, STOPPED, or BAILed —
-offer to self-diagnose this session with [`/vc-self-check`](../vc-self-check/SKILL.md), the plugin's
+offer to self-diagnose this session with [`/vc-self-check`](../../../plugins/vc-fix/skills/vc-self-check/SKILL.md), the plugin's
 Tier-B self-diagnostician. A hotfix touches many moving parts (PR/release gates, cherry-picks across
 support lines, the Release-hotfix workflow, JIRA transitions), so a run is a rich signal for catching
 a degraded or broken skill.

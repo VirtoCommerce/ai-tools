@@ -172,7 +172,7 @@ BLOCKED ❌ → escalate to qa-lead
 
 Full text of every step (test-plan template, caller table, promotion detail): `skills/qa-test-cases-generator/specialist-workflow.md` — **read it when you run the workflow.** The gates below hold regardless. Writing a `.spec` for a case: load `/qa-test-automation`.
 
-0. **Ask the base for this run's coordinates** — for each page path / GraphQL operation / endpoint in scope: `mcp__kb__kb_ask` (deferred — `ToolSearch` → `select:mcp__kb__kb_ask,mcp__kb__kb_show,mcp__kb__kb_none,mcp__kb__kb_capture,mcp__kb__kb_confirm,mcp__kb__kb_dispute`; CLI: `npm run kb -- ask "<coordinate> <question>"`). Record hit ids; close each list by its handle (`kb_show`/`kb_none`); a miss is not a blocker. Rule: `CLAUDE.md` §Essential Rules → *Product context*.
+0. **Ask the base for this run's coordinates** — for each page path / GraphQL operation / endpoint in scope: `mcp__kb__kb_ask` (deferred — load the `kb` tools with the `ToolSearch` line in *Product context*; CLI: `npm run kb -- ask "<coordinate> <question>"`). Record hit ids; close each list by its handle (`kb_show`/`kb_none`); a miss is not a blocker. Rule: `CLAUDE.md` §Essential Rules → *Product context*.
 1. **Look up docs** — the ticket's ACs, then the grounding order in shared-instructions §Product behaviour (domain map → VirtoOZ → module README/docs → live; Context7 only as VirtoOZ's fallback), the design link, scope and dependencies
 2. **Decompose into layers** — which of API, GraphQL, Admin, Storefront, E2E apply; record in the test plan
 3. **Explore per layer (MANDATORY)** — `/qa-sbtm <feature>` first, then the UI Exploration Protocol; `/qa-api ref <module>` for exact mutation/query signatures before writing steps
@@ -185,7 +185,7 @@ Full text of every step (test-plan template, caller table, promotion detail): `s
 9. **Organize into suites** — cases land in `regression/suites/` as `Draft`, never in a ticket folder (there is no `reports/tickets/**/test-cases.csv`). Append with `append-test-cases-to-suite.ts … --check-global-ids`, never a hand-rolled append, then `suites:sync`. Who flips the status depends on the caller — table in the workflow file
 10. **Create RTM** — per-layer coverage ("AC-1 covered by API-042, GQL-042, E2E-042"); target >=95% overall
 11. **Validate (MANDATORY)** — P0/P1 per layer: UI in Playwright, API via Postman/curl, GraphQL in GraphiQL; fix mismatches
-12. **Bank what the exploration established** — for each platform behaviour your output states: matched ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI: `npm run kb -- capture`). Anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+12. **Bank what the exploration established** — for each platform behaviour your output states: matched ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI: `npm run kb -- capture`). Anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output. Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 13. **Deliver Feature Test Matrix** — test plan path, cases by layer × priority (Draft vs Reviewed counts), coverage %, delegation per layer, JIRA links, kb ids
 
 ### Cross-Layer Verification Checklist

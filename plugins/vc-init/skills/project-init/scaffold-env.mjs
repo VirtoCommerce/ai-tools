@@ -11,11 +11,15 @@
  *
  * Keys marked `scope: "project"` (the tracker / code-host connection — the same for every
  * environment) go to `.env.local` instead, once, and never into `.env.<env>`. Before writing,
- * a project onboarded with them in `.env.<env>` has them moved over (lib/project-env.mjs).
+ * a project onboarded with them in `.env.<env>` has them moved over (lib/project-env.mjs) —
+ * except where the team keeps them in its git-tracked env files: then the new env file gets a
+ * copy of the shared value (else that env would have none) and the run says so by name. A key
+ * in `.env.defaults` (read by every env) is never written anywhere.
  *
  * Fields are topology-driven (flags below) and limited to what the plugin needs to
- * run (config.js core-required non-secrets + the tracker connection). ENV_RISK and
- * ADMIN are pre-filled with safe defaults; everything else is an empty placeholder.
+ * run (config.js core-required non-secrets + the tracker connection); everything is an
+ * empty placeholder. The test accounts' logins (ADMIN, USER_EMAIL) are NOT written here:
+ * they live in the test-account store beside their passwords (scaffold-secrets.mjs).
  *
  * IDEMPOTENT: appends only the keys not already present (a line matching `^KEY=`),
  * so a re-run never clobbers values the operator has filled.
@@ -49,7 +53,7 @@ import { resolveOutPath, outputRoot } from "./lib/paths.mjs";
 // Protect BEFORE creating. gen-mcp's .gitignore block only ran at §7, so every file created
 // earlier in the flow existed un-ignored until then (VCST-5774 review #4). Idempotent — the four
 // writers all call it, and only the first one actually appends.
-import { ensureProjectIgnores } from "./lib/gitignore.mjs";
+import { ensureProjectIgnores, ignoreFile } from "./lib/gitignore.mjs";
 import { isHostGoverned } from "./lib/governance.mjs";
 import { describeSelector, ensureTestEnvSelector } from "./lib/test-env-selector.mjs";
 import { LOCAL_FILE, LOCAL_HEADER, LOCAL_HEADER_HOST, LOCAL_SECTION, envHeader, describeMove, envSuffixesIn, keyComment, keySuffixes, moveProjectKeys, readKey, serializeValue } from "./lib/project-env.mjs";
@@ -88,9 +92,12 @@ export const CATALOG = [
     what: "Admin SPA / platform URL.", where: "e.g. https://platform.example.com" }],
   ["STORE_ID",         { include: () => true, optional: true,
     what: "Primary store identifier — leave EMPTY to detect it from FRONT_URL.", where: "fill it only if detection fails: Platform → Stores, e.g. B2B-store." }],
-  ["ADMIN",            { def: "admin", include: (o) => !o.hostGoverned,
+  // The built-in test accounts' logins are fields of the test-account store now (test-accounts.local.json,
+  // scaffold-secrets.mjs writes them), never a line here. Kept in the CATALOG, never emitted (`store: true`), so
+  // normalize-env still checks the line a not-yet-migrated .env.<env> carries (creds-to-store.mjs moves it).
+  ["ADMIN",            { def: "admin", store: true, include: () => false,
     what: "Admin login (identifier, NOT the password).", where: "usually 'admin'." }],
-  ["USER_EMAIL",       { include: (o) => !o.hostGoverned,
+  ["USER_EMAIL",       { store: true, include: () => false,
     what: "Storefront test-user email.", where: "an existing storefront TEST account." }],
   ["JIRA_BASE_URL",    { include: (o) => o.tracker === "jira", type: "url", scope: "project",
     // No warnOnPath: a self-hosted Jira Server can legitimately live at https://host/jira.
@@ -134,7 +141,7 @@ function main() {
   const outPath = resolveOutPath(args.out, `.env.${env}`);
   const localPath = join(dirname(outPath), LOCAL_FILE);
   const ignored = ensureProjectIgnores(outputRoot());
-  if (ignored.length) console.log(`[scaffold-env] .gitignore += ${ignored.join(", ")}`);
+  if (ignored.length) console.log(`[scaffold-env] ${ignoreFile(outputRoot())} += ${ignored.join(", ")}`);
 
   // A project onboarded before the split keeps its tracker connection in every .env.<env>: move it first,
   // so the checks below see where it lives now and nothing is emitted twice.
@@ -143,6 +150,10 @@ function main() {
 
   const existing = existsSync(outPath) ? readFileSync(outPath, "utf-8") : "";
   const existingLocal = existsSync(localPath) ? readFileSync(localPath, "utf-8") : "";
+  // `.env.defaults` fills every env's gaps: a project key there already serves this env, so no file gets a copy.
+  const defaultsPath = join(dirname(outPath), ".env.defaults");
+  const existingDefaults = existsSync(defaultsPath) ? readFileSync(defaultsPath, "utf-8") : "";
+  const copied = [];
 
   const SUFFIX = env.toUpperCase();
   const envSuffixes = envSuffixesIn(dirname(outPath), env);
@@ -155,6 +166,7 @@ function main() {
     const project = meta.scope === "project";
     // Same line shapes the move and dotenv accept (`export KEY=`, `KEY =`), not just a bare `KEY=`.
     if (readKey(project ? existingLocal : existing, key) !== null) { skipped.push(key); continue; }
+    if (project && readKey(existingDefaults, key) !== null) { skipped.push(`${key} (.env.defaults)`); continue; }
     // A conflicting key is still in the env files: never add a third copy next to it.
     if (project && move.conflicts.some((c) => c.key === key)) { skipped.push(key); continue; }
     // The team keeps this key in its committed env files: this env file gets it beside them, with the
@@ -164,6 +176,7 @@ function main() {
       if (readKey(existing, key) !== null) { skipped.push(key); continue; }
       blocks.push(keyComment(key, meta) + `${key}=${serializeValue(kept.value) ?? ""}\n`);
       emitted.push({ key, name: key, file: "", filled: kept.value !== "" });
+      copied.push({ key, from: kept.in });
       continue;
     }
     // Kept per env (`KEY_<ENV>`, one tracker per stand): this env gets its own suffixed line, never a bare
@@ -201,6 +214,12 @@ function main() {
   if (toFill.length) console.log(`[scaffold-env] to fill: ${toFill.map(label).join(", ")}`);
   if (optional.length) console.log(`[scaffold-env] may stay empty (detected): ${optional.map(label).join(", ")}`);
   if (skipped.length) console.log(`[scaffold-env] already present (kept): ${skipped.join(", ")}`);
+  // Say it out loud: the new env file is one the team may commit, and these lines are project settings in it.
+  for (const c of copied) {
+    console.log(`[scaffold-env] copied ${c.key} into ${outPath} from the team's git-tracked ${c.from.join(", ")} — ` +
+      "this project keeps it per env file, so this env needs its own line. To keep it in one place, move it to .env.defaults " +
+      "(committed, read by every env) and delete it from the .env.<env> files.");
+  }
   if (args.print && emitted.length) console.log(`[scaffold-env] placeholders emitted: ${emitted.length}`);
 
   // The project's default env, so a command run without one does not fall back to the built-in vcst.

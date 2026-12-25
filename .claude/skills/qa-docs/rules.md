@@ -5,8 +5,11 @@ sections by name.
 
 ## Evidence bar
 
-- **Only for a tested ticket.** The gate is the ticket's tracker status **Tested** or **Done**, read live —
-  any other status is the refusal `not-tested` (`SKILL.md` step 1).
+- **Any tracker status.** The gate is the evidence, not the board: the run's verdict, its `PASS` rows
+  (below) and the change on the stand (§Shipped in). The status read at `SKILL.md` step 1 is recorded, never refused.
+- **Only a run that passed.** A verdict other than `PASS` or `PASS WITH NOTES` — `FAIL`, `BLOCKED`, or none
+  yet — is the refusal `verdict-not-pass` (`SKILL.md` step 1), whatever its `PASS` rows: a *What's new* built
+  from them would state a feature the run found broken.
 - **Every instruction maps to a `PASS` row** of the run's `testing-checklist.md`: each step, each setting,
   each "you can now…". A condition that is `UNCOVERED`, or carries a `PASS WITH NOTES` note, is left out
   and named on the `Not documented` line. Padding is worse than leaving out: it puts an unverified
@@ -18,6 +21,9 @@ sections by name.
   URL. A doc is authoritative for mechanism, never for exact UI strings, control types or counts — those
   come from the screen ([`../../knowledge/agents/qa/shared-instructions.md`](../../knowledge/agents/qa/shared-instructions.md)
   §What VirtoOZ is authoritative FOR).
+- **The sprint mode** ([`sprint.md`](sprint.md)) shows a story that has no ticket document only as it was
+  observed on a stand by its capture walk — never from ticket or PR text — and keeps its QA state in the
+  sprint record only, never on a slide or in its notes. A step that differs on the stand is not shown. Such a story gets no ticket document.
 
 ## Shipped in
 
@@ -48,6 +54,8 @@ film alike:
    — scrub every client host, path, identifier and datum. A payload that cannot be shown clean is described
    in prose; a frame that carries a real customer record is cropped or not used. A third-party trademark
    on the stand (a store logo) is masked.
+4. **A film shows nothing internal** — no host, port, stand name, colleague's or test account's name, and no
+   AI product's logo or name: [`media.md`](media.md) §Film, step 7.
 
 ## Truth guardrail
 

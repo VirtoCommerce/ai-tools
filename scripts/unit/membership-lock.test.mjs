@@ -143,7 +143,7 @@ test('legStateMatches compares BOTH halves, so a half-applied state is not repor
 
 test('assertWritable REFUSES IMPERSONATE_TARGET_BLOCKED by name, and says what depends on it', () => {
   assert.throws(
-    () => assertWritable(V6_IS_READ_ONLY.membershipId, [V6_IS_READ_ONLY.membershipId], { lane: 'frontend' }),
+    () => assertWritable('v6-membership', ['v6-membership'], { lane: 'frontend', readOnlyIds: ['v6-membership'] }),
     (e) => /REFUSING/.test(e.message) && /082/.test(e.message) && /V6/.test(e.message),
     'the named refusal must fire EVEN when the id is passed in the allowlist — it is the last line of defence',
   );

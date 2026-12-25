@@ -15,7 +15,12 @@ const MAX_BROWSER_LANES = 3;
 const INSTANCES = {
   scenario: { noun: "scenarios", key: "scenario", list: (st) => (st.scenarios ?? []).map((sc) => ({ name: sc.s, proof: sc.proof, item: sc })) },
   "prior-bug": { noun: "prior bugs", key: "bug", list: (st) => (st.priorBugs ?? []).map((b) => ({ name: b.pb, proof: b.proof, item: b })) },
+  // A shared fixture (`### Shared fixtures`, F-n): one agent builds or finds the state once, in the first wave, and
+  // writes its ids to <RUN_DIR>/fixtures/F-n.json; every entry its Used by / Modified by names waits for it.
+  fixture: { noun: "shared fixtures", key: "fixture", list: (st) => (st.fixtures ?? []).map((f) => ({ name: f.f, proof: f.proof, item: f })) },
 };
+// A fixture's user id in the strategy → its plan entry id.
+const planIdOf = (u) => (/^S-\d+$/.test(u) ? `scenario:${u}` : /^PB-\d+$/.test(u) ? `bug:${u}` : u);
 
 // A `run` block names a plugin agent (`vc-test:<name>`, whose prompt and model live in agents/<name>.md) OR a brief a
 // general agent reads — never both, and a brief or a plugin agent must exist (a stale checkout can carry an old registry
@@ -76,6 +81,18 @@ export function planRun({ strategy, registry, capabilities, root = PLUGIN_ROOT }
   // A derived artifact follows an artifact id or a row name ("Scenarios" = at least one scenario instantiated).
   const active = (d) => selected.has(d) || [...selected.values()].some((s) => s.instanceOf === d);
   for (const e of registry.artifacts) if (e.derivedFrom && active(e.derivedFrom)) selected.set(e.id, { entry: e, order: null });
+  // Each user of a shared fixture waits for it and is told its file; a user the plan does not hold is the strategy's error.
+  for (const f of strategy.fixtures ?? []) {
+    const fid = `fixture:${f.f}`;
+    if (!selected.has(fid)) continue;
+    if (!f.users.length) errors.push(`${f.f}: Used by names no S-n, PB-n or ac-checks — a fixture nobody uses is not shared`);
+    for (const u of f.users) {
+      const s = selected.get(planIdOf(u));
+      if (!s) { errors.push(`${f.f}: Used by names ${u}, which is not in this plan`); continue; }
+      s.entry = { ...s.entry, needs: [...s.entry.needs, fid] };
+      (s.fixtures ??= []).push({ id: f.f, file: `fixtures/${f.f}.json`, modifies: f.modifiers.includes(u) });
+    }
+  }
 
   for (const s of selected.values()) errors.push(...runBlockErrors(s.entry, root));
   if (registry.artifacts.some((e) => e.id === "checklist") && !selected.has("checklist")) errors.push("Checklist is not RUN — nothing would decide the ACs");
@@ -114,19 +131,24 @@ export function planRun({ strategy, registry, capabilities, root = PLUGIN_ROOT }
   const isGlobal = (s) => !!s.scenario?.writes.some(shared);
   const runningIn = []; // wave -> how many dispatched entries it holds
   const globalIn = []; // wave -> it holds a writer of shared state
+  // An entry that MODIFIES a shared fixture never shares a wave with another user of that fixture: what it changes
+  // would falsify what they observe (and two modifiers would race each other).
+  const fixtureUsersIn = []; // wave -> [{ id, modifies }]
+  const fixtureClash = (w, s) => (s.fixtures ?? []).some((f) => (fixtureUsersIn[w] ?? []).some((o) => o.id === f.id && (o.modifies || f.modifies)));
   for (const id of ordered) {
     const s = selected.get(id);
     let w = 1 + Math.max(0, ...needsOf(s).map((n) => wave.get(n)));
     const browser = (s.pool || s.entry.lane?.startsWith("browser:")) && !s.missing;
     const freeLane = (x) => (s.pool ? s.pool.find((l) => !lanesIn[x]?.has(l)) : !lanesIn[x]?.has(s.entry.lane));
     const alone = (x) => s.missing || (isGlobal(s) ? !runningIn[x] : !globalIn[x]);
-    while ((browser && ((browserCount[w] ?? 0) >= MAX_BROWSER_LANES || !freeLane(w))) || (s.scenario && clash(w, s.scenario)) || !alone(w)) w++;
+    while ((browser && ((browserCount[w] ?? 0) >= MAX_BROWSER_LANES || !freeLane(w))) || (s.scenario && clash(w, s.scenario)) || fixtureClash(w, s) || !alone(w)) w++;
     if (browser) {
       s.lane = s.pool ? freeLane(w) : s.entry.lane;
       browserCount[w] = (browserCount[w] ?? 0) + 1;
       (lanesIn[w] ??= new Set()).add(s.lane);
     }
     if (s.scenario) (writersIn[w] ??= []).push(s.scenario);
+    if (!s.missing) for (const f of s.fixtures ?? []) (fixtureUsersIn[w] ??= []).push(f);
     if (!s.missing) runningIn[w] = (runningIn[w] ?? 0) + 1;
     if (isGlobal(s)) globalIn[w] = true;
     wave.set(id, w);
@@ -134,8 +156,9 @@ export function planRun({ strategy, registry, capabilities, root = PLUGIN_ROOT }
   const waves = [];
   for (const id of ordered) {
     const w = wave.get(id) - 1;
-    const { entry, missing } = selected.get(id);
-    (waves[w] ??= []).push({ id, lane: selected.get(id).lane ?? entry.lane, run: entry.run, ...(selected.get(id).scenario?.exploratory ? { exploratory: true } : {}), ...(missing ? { missing } : {}) });
+    const { entry, missing, fixtures } = selected.get(id);
+    (waves[w] ??= []).push({ id, lane: selected.get(id).lane ?? entry.lane, run: entry.run, ...(selected.get(id).scenario?.exploratory ? { exploratory: true } : {}),
+      ...(fixtures ? { fixtures } : {}), ...(missing ? { missing } : {}) });
   }
   return { ok: true, waves: waves.filter(Boolean).map((w) => w.sort((a, b) => byId(a.id, b.id))), notRun };
 }

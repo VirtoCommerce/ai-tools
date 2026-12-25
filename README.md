@@ -25,6 +25,8 @@ This repo hosts two things:
      from the OS credential store or Azure Key Vault, so no client config holds a token. `vc-init` depends on it.
    - **[`vc-frontend`](plugins/vc-frontend/)** — for the storefront theme: brings upstream vc-frontend into a
      fork without losing the fork's look, and adds a storefront plugin to a backend module. Independent of the others.
+   - **[`vc-loadtest`](plugins/vc-loadtest/)** (in development) — load testing, built stage by stage; today
+     `/loadtest-init` sets a project up from an empty folder (repository, stand, admin login). Depends on `vc-init` + `vc-secrets`.
 2. **The full `vc-qa` agent crew** (regression, BA analysis, the regression suites, the agent crew) — the source
    `vc-fix` was extracted from. It lives project-scoped under `.claude/` (auto-discovered on any
    clone, no plugin manifest) but is **not marketplace-installable**: not listed in the marketplace,
@@ -51,11 +53,12 @@ Every token is stored by you, in a terminal, with `node "<VC_SECRETS>" set <name
 and never written to a file. Full flow: [`plugins/vc-init/README.md`](plugins/vc-init/README.md).
 
 It asks for an env name (any: `qa`, `staging`, `client_eu`…), the bug tracker (Jira or Azure Boards), the code
-host (GitHub or Azure Repos), auth per axis (PAT recommended), where test-user passwords live (vc-secrets or
-`.env.local`, separately for admins and storefront users) and the stand's URLs and logins — then derives the rest
-(native-platform vs client project, fork account) from your token + a live repo scan, and writes
-`project-profile.json`, `.env.<env>`, `.env.test-env` (the default env), `.env.local`, `.mcp.json` and the
-vc-secrets declarations. That profile routes every `/qa-fix` to the right repo and tracker. Restart Claude Code
+host (GitHub or Azure Repos), auth per axis (PAT recommended), where test-account passwords live
+(`test-accounts.local.json`, recommended, or vc-secrets; separately for admins and storefront users) and the stand's
+URLs and logins — then derives the rest (native-platform vs client project, fork account) from your token + a live
+repo scan, and writes `project-profile.json`, `.env.<env>`, `.env.test-env` (the default env), `.env.local` (the
+tracker connection), `test-accounts.local.json` (every test account's login and password, per env), `.mcp.json` and
+the vc-secrets declarations. That profile routes every `/qa-fix` to the right repo and tracker. Restart Claude Code
 when it finishes.
 
 **Day-2 modes** skip the interview:
@@ -81,7 +84,7 @@ Then try:
 
 Full plugin docs: **[`plugins/vc-fix/README.md`](plugins/vc-fix/README.md)** (agent/command/skill
 inventory, self-containment rationale, gate ladder reference). The other plugins install the same way
-(`/plugin install vc-perf@ai-tools`, `/plugin install vc-frontend@ai-tools`);
+(`/plugin install vc-perf@ai-tools`, `/plugin install vc-frontend@ai-tools`, `/plugin install vc-loadtest@ai-tools`);
 `vc-secrets` and `vc-frontend` are described normatively in [`plugins/vc-secrets/README.md`](plugins/vc-secrets/README.md)
 and [`plugins/vc-frontend/README.md`](plugins/vc-frontend/README.md).
 
@@ -104,7 +107,9 @@ npx playwright install chromium firefox   # Edge uses the system msedge channel
 
 Then, in Claude Code in that folder: install the plugins as in Quick Start (`vc-init` first, then `vc-fix` and
 `vc-test` — the tracked `.claude/settings.json` enables them, installing is per machine) → restart →
-`/project-init` → restart → `/project-init --check`. `/project-init` writes `.mcp.json` too. Step by step:
+`/project-init` → `npm run kb:install` (puts the `kb` knowledge-base server back into the `.mcp.json` that
+`/project-init` just wrote) → restart → `/project-init --check`. Reading the kb needs no token; writing to it needs
+push access to `VirtoCommerce/vc-knowledge` (the `GITHUB_TOKEN` in vc-secrets, else in `.env.local`). Step by step:
 [`docs/onboarding.md`](docs/onboarding.md) §VC QA team quick start. New here? Start at
 [`.claude/ROUTING.md`](.claude/ROUTING.md).
 
@@ -112,10 +117,10 @@ Without `.env.test-env` the default `TEST_ENV` is `vcst`. Switch with `TEST_ENV=
 per-checkout default in a gitignored `.env.test-env` (`TEST_ENV=vcptcore_dev`). **Several envs at once:** a command's env
 argument binds one Claude Code session only (`/qa-test VCST-1234 vcptcore_dev`, or `npm run env:use -- vcptcore_dev`), so
 two sessions in one checkout run two envs without editing a shared file. Order: `TEST_ENV` → the session's binding →
-`.env.test-env` → `vcst`. Browser lanes for several envs: `npm run secrets:sync:all` (`.claude/knowledge/execution/browser-lanes.md`).
+`.env.test-env` → `vcst`. The browser lanes already hold every env's passwords, so switching env needs no lane change (`.claude/knowledge/execution/browser-lanes.md`).
 **Envs outside the repo:** `QA_ENV_PATH` in `.env.local` lists folders whose `.env.<env>` files are envs too — a ticket's own
 stand, cloud stands — and beat the repo's key by key; `PASSWORDS=master` in a stand's file signs every test account in with
-one password, `MASTER_PASSWORD` in `.env.playwright.master` (`.claude/knowledge/execution/run-env.md`).
+one password, `MASTER_PASSWORD` — the `master` of `test-accounts.local.json` (`.claude/knowledge/execution/run-env.md`).
 
 > **New deployment or new customer?** Run **`/project-init`** (vc-init) in Claude Code instead of hand-writing the files below. It asks only what shapes config (env name, bug tracker — Jira or Azure Boards, code host — GitHub or Azure Repos, auth per axis, where test-user passwords live) and **derives** the rest (native-platform vs client project, client org, fork account) from your token + a live repo scan, then writes `project-profile.json` + `.env.<env>` + `.env.test-env` + `.env.local` + `.mcp.json`, keeps every plugin token in `vc-secrets`, and verifies access. That profile is what routes each `/qa-fix` to the right repo (client custom code vs native VirtoCommerce platform) and the right tracker.
 
@@ -123,7 +128,6 @@ one password, `MASTER_PASSWORD` in `.env.playwright.master` (`.claude/knowledge/
 
 - **Node.js 18+**, **Git**, **GitHub CLI** (`gh`), and Claude Code (desktop app, CLI, or an IDE extension: VS Code + [extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), Cursor, Windsurf).
 - From your team lead: **QA env credentials** (URLs + admin/test users), a **GitHub PAT** and **Jira** access (both stored in vc-secrets by `/project-init`), **payment test cards**; an **Anthropic API key** only for the headless `ci/` pipelines. BrowserStack is optional.
-- **Serena** (optional, whole-team semantic code-navigation MCP): enabled in the tracked `.claude/settings.json` (a no-op until installed **per machine**). Needs `uv`/`uvx` on PATH. Install: `/plugin marketplace add anthropics/claude-plugins-official` → `/plugin install serena@claude-plugins-official`, then restart Claude Code. Speeds up `/qa-fix` symbol navigation/editing. See `docs/onboarding.md` §Serena.
 
 ### Configuration
 
@@ -135,26 +139,20 @@ Files load in order; later overrides earlier:
 |------|---------|---------|
 | `.env.defaults` | git | Cross-env constants (sandbox cards, Builder.io) |
 | `.env.${TEST_ENV}` | git | Per-env URLs/IDs (`.env.vcst`, `.env.vcptcore`, `.env.virtostart`, …) — no secrets |
-| `.env.local` | **gitignored** | Secrets — create this locally (passwords, API tokens) |
-| `.env.playwright.<env>` | **gitignored** | Optional: one env's passwords (bare names), read as that env's own — they beat `.env.local`'s shared values |
-| `.env.playwright.local` | **gitignored** | Generated by `npm run secrets:sync`: one env's browser-login passwords for Playwright MCP `--secrets` |
-| `.env.playwright.all` | **gitignored** | Generated by `npm run secrets:sync:all`: every env's, as `NAME_<ENV>` — one set of lanes serves sessions on several envs |
-| `.env.playwright.master` | **gitignored** | Optional: `MASTER_PASSWORD`, the one password of every `PASSWORDS=master` stand; both sync commands copy it into the lanes' file |
-| `.env.<env>`, `.env.playwright.<env>` in a `QA_ENV_PATH` folder | outside the repo | A stand that belongs to a ticket or a machine — the same files; they beat the repo's key by key |
+| `.env.local` | **gitignored** | Machine-local values — create this locally (the repo scripts' API tokens, `QA_ENV_PATH`) |
+| `.env.<env>` in a `QA_ENV_PATH` folder | outside the repo | A stand that belongs to a ticket or a machine — the same file; it beats the repo's key by key |
+| `test-accounts.local.json` | **gitignored** | Every test account's login and password, every env (`accounts` — login and password side by side — and `shared`, top level and per `envs.<env>`), plus `master` — the one password of every `PASSWORDS=master` stand. Shape: [`templates/test-accounts.example.json`](templates/test-accounts.example.json); `npm run creds:check` lists what is missing (names only), `npm run creds:migrate` moves old credential files into it. Tokens never go here (vc-secrets) |
 
-Validate with `npm run env:check` (it prints which variables are set, empty and required). Variable *names* are stable across envs — only values differ. Access in code via `import { env } from './config.js'` (ES modules — always `.js`); a key the curated `env` export does not carry is read from `process.env` after the import.
+Validate with `npm run env:check` (it prints which variables are set, empty and required). Variable *names* are stable across envs — only values differ. In code: `import './config.js'` (or `loadEnv()` from `scripts/lib/load-env.mjs` for a script that must run without the CORE variables), then read `process.env.X` (ES modules — always `.js`).
 
-`.env.local` for this repo's own scripts and CI — the plugins never read a token from it (theirs live in vc-secrets), but `ci/` reads `ANTHROPIC_API_KEY` and the deploy / hotfix / bundle-check scripts read `GIT_TOKEN`:
+`.env.local` for this repo's own scripts — the plugins never read a token from it (theirs live in vc-secrets), but the deploy / hotfix / bundle-check scripts read `GIT_TOKEN`:
 
 ```env
-ANTHROPIC_API_KEY=sk-ant-...
-ADMIN=...                 ADMIN_PASSWORD=...
-USER_EMAIL=...            USER_PASSWORD=...
-USER2_EMAIL=...           USER2_PASSWORD=...
-USER_VIRTO=...            USER_VIRTO_PASSWORD=...
-GIT_TOKEN=ghp_...         POSTMAN_API_KEY=...        FIGMA_API_KEY=...
-GITHUB_FIX_BUGS_TOKEN=ghp_...   # write-capable PAT for /qa-fix (push + PR). GIT_TOKEN is read-only and 403s on push to the VC org.
+GIT_TOKEN=ghp_...         # read-only PAT for the repo's GitHub scripts
+QA_ENV_PATH=...           # optional: folders whose .env.<env> files are envs too
 ```
+
+Test-account logins and passwords (`ADMIN` / `ADMIN_PASSWORD`, `USER_EMAIL` / `USER_PASSWORD`, …) do not go here: they are in `test-accounts.local.json`. **Get the team's copy from its secret store and put it at the repo root** — the whole team works from the same file; coming from old `.env.local` / `.env.playwright.*` passwords, `npm run creds:migrate` (then `-- --apply`) moves them in. Check it with `npm run creds:check -- <env>` (names the gaps) and `npm run creds:verify -- <env>` (signs each account in). Working with the store: [`.claude/knowledge/execution/test-accounts.md`](.claude/knowledge/execution/test-accounts.md).
 
 Safe non-prod defaults ship in [`templates/.env.local.template`](templates/.env.local.template). App Insights monitoring vars (`APPINSIGHTS_APP_ID_*`, `APPINSIGHTS_RESOURCE_*`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`) are committed in `.env.${TEST_ENV}` — no secrets needed.
 
@@ -163,9 +161,9 @@ Safe non-prod defaults ship in [`templates/.env.local.template`](templates/.env.
 ```json
 {
   "mcpServers": {
-    "playwright-chrome":  { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-chrome.config.json", "--secrets", ".env.playwright.all"] },
-    "playwright-firefox": { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-firefox.config.json", "--secrets", ".env.playwright.all"] },
-    "playwright-edge":    { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-edge.config.json", "--secrets", ".env.playwright.all"] }
+    "playwright-chrome":  { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "-y", "-p", "@playwright/mcp@<pinned>", "node", "scripts/lanes/playwright-lane.mjs", "playwright-chrome", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-chrome.config.json"] },
+    "playwright-firefox": { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "-y", "-p", "@playwright/mcp@<pinned>", "node", "scripts/lanes/playwright-lane.mjs", "playwright-firefox", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-firefox.config.json"] },
+    "playwright-edge":    { "type": "stdio", "command": "cmd", "args": ["/c", "npx", "-y", "-p", "@playwright/mcp@<pinned>", "node", "scripts/lanes/playwright-lane.mjs", "playwright-edge", "@playwright/mcp@<pinned>", "--config", "config/mcp-playwright-edge.config.json"] }
   }
 }
 ```
@@ -243,7 +241,8 @@ ai-tools/
 │   ├── vc-perf/          # performance loop (depends on vc-init + vc-fix)
 │   ├── vc-test/          # testing flow per ticket (preview; depends on vc-init + vc-fix)
 │   ├── vc-secrets/       # secrets launcher
-│   └── vc-frontend/      # theme-fork upstream merges, storefront plugins
+│   ├── vc-frontend/      # theme-fork upstream merges, storefront plugins
+│   └── vc-loadtest/      # load testing, in development (depends on vc-init + vc-secrets)
 ├── .claude/              # PROJECT-SCOPED vc-qa surface (auto-discovered — no plugin manifest)
 │   ├── agents/           #   agents, flat *.md (QA / BA) — no subfolders
 │   ├── skills/           #   skills, each skills/<name>/SKILL.md ([Category] tag in the description)
@@ -265,7 +264,7 @@ ai-tools/
 └── config.js             # vc-qa: Layered env loader (TEST_ENV-keyed)
 ```
 
-**Gitignored:** `.env`, `.env.local`, `.env.playwright.local`, `.mcp.json`, `results/`, `.newman-run/`, `.fix-workspace/`, `.vc-fix/`, `project-profile.json`, `.claude/settings.local.json`. (`ci/` and `.github/` are tracked and ship.) `.claude/settings.json` is tracked — the shared project config (hooks + `enabledPlugins`, incl. Serena).
+**Gitignored:** `.env`, `.env.local`, `test-accounts.local.json`, `.mcp.json`, `results/`, `.newman-run/`, `.fix-workspace/`, `.vc-fix/`, `project-profile.json`, `.claude/settings.local.json`. (`ci/` and `.github/` are tracked and ship.) `.claude/settings.json` is tracked — the shared project config (hooks + `enabledPlugins`).
 
 ### Regression Suites
 

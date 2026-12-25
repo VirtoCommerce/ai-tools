@@ -42,7 +42,7 @@ team's servers, a person for their own.
 
 | Skill | What it does |
 |---|---|
-| `install` | Put the shim at a stable path and print the settings entry plus the commands that use it |
+| `install` | Put the shim at a stable path in the data directory of the client that installed the plugin, and print what that client's config needs plus the commands that use it |
 | `doctor` | Resolve everything a live server needs and report what is broken |
 | `migrate` | One-time: move user-scope secrets stored under the pre-plugin flat `mcpw:<name>` credential (or `~/.config/mcpw/secrets/<name>.gpg`) to their namespaced keys. A repository's local-store secret is skipped |
 
@@ -57,13 +57,14 @@ From a terminal, everything runs through the shim, by its literal path — `inst
 commands, and every other verb takes the same form, so there is nothing to configure first. (If you'd
 rather type a short name than paste the path each time, export it as `VC_SECRETS` from your shell's
 own startup file — that's a convenience you set up yourself, not something this tool needs or
-writes.) The `settings.json` entry `install` also prints is separate and unrelated to your terminal:
+writes.) The `settings.json` entry `install` also prints under Claude Code is separate and unrelated to your terminal:
 it reaches only the processes Claude Code itself starts, which is why a wrapped MCP server needs it
 but a command you type by hand does not:
 
 | Verb | |
 |---|---|
-| `set <name>` | Store one secret. Hidden prompt; the value never appears in argv. Only works for a name already declared as a `local`-backend secret — it refuses an unknown one, a `keyvault` one (set that in the vault itself), and a repository's `local` secret until [this checkout is trusted](#trusting-a-repositorys-declarations) for its namespace. |
+| `set <name>` | Store one secret. Hidden prompt on every platform, read by `vc-secrets` itself; the value never appears in argv. On macOS it is written with `security -i`, so a value too long for one command line (4095 bytes for the whole command, account and key included) is refused instead of stored cut. Only works for a name already declared as a `local`-backend secret — it refuses an unknown one, a `keyvault` one (set that in the vault itself), and a repository's `local` secret until [this checkout is trusted](#trusting-a-repositorys-declarations) for its namespace. |
+| `has <name>` | Say whether a value is stored for the secret `<name>`, under the key `run` and `task` would read, without reading it: on the gpg backend it checks that the file exists and never decrypts it, on the Keychain it asks `security find-generic-password` without `-w`, and on Windows `CredRead` with nothing written out. Stdout is one JSON line, `{"name":"pat","scope":"project","present":true}`; the exit code is `0` stored, `1` not stored, `2` not decided. `2` comes with `"present":"unknown"`, a `"reason"` from a closed set — `untrusted` (run `vc-secrets trust`), `trust-unreadable`, `keyvault`, `store` — and the detail on stderr: a `keyvault` secret (asking would be a vault read on your `az` login, which `doctor` makes under its own rules), a store that could not be asked, or a repository's `local` secret in a checkout not [trusted](#trusting-a-repositorys-declarations) for its namespace (that an entry exists under a `projectId` the repository chose is itself what an untrusted checkout must not learn, the rule `unlock` follows). A refusal (an undeclared name, an `oauth` entry, a declaration that does not load, a `VC_SECRETS_LOCAL_BACKEND` it does not know) also exits `2`, with no JSON line, so `1` only ever means "not stored". The JSON line is the answer and the exit code only mirrors it: without the line an exit code says nothing — a vc-secrets older than 0.4.0 has no `has` and exits `1` with its usage line. On gpg `true` means the entry file exists; whether it decrypts with the key you hold now is `doctor`'s question. |
 | `login <name>` | Sign in to the `oauth` entry `<name>` in a browser and store its token. Refuses an entry a repository declares until your user file acknowledges its app registration and [this checkout is trusted](#trusting-a-repositorys-declarations) for its namespace. |
 | `logout <name>` | Delete the stored token for that entry, and print which entries were removed and how many were already absent. Refuses an entry a repository declares until [this checkout is trusted](#trusting-a-repositorys-declarations) for its namespace. A `login` still waiting on its browser tab can finish afterwards and store a token again — close that tab. |
 | `run <server>` | Resolve and run that server on stdio, staying as its parent. This is what an MCP entry calls. |
@@ -144,7 +145,7 @@ its environment from outliving the launcher. On Windows the launcher binds the t
 object before it starts anything, so any end of the launcher ends the whole tree -- a client stopping the
 server (which on Windows terminates the launcher outright, running none of its handlers), a crash, or Task
 Manager. The bind is made in the same PowerShell call that reads the launch's Credential Manager secrets and,
-for a launch with an `oauth:` reference stored there, its cached sign-in; it can be refused in a restricted context; the launch then goes ahead and says so on stderr (`could not bind
+for a launch with an `oauth:` reference, decrypts its cached sign-in from the [DPAPI files](#where-an-oauth-sign-in-is-stored-on-windows); it can be refused in a restricted context; the launch then goes ahead and says so on stderr (`could not bind
 the launch's process tree to this launcher`), and a client stop may leave that launch's tree running. The job does not permit breakaway, so a descendant
 that explicitly asks to leave it (`CREATE_BREAKAWAY_FROM_JOB`) fails to start; the `npx → cmd → node` chain
 never asks, and permitting it would let any descendant escape the teardown. On Linux and macOS a **server's** group also ends when the client closes the launcher's stdin: the
@@ -211,7 +212,7 @@ needs no `oauth` entry and no `vc-secrets login`. Both routes hand the server a 
 own account; what differs is where it comes from. With `azcli` the client is the developer tool you
 signed in with, the token lives in that tool's cache, and the sign-in behind it reaches every Azure
 resource your account can, for any process in the same environment. An `oauth` entry signs in against the
-app registration and scopes the declaration names, keeps the refresh token in the OS keystore, and asks
+app registration and scopes the declaration names, keeps the refresh token in the OS keystore (on Windows, in a DPAPI-protected file; see [Where an OAuth sign-in is stored on Windows](#where-an-oauth-sign-in-is-stored-on-windows)), and asks
 your consent before a repository's registration is used. Neither keeps the server away from sign-ins
 already present in its environment (see [Scope of the protection](#scope-of-the-protection)). Choose
 `azcli` when that ambient identity is acceptable for the agent that will run the server.
@@ -344,8 +345,8 @@ Trust these for /work/repo? [y/N]
   tool, and it does so before printing the review, so a caller that cannot answer is not shown the
   `literal:` values either. It does **not** stop a process that deliberately allocates a pseudo-terminal — `script`, `expect`, a
   pty library on any OS, ConPTY or winpty on Windows — and on Windows only the stdin/stderr check applies,
-  because there is no `/dev/tty` to read from. The guard hook sees only the client's write tools, so this is
-  what stands between the record and a `trust` that answered a pipe; see
+  because there is no `/dev/tty` to read from. The guard hook refuses an edit of the record and does not judge
+  which command runs, so this is what stands between the record and a `trust` that answered a pipe; see
   [Scope of the protection](#scope-of-the-protection). `untrust` removes trust and needs neither a terminal
   nor a declaration.
 - On a launch (`run`, `task`) the check happens before anything is resolved: an untrusted repository does
@@ -369,9 +370,10 @@ Trust these for /work/repo? [y/N]
   until then, printing `SKIP secret "x" not checked -- this checkout is not trusted for namespace "p"`
   (`SKIP oauth ...` for a sign-in) instead. The trust file is read for a
   repository's launchable and for the other cases below: your own user-scope server or task that reads a
-  repository-declared `local` secret or `oauth` entry, and `set`, `login`, `logout`, `unlock` and `doctor`
-  for those entries. `doctor`'s write probe also consults it whenever the repository declares a `projectId`
-  (on the keychain and Credential Manager backends), and falls back to the `user` key silently when this
+  repository-declared `local` secret or `oauth` entry, and `set`, `has`, `login`, `logout`, `unlock` and
+  `doctor` for those entries (`has` answers `"unknown"` until this checkout is trusted, without asking the
+  keystore). `doctor`'s write probe also consults it whenever the repository declares a `projectId`
+  (on the keychain, Credential Manager and DPAPI stores), and falls back to the `user` key silently when this
   checkout is not trusted or the file cannot be read. Any other launch or verb never depends on it, so a
   user-only configuration never reads it; `doctor` and `emit-config` read it to report on the repository's. A
   trust file that cannot be read refuses those launches and verbs rather than reading as empty or as trusted,
@@ -518,6 +520,26 @@ credential (Windows), a Keychain generic password (macOS), or a gpg-encrypted fi
 `~/.config/vc-secrets/secrets/<scope>/` (Linux/WSL, `$XDG_CONFIG_HOME` honoured). Use `set` rather
 than writing these by hand — it gets the file mode, the atomic replace and the key shape right.
 
+### Where an OAuth sign-in is stored on Windows
+
+A [`login`](#signed-in-tokens-the-oauth-block) sign-in is not stored where `set` puts a secret. On Windows its refresh and access
+entries are one file each, `%LOCALAPPDATA%\vc-secrets\secrets\<scope>\<name>.dpapi`, holding a DPAPI
+(`CryptProtectData`, current-user scope) ciphertext; an `XDG_CONFIG_HOME` that is set replaces
+`%LOCALAPPDATA%` as the root. A `set` secret stays in Credential Manager. The reason for the split is size:
+a Credential Manager generic credential holds at most 2560 bytes, and an access token grows with the user's
+group memberships until it no longer fits, which left no access token cached and made every launch and every
+renewal exchange the refresh token. The files have no such ceiling. They are protected by the same Windows
+user key as Credential Manager, so a process running as you can read them, as it could read the credentials.
+
+A sign-in made before this change needs no new `login`: when no refresh file exists, the entries still in
+Credential Manager are read as a pair, moved into files at the next renewal or sign-in, and deleted from
+Credential Manager. `logout` removes both copies. A refresh file DPAPI cannot decrypt (after an administrator
+password reset, or a profile copied to another machine) is treated as not signed in, with a notice naming
+the entry; run `login` again. An access file it cannot decrypt, beside a refresh file it can, costs one token
+exchange at the next launch and nothing more. Sessions started before the upgrade keep running the old code:
+once the first launch of the new version has moved the sign-in into files, those sessions can no longer renew
+it, so restart them. macOS and Linux are unchanged.
+
 ## Clients
 
 | Client | MCP config | Servers key | Launcher reference | Minimum version |
@@ -528,7 +550,8 @@ than writing these by hand — it gets the file mode, the atomic replace and the
 
 `UNKNOWN` is not "no floor". Nobody has measured which Cursor version this works on, and rendering
 that as "none" would be a claim rather than a gap. `emit-config` says the same thing when it prints
-an entry for that client.
+an entry for that client. The one version measured is `cursor-agent` 2026.11.19, the command-line
+agent; the Cursor IDE and every older version are unmeasured.
 
 Codex's "Open restricted" mode for untrusted folders does **not** stop the MCP entries in your user config
 from starting, and those entries are exactly `node <shim> run <name>` — so a repository's declaration
@@ -556,7 +579,8 @@ repository cannot reach the people who need it, so it ships as a verb of the too
 
 ### Claude Code
 
-Install from the marketplace. Run the `install` skill once per machine and paste the printed `env`
+Install from the marketplace. Run the `install` skill once per machine — it puts the shim in
+`~/.claude/plugins/data/vc-secrets-ai-tools/` — and paste the printed `env`
 entry into `~/.claude/settings.json`, then restart — a wrapped server picks the variable up only on
 start. `install` prints rather than writes: that file is yours, and a tool that edits a developer's
 global settings unasked is a tool nobody trusts twice. Paste `emit-config claude-code` into
@@ -570,37 +594,68 @@ node "<the path install printed>" doctor      # expect no FAIL
 
 ### Cursor
 
-Load the plugin from `~/.cursor/plugins/local`. That is the only install route documented here, and
-deliberately so: Cursor's marketplace reads its own manifest file, which this repository does not
-ship, so "install it from the marketplace" would be an instruction nobody has performed.
+Two install routes work; they differ in whether a shim is needed.
+
+- **From the marketplace.** `cursor-agent plugin marketplace add https://github.com/VirtoCommerce/ai-tools`
+  — Cursor reads this repository's `.claude-plugin/marketplace.json`, so nothing Cursor-specific is
+  published — then install `vc-secrets` from `/plugins` (installing is interactive only). The plugin
+  lands in `~/.cursor/plugins/cache/ai-tools/vc-secrets/<commit>/`, a directory named after the
+  marketplace's git commit rather than the plugin's version, so its path changes with every commit to
+  the marketplace. The install belongs to your Cursor account, not to the machine: a fresh home signed
+  in to the same account receives it again at start-up, at the marketplace's current commit.
+- **From a local directory.** Put a real copy of this package at `~/.cursor/plugins/local/vc-secrets/`.
+  A symlink to a checkout is not loaded.
 
 Cursor's entry uses a variable rather than a baked path, but something still has to stand behind it:
-run the `install` skill once per machine and set `VC_SECRETS` to the shim path it prints. Cursor reads
+run the `install` skill once per machine and set `VC_SECRETS` to the path it prints. Cursor reads
 that as `${env:VC_SECRETS}` from your environment, so export it from your shell's own startup file —
-the `env` entry `install` prints is another client's mechanism and does nothing here.
+`install` prints the `export` line and writes nothing. For a marketplace install that path is a shim it
+copies into `~/.cursor/plugins/data/vc-secrets-ai-tools/`, which finds the current install in Cursor's
+plugin cache on every launch. For a local copy it is the copy's own `vc-secrets.mjs`: that path carries
+no version and is updated in place, so there is nothing for a shim to track.
 
 Then paste `emit-config cursor` into `<repo>/.cursor/mcp.json` or `~/.cursor/mcp.json` and run
 `doctor`. If the plugin does not appear in Cursor's own plugin list, that is the symptom of the
 unestablished version floor, and a trace log is the only other place it shows.
 
+The guard runs on every tool call here, and Cursor registers it fail-closed: a hook that exits 0 and
+prints nothing is read as a failed hook, and the call is refused. vc-secrets 0.1.0 printed nothing when
+it allowed a call, so with it installed Cursor refused everything — a shell command or a file read as
+much as an edit to a declaration. 0.2.0 answers every call.
+
+Cursor also loads Claude Code's plugins — one that `~/.claude/plugins/installed_plugins.json` records
+and `~/.claude/settings.json` enables, from its recorded `installPath`. Which of that copy's hook
+registrations Cursor then runs is not measured, so keep a Claude Code install current too. Such a copy
+is set up through the Claude Code branch: `install` run from it prints Claude Code's entry, and the
+path to export as `VC_SECRETS` is the shim it puts under `~/.claude/plugins/data/`.
+
 ### Codex
 
-Add this checkout as a marketplace source and install `vc-secrets` from it — the repository's
-existing `.claude-plugin/marketplace.json` is one of the manifest paths Codex accepts, so nothing
-needs publishing. Enable the plugin in `~/.codex/config.toml`.
+Install it from the published marketplace; Codex reads this repository's `.claude-plugin/marketplace.json`:
+
+```bash
+codex plugin marketplace add VirtoCommerce/ai-tools --ref main
+codex plugin add vc-secrets@ai-tools
+```
+
+`codex plugin marketplace add <path to a checkout>` works too and is for developing the plugin, not for using it:
+Codex takes a new version from that folder by itself as soon as the version in it changes, so what runs is
+whatever the checkout holds, with no PR in between.
 
 Then run the `install` skill once per machine. Codex expands no variables in its config, so
 `emit-config codex` bakes the shim's absolute path into every entry — and the shim is a file that
-`install` creates. Skip this and the pasted entries name a file nothing wrote, so every wrapped
-server fails at launch with a module-not-found naming a path you never chose. You do **not** need the
-`env` entry that `install` also prints: that is read by another client and nothing here uses it.
+`install` creates, in `~/.codex/plugins/data/vc-secrets-ai-tools/`. Skip this and the pasted entries
+name a file nothing wrote, so every wrapped server fails at launch with a module-not-found naming a
+path you never chose; `emit-config codex` warns when that file does not exist yet. Codex needs no `settings.json` entry and no shell variable, and `install` prints
+neither here. The shim looks for the current install in Codex's own plugin cache first.
 
 Paste `emit-config codex` into `~/.codex/config.toml`, run `doctor`, and trust the hook.
 
 > **The guard does not run here until you trust it.** A plugin-provided hook arrives untrusted: it is
 > listed and not executed until a `trusted_hash` for it exists under `[hooks.state."<key>"]` in your
 > **user** config — and a plugin cannot ship that entry, by design. So "installed and enabled" does
-> not mean the guard is active. Verify by attempting an edit to a declaration file and seeing it
+> not mean the guard is active. The trust covers the plugin's files, so **every update of the plugin switches the
+> hook off until you trust it again** (Codex 0.177). Verify by attempting an edit to a declaration file and seeing it
 > refused. A bypass flag exists and is the wrong answer for a guard.
 >
 > **If the edit goes through, there are two causes and this probe cannot tell them apart.** The likely
@@ -611,6 +666,19 @@ Paste `emit-config codex` into `~/.codex/config.toml`, run `doctor`, and trust t
 > repeat that still goes through after trusting is the finding worth reporting rather than working
 > around.
 
+### Upgrading from 0.1.0
+
+0.1.0 put one shim, under `~/.claude/plugins/data/vc-secrets-ai-tools/`, for every client, and only
+`install` run under Claude Code replaces that file. That copy does not search Cursor's plugin cache.
+`doctor` does not prompt for any of this — the shim's contract did not change — so after updating:
+
+- **Cursor:** run `install` again and change your `export VC_SECRETS` line to the path it prints. Until
+  then, on a machine where only Cursor holds the plugin, the old shim answers `plugin vc-secrets@ai-tools
+  is not installed`.
+- **Codex:** run `install` again and paste `emit-config codex` again. The entries naming the old shim
+  keep working, but through Claude Code's data directory, which an uninstall there deletes.
+- **Claude Code:** nothing changes; re-running `install` refreshes the shim in place.
+
 ## Turning it off, and uninstalling
 
 Disabling the plugin does **not** stop launches, and it does switch the guard off.
@@ -620,18 +688,22 @@ does not read whether the plugin is enabled: it resolves an install from the cli
 and runs it.
 The guard hook, on the other hand, ships *with* the plugin, so a disabled plugin leaves declarations
 editable by the tools the hook used to refuse while the servers keep launching with their secrets.
-Uninstalling from the last scope in Claude Code deletes the plugin's data directory, which is where the shim
-lives (unless `--keep-data` is passed), so entries pointing at it then fail to start. Under Codex or Cursor, or
-with `--keep-data`, the shim stays and still finds whatever install the client's registry and cache hold, so do
-not rely on an uninstall as the off switch either.
+Each client keeps its own shim, in its own data directory, so an uninstall in one client never
+removes the shim another client's entries name. Uninstalling from the last scope in Claude Code deletes
+Claude Code's data directory, and its shim with it (unless `--keep-data` is passed), so entries pointing
+at that shim then fail to start. Under Codex or Cursor, or with `--keep-data`, the shim stays and still
+finds whatever install the client's registry and caches hold, so do not rely on an uninstall as the off
+switch either.
 
 The off switch is the entries and the shim, not the plugin:
 
 - Restore or delete the entries you pasted from `emit-config`, in the files named above.
 - Remove the `VC_SECRETS` entry from the `env` block of Claude Code's user settings (Cursor: the `export`
   in your shell's startup file; Codex has no such variable, its entries carry the literal path).
-- Delete the shim directory, `~/.claude/plugins/data/vc-secrets-ai-tools/` — the file inside it is
-  `vc-secrets-shim.mjs`. If `install` was run with `--data-dir`, it is that directory instead.
+- Delete the shim directory of every client you ran `install` under — `~/.claude/plugins/data/vc-secrets-ai-tools/`,
+  `~/.codex/plugins/data/vc-secrets-ai-tools/`, `~/.cursor/plugins/data/vc-secrets-ai-tools/`; the file inside
+  is `vc-secrets-shim.mjs`. If `install` was run with `--data-dir`, it is that directory instead. A Cursor
+  local copy has no shim: the `export` above names the copy itself.
 
 The secrets themselves stay in the credential store; nothing here removes them.
 
@@ -640,7 +712,7 @@ The secrets themselves stay in the credential store; nothing here removes them.
 | Variable | Effect |
 |---|---|
 | `VC_SECRETS` | Where the shim lives; referenced from `.mcp.json` so no repo hardcodes a plugin path |
-| `VC_SECRETS_LOCAL_BACKEND` | Override the detected backend (`wcm` / `keychain` / `gpg`). WSL is **not** treated as Windows |
+| `VC_SECRETS_LOCAL_BACKEND` | Override the detected backend (`wcm` / `keychain` / `gpg`). WSL is **not** treated as Windows. `wcm` stores the OAuth sign-in in [DPAPI files](#where-an-oauth-sign-in-is-stored-on-windows) and `set` secrets in Credential Manager; `dpapi` is not a valid value |
 | `VC_SECRETS_GPG_RECIPIENT` | Encrypt to a specific key instead of your default |
 | `VC_SECRETS_POWERSHELL` | Set to `pwsh` if Constrained Language Mode blocks the in-box PowerShell's `Add-Type` |
 | `VC_SECRETS_WSL_NO_INTEROP` | `1` makes `login` on Linux and WSL open no browser at all — neither the Windows default browser through `wslview` or `powershell.exe`, nor `xdg-open`. Sign in by hand from the URL `login` prints |
@@ -677,96 +749,72 @@ binary is broken. `doctor` covers the separate question of whether the secret re
 ## Why an edit to a declaration gets blocked
 
 The plugin ships a `PreToolUse` hook that denies agent writes to four things: a declaration file, the
-trust file, the installed shim, and this package's own code. A declaration decides which command receives
-which secret, so it changes through a human PR; the trust file records which repository declarations you
-approved to run, so it changes only through `trust` and `untrust`; the shim sits on the path of every launch
-and no plugin update overwrites it; and the package's modules are what handle the token once a declaration
-has named it.
+trust file, the installed shim, and the copy of this package that runs on the machine. A declaration decides
+which command receives which secret, so it changes through a human PR; the trust file records which repository
+declarations you approved to run, so it changes only through `trust` and `untrust`; the shim sits on the path
+of every launch and no plugin update overwrites it; and the running copy is what handles the token once a
+declaration has named it.
 
-The criterion for the package's own code is not "does this file touch a token". It has three prongs and a
-file needs one of them: **loaded into a process that holds a token**, **relaxing what an agent may do
-without a human** — switching this guard off is the extreme of that, a skill's invocation policy the
-ordinary case — or **deciding the content of a file that does either**.
+**The running copy is closed whole, by place.** An edit there is live on the next launch and no PR sees it, so
+every file in it is refused, its README and any new file included. The places:
 
-The first prong is an `import`, which runs its target when the importing module is evaluated — so
-everything the launcher imports executes in the process that reads the keystore, and everything the
-preload imports executes inside the MCP server process, which holds the token in its environment.
-`vc-secrets-error.mjs` is in both — directly in the launcher, and in the server process by way of
-`vc-secrets-target.mjs` — while reading like the most
-harmless file in the package. The second prong covers the hook itself, its payload reader, the two hook
-registration files, the three client manifests, and the skill files — the manifests are the cheapest
-entry of all, since `.cursor-plugin/plugin.json` is the only thing that points a client at
-`hooks/hooks-cursor.json`, so repointing one key makes a guarded registration inert without editing it —
-a test pins that value, so the repointing is not silent, but the detector is a suite somebody has to run.
-The third covers `scripts/install-shim.mjs`, which nothing on the token path imports and decides what the installed
-shim contains on the next install, together with `vc-secrets-shim.mjs`, whose bytes are what it copies.
+- a client's plugin cache, `plugins/cache/<marketplace>/vc-secrets/<version>/`;
+- the marketplace clone the next version is copied from (`~/.claude/plugins/marketplaces/`,
+  `~/.cursor/plugins/marketplaces/`, `~/.codex/.tmp/marketplaces/`) and the `ai-tools` clone's
+  `.claude-plugin/marketplace.json`, which names the directory a plugin is copied from;
+- Cursor's local install, `~/.cursor/plugins/local/vc-secrets/`;
+- the folder the hook itself runs from: a session started with the package as its plugin directory, or a
+  marketplace added to Claude Code from a local path, whose plugins load in place;
+- the same places in a plugins folder moved with `CLAUDE_CODE_PLUGIN_CACHE_DIR`.
 
-Two things stay writable: the package's own test files (each `*.test.mjs`, at the package root and beside
-the `lib/` modules, and the two shared helpers `test-fixtures.mjs` and `test-support.mjs`, which nothing
-outside the tests imports), and `README.md`. A guard that freezes the files
-the package is worked on is a guard somebody switches off wholesale, which costs more than what it was
-protecting; and this file grants nothing — no frontmatter, no permission grant, no key any client reads,
-and nothing executes it.
+These are the same on Windows, Linux and macOS, in either slash and any letter case, and under a home moved with
+`CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 
-`vc-secrets-probe.mjs` was writable too, on the grounds that nothing on the run path imports it. That is
-true and it answers the wrong question. What decides the risk is who **runs** the probe — the `doctor`
-skill's own text tells an agent to — and what the probe may import: it already imports the launcher, so
-every export the launcher has is one line away. It is guarded.
+**A checkout of this repository is open**, unless a client loads the plugin from it in place. The shim finds the
+launcher in a client's install registry or plugin cache, so a change made in a checkout reaches a machine only
+through an install or an update of the plugin. From the published marketplace that is after the PR is merged.
 
-The skill files are **not** in that writable group, though they look like it, and the three are guarded for two
-different reasons. `install` and `migrate` carry `disable-model-invocation: true`, which is what keeps a
-verb that copies a file and a verb that rewrites keystore entries human-invoked; `install` also carries
-`allowed-tools`, a standing permission grant. `skills/install/agents/openai.yaml` and
-`skills/migrate/agents/openai.yaml` say the invocation half of the same thing to another client
-(`allow_implicit_invocation: false` — a restriction, not a grant); `doctor` has no such file on purpose.
-`doctor` carries neither key — it is the one skill a model may invoke unprompted, and its body is the
-command that then runs. An edit to any of them changes what an agent may do; an edit to `README.md`
-misinforms a reader.
+A declaration is refused in every repository, a checkout of this one included, because it takes effect from where
+it lies.
 
-Some guarded names are guarded **only inside the package directory**: `clients.mjs`, `clients.json`,
-`hooks/targets.mjs`, the hook registrations, the client manifests, the skill files and the `lib/` modules.
-Those names belong to half the repositories on any machine and this hook runs in all of them, so claiming
-them outright would refuse edits in projects that have never heard of vc-secrets. The cost is a workspace
-rooted at the package itself, where they arrive with no directory in front of them. A relative path is
-therefore also tested joined onto each root the payload names: its `cwd` and each entry of its
-`workspace_roots`. A wrong root can only add refusals (a package-shaped wrong root is the accepted false
-positive), so the extra forms only widen. What each client documents: Claude Code and Codex document `cwd`
-in the hook input; Cursor shows `cwd` in its examples and documents `workspace_roots`; what the path in
-a Codex `apply_patch` header is relative to is not established. The hook's own working directory is
-deliberately not a root: the Cursor registration's command is relative (`./hooks/...`), so it works only
-when run from the plugin directory, which is package-shaped, and taking that directory as a root would
-refuse ordinary files in every repository. Claude Code's registration uses `${CLAUDE_PLUGIN_ROOT}`
-instead, and where a client runs hooks from the workspace it equals `cwd` anyway. The residual is a
-client that sends neither field: with no usable root, **every** directory-scoped name above is matched
-only as sent, so a bare relative path to any of them is not caught in a package-rooted workspace.
-A drive-relative path on a drive other than the root's (`D:lib\keystore.mjs` under a `C:` root) is
-rooted onto that root, because the payload does not carry the other drive's current directory, so a
-guarded file reached that way is not caught either. Nor is one reached through the package directory
-under another name — a symlink or junction, a renamed copy, an 8.3 short name — whatever roots the
-payload names, since each of these names is matched only below a directory literally called
-`vc-secrets`; the plugin cache and a checkout are named that way, and so is a Cursor local install
-unless its directory was renamed.
-The launcher's entry file and the hook itself stay covered there, being matched by file.
+A relative path is also tested joined onto each root the payload names: its `cwd` and each entry of its
+`workspace_roots`. What each client documents: Claude Code and Codex document `cwd` in the hook input; Cursor
+shows `cwd` in its examples and documents `workspace_roots`; what the path in a Codex `apply_patch` header is
+relative to is not established. The hook's own working directory is deliberately not a root: the Cursor
+registration's command is relative (`./hooks/...`), so it works only when run from the plugin directory, and
+taking that directory as a root would refuse every relative path in every repository. With neither field in the
+payload, a relative path is matched only as sent. Not caught either: a drive-relative path on a drive other than
+the root's (`D:lib\keystore.mjs` under a `C:` root), because the payload does not carry the other drive's current
+directory, and a running copy reached under another name — a symlink or junction the hook was not started
+through, an 8.3 short name.
 
-One off switch **inside this repository** is knowingly out of reach: `.claude-plugin/marketplace.json`
-at the repo root — not in this package — is what makes the package a plugin at all, and its name is not
-the package's to claim. Outside the repository there are two more, both already described above: the
-client's own enable flag, and, on Codex, a hook that stays untrusted until you trust it.
+The guard is switched off by the client's own enable flag and, on Codex, by a hook that stays untrusted until you
+trust it; both are described above.
 
 What the hook actually sees differs per client, and the guard reads each shape rather than assuming
-one: on Claude Code the matcher selects `Edit`, `Write` and `NotebookEdit`; on Cursor the hook
-receives every tool call and the guard filters; on Codex the paths live inside `apply_patch` text and
+one: on Claude Code the matcher selects `Edit`, `Write`, `NotebookEdit` and the shell tools; on Cursor the hook
+receives every tool call and the guard filters — and answers each one, because the registration is
+fail-closed and Cursor reads an exit 0 with empty output as a failed hook. Only the Cursor registration
+passes `--cursor`, which makes the guard write Cursor's answer on stdout: `{"permission":"allow"}`, or
+`{"permission":"deny",…}` carrying the reason; the exit codes are the same either way, and without the
+flag stdout stays empty. Cursor runs a plugin's hook from the plugin's own directory, which is why
+its relative command resolves; on Codex the paths live inside `apply_patch` text and
 one patch can name several files, so the guard reads them all. A payload it cannot parse is reported
 rather than passed in silence — that message is the difference between "nothing to block here" and "I
 could not tell".
 
-In all three it stays a speed bump: the same change made through a shell command goes past it. It
-surfaces an unexpected edit; it is not a boundary. Editing those files in your own editor is the
-intended path.
+**Shell commands are read too**, by what they write: the destination of `cp`, `mv`, `rm`, `sed -i`, a redirect and
+the like, in Bash and in PowerShell. Reading a guarded file is never refused. On Windows a command is read in both
+grammars unless the tool is named `PowerShell`, because Codex calls its shell tool `Bash` whichever shell runs it.
+
+In all three clients it stays a speed bump, not a boundary. A write from a Node or Python script, a path the command
+assembles at run time, file names read from a pipe, `git` and `cmd.exe` go past it, and so does a relative path
+in a Codex command that runs in another folder, which Codex does not pass to the hook. A declaration you edit in
+your own editor; the running copy nobody edits, an update replaces it.
 
 ### Checking it by hand
 
-Six payloads, fed to the hook directly. The three that must exit **0** are the ones worth running: a
+Seven payloads, fed to the hook directly. The four that must exit **0** are the ones worth running: a
 guard is easy to check when it refuses and impossible to check when it stays silent, so the probes
 that pin the silence are the ones worth the keystrokes.
 
@@ -790,30 +838,38 @@ p "declaration, relative" '{"tool_name":"Write","tool_input":{"file_path":".clau
 # 2. the same file named inside a patch, not in a path field   BLOCK, exit 2
 p "declaration, in a patch" '{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: .claude/vc-secrets.json\n*** End Patch"}}'
 
-# 3. one of this package's own modules, at any path            BLOCK, exit 2
-#    (deliberately OUTSIDE a vc-secrets/ directory: inside one, a directory-scoped
-#     pattern would pass this too, and the point here is that it matches by file)
-p "module" '{"tool_name":"Edit","tool_input":{"file_path":"some-other-checkout/src/vc-secrets-cache.mjs"}}'
+# 3. a file in an installed copy of this package              BLOCK, exit 2
+#    (a name the package does not ship, because the copy is closed whole)
+p "running copy" '{"tool_name":"Write","tool_input":{"file_path":".claude/plugins/cache/ai-tools/vc-secrets/0.5.0/hooks/new.mjs"}}'
 
-# 4. somebody else's directory that merely ENDS in .claude     ALLOW, exit 0
+# 4. a shell command that only reads a declaration             ALLOW, exit 0
+p "shell read" '{"tool_name":"Bash","cwd":"/repo","tool_input":{"command":"cat .claude/vc-secrets.json > /tmp/copy"}}'
+
+# 5. somebody else's directory that merely ENDS in .claude     ALLOW, exit 0
 p "not our declaration" '{"tool_name":"Write","tool_input":{"file_path":"vendor.claude/vc-secrets.json"}}'
 
-# 5. a write whose payload this guard cannot read              ALLOW, exit 0, and it says so
+# 6. a write whose payload this guard cannot read              ALLOW, exit 0, and it says so
 p "unreadable payload" '{"tool_name":"Write","tool_input":{"filePath":".claude/vc-secrets.json"}}'
 
-# 6. an input that is not JSON at all                          ALLOW, exit 0, and it names the reason
+# 7. an input that is not JSON at all                          ALLOW, exit 0, and it names the reason
 #    The value is deliberately unquoted, which is what makes this a leak check rather than a
 #    formality: V8's own parse message for it quotes a window of the input, and the input on this fd
 #    is the client's tool payload -- the file content about to be written.
 p "unreadable input" '{"tool_name":"Write","tool_input":{"file_path":SHOULD-NOT-APPEAR}}'
 ```
 
-Probes 4 and 5 both exit 0, and the difference is the line probe 5 prints:
+Cursor runs the hook with `--cursor`. To check that form, redefine the helper as
+`p() { printf '%s' "$2" | node "$H" --cursor; echo "  -> exit $?  ($1)"; }` and rerun the seven: the exit
+codes are unchanged, and each probe also prints one line on stdout — `{"permission":"allow"}` for the
+four that exit 0, `{"permission":"deny",…}` with the reason for the three blocks. An exit-0 probe that
+prints nothing in this form is the defect that made Cursor refuse every call.
+
+Probes 5 and 6 both exit 0, and the difference is the line probe 6 prints:
 `vc-secrets guard: unrecognised Write payload -- not inspected`. That sentence is the whole point of
 the pair — without it, a client whose payload shape this guard has never seen is indistinguishable
 from a client with nothing to block, and the guard is inert while reading as clean.
 
-Probe 6 is the third exit-0 case, and it pins the other silence: an input this guard cannot parse at
+Probe 7 is the last exit-0 case, and it pins the other silence: an input this guard cannot parse at
 all. It must print `vc-secrets guard: could not read its input (not valid JSON) -- not inspected`, and
 that line must **not** contain `SHOULD-NOT-APPEAR`. V8's own message for the same input is
 `Unexpected token 'S', ..."ile_path":SHOULD-NOT"... is not valid JSON` — a window onto the payload,

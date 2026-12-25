@@ -73,6 +73,8 @@ export interface AxeRunResult {
   axeAvailable: boolean;
   axeVersion?: string;
   url?: string;
+  /** The CSS selector the scan was limited to; absent for a whole-document scan. */
+  context?: string;
   violations: AxeRuleResult[];
   incomplete: AxeRuleResult[];
   note?: string;
@@ -103,17 +105,26 @@ export interface ActiveElementSnapshot {
  * `axeAvailable` is false — the classifier turns that into a WARN, never a
  * silent PASS.
  *
+ * `context` limits the scan to a CSS selector (an open dialog, a drawer); without it
+ * the whole document is scanned, so a violation elsewhere on the page counts. A
+ * selector that matches nothing makes axe throw, which comes back as
+ * `axeAvailable:false` with a note — never a clean result. Filtering the returned
+ * `nodes[].target` afterwards is NOT a substitute: `trim` keeps only 5 nodes per
+ * rule, so the nodes of the part you care about can be among the ones dropped.
+ *
  * Returns a Promise — the evaluate tool MUST await it (Playwright and Chrome
  * DevTools both do).
  */
 export function axeRunSnippet(
   src: string = DEFAULT_AXE_SRC,
   tags: readonly string[] = AXE_WCAG_TAGS,
+  context: string | null = null,
 ): string {
   return `
 (async () => {
   const SRC = ${JSON.stringify(src)};
   const TAGS = ${JSON.stringify(tags)};
+  const CONTEXT = ${JSON.stringify(context)};
   async function ensureAxe() {
     if (window.axe) return true;
     if (!SRC) return false;
@@ -145,7 +156,7 @@ export function axeRunSnippet(
     })),
   });
   try {
-    const res = await window.axe.run(document, {
+    const res = await window.axe.run(CONTEXT || document, {
       runOnly: { type: 'tag', values: TAGS },
       resultTypes: ['violations', 'incomplete'],
     });
@@ -153,6 +164,7 @@ export function axeRunSnippet(
       axeAvailable: true,
       axeVersion: (window.axe && window.axe.version) || 'unknown',
       url: location.href,
+      ...(CONTEXT ? { context: CONTEXT } : {}),
       violations: (res.violations || []).map(trim),
       incomplete: (res.incomplete || []).map(trim),
     };

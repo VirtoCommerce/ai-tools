@@ -23,8 +23,8 @@
 // STDOUT IS THE JSON-RPC CHANNEL. Nothing but a frame may ever be written to it. That is why this
 // file does NOT import `config.js` (it writes `[config] TEST_ENV=…` to stdout at import and can
 // `process.exit(1)` over unrelated variables — session 3, finding 1) and why every diagnostic here
-// goes to stderr. The token comes from `core/token.mjs`, which reproduces `config.js`'s layer
-// precedence with no stdout, no exit and no dependence on the working directory.
+// goes to stderr. The token comes from `core/token.mjs` (environment, then `.env.local`) with no stdout,
+// no exit and no dependence on the working directory — or from vc-secrets, through `core/via-secrets.mjs`.
 //
 // ── WHAT HAPPENS WHEN STDIN CLOSES ───────────────────────────────────────────────────────────
 //
@@ -52,9 +52,10 @@ import { pathToFileURL } from 'node:url';
 import { openBase } from './core/base.mjs';
 import { flush, ownFlushDue, sweepIfDue } from './core/push.mjs';
 import { askLines, captureLines, evidenceLines, noneLines, showLines } from './core/render.mjs';
-import { accessBlock, accessWhy, queueDir } from './core/queue.mjs';
+import { queueDir } from './core/queue.mjs';
 import { CONDITIONS_SOURCE, DEFECT_SOURCE, DEPLOYMENT_SOURCE, METHOD_SOURCE } from './core/contract.mjs';
 import { repoRoot, writeToken } from './core/token.mjs';
+import { publishBlock, relayThroughSecrets, viaSecrets } from './core/via-secrets.mjs';
 import { TOPIC_MAX, ask, capture, confirm, dispute, none, show, stat } from './core/verbs.mjs';
 import { liveBuild } from './core/build.mjs';
 import { resolveWho } from './core/who.mjs';
@@ -313,16 +314,15 @@ const text = (lines, isError = false) => ({
 });
 
 /**
- * A write that was QUEUED while this machine's token is known to be refused (VCST-6378) says so: the
- * agent was otherwise told "queued" and reported the fact as recorded, while it can never leave the
- * machine until somebody grants access.
+ * A write that was QUEUED while this machine cannot publish it says so (VCST-6378: a refused token; since
+ * then also no token, a rate hold, a recent failed push -- `publishBlock`): the agent was otherwise told
+ * "queued" and reported the fact as recorded, while it may never leave the machine. The agent relays the
+ * line to the operator (kb-capture-contract.md §Not written).
  */
 function withAccessNote(lines, r, env) {
   if (r?.state !== 'queued') return lines;
-  // The denial that holds for THIS token (`accessBlock`): a switched token, or one past its re-check,
-  // is not told it cannot write (review round 1).
-  const denied = accessBlock(env, writeToken(env).token);
-  return denied ? [...lines, `  NOT PUBLISHED YET — ${accessWhy(denied.code, env)}`] : lines;
+  const block = publishBlock(env);
+  return block ? [...lines, `  ⚠ NOT PUBLISHED YET — ${block.why}`] : lines;
 }
 
 /**
@@ -644,5 +644,11 @@ export function runStdio({ env = process.env, input = process.stdin, output = pr
   return { server, close, dispatch };
 }
 
-// `node scripts/kb/mcp.mjs` starts the server; importing this file starts nothing.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) runStdio();
+// `node scripts/kb/mcp.mjs` starts the server; importing this file starts nothing. With no token of its
+// own and a `kb` server declared in vc-secrets, it relaunches itself through the launcher for the token,
+// and serves here, read-only, if the launcher refuses (core/via-secrets.mjs says why).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const via = viaSecrets('servers', 'kb');
+  if (via) relayThroughSecrets({ ...via, fallback: (input) => runStdio({ input }) });
+  else runStdio();
+}

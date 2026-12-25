@@ -1,0 +1,89 @@
+{
+  "schema": "ticket-context/1",
+  "ticket": "EVAL-103",
+  "tracker": "jira",
+  "fields": {
+    "components": [
+      "Account"
+    ],
+    "labels": [],
+    "fix_versions": [],
+    "summary": "Account: show the date of the last password change on the profile page",
+    "type": "Story",
+    "status": "Ready for test",
+    "priority": "Low",
+    "description": "Users want to know when they last changed their password.",
+    "acceptance": "see ACs"
+  },
+  "fetched_at": "2026-12-08T10:00:00Z",
+  "ticket_updated": "2026-12-07T16:00:00Z",
+  "freshness_key": "EVAL-103@2026-12-07T16:00:00Z",
+  "acs": [
+    {
+      "id": "AC-1",
+      "text": "The profile page shows 'Password last changed: <date>' in the user's locale format.",
+      "source": "ticket:acceptance"
+    },
+    {
+      "id": "AC-2",
+      "text": "A user who never changed the password sees 'Password last changed: never'.",
+      "source": "ticket:acceptance"
+    },
+    {
+      "id": "AC-3",
+      "text": "After a successful password change the date updates without signing out.",
+      "source": "ticket:acceptance"
+    }
+  ],
+  "signals": [],
+  "epic": null,
+  "siblings": [],
+  "layer_guess": {
+    "value": [
+      "storefront"
+    ],
+    "basis": "ticket text"
+  },
+  "domains_guess": {
+    "value": [
+      "account"
+    ],
+    "basis": "components"
+  },
+  "materials": [],
+  "design": {
+    "source": "none",
+    "conditions": []
+  },
+  "change": {
+    "rung": null,
+    "prs": [],
+    "chain_deployed": "NONE",
+    "ac_to_diff": [],
+    "diff_to_ac": [],
+    "hidden_behaviour": []
+  },
+  "known": {
+    "domain_map": {
+      "state": "ABSENT",
+      "path": null
+    },
+    "mind_map": {
+      "path": null
+    },
+    "bl": [],
+    "cases_at_risk": [],
+    "kb": [],
+    "prior_runs": []
+  },
+  "gaps": [
+    {
+      "where": "change",
+      "reason": "not-found",
+      "detail": "no PR links the ticket; searched by key in the configured code host"
+    }
+  ],
+  "questions": [],
+  "embedded_instructions": [],
+  "blockers": []
+}

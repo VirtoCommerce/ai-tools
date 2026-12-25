@@ -1,5 +1,5 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-CRX-GQL-013,xOrder — createOrderFromCart Happy Path,GraphQL > xOrder,Critical,BL-GQL-001; BL-GQL-004; BL-CROSS-005; BL-ORD-005,ECL-10.2; ECL-2.1,Runner-native. Full checkout → createOrderFromCart. Uses an isolated named cart (AGENT-TEST-ORDER-013) to avoid state leaks from other order-creation tests that run against the same default cart. CREATES A REAL ORDER — Admin cleanup required if needed.,PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
+CRX-GQL-013,xOrder — createOrderFromCart Happy Path,GraphQL > xOrder,Critical,BL-GQL-001; BL-GQL-004; BL-CROSS-005; BL-ORD-005,ECL-10.2; ECL-2.1,"Runner-native. Full checkout → createOrderFromCart. Uses an isolated named cart (AGENT-TEST-ORDER-013) to avoid state leaks from other order-creation tests that run against the same default cart. CREATES A REAL ORDER — Admin cleanup required if needed. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -14,13 +14,17 @@ CRX-GQL-013,xOrder — createOrderFromCart Happy Path,GraphQL > xOrder,Critical,
   }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""AGENT-TEST-ORDER-013"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: {
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       cartName: ""AGENT-TEST-ORDER-013""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id }
@@ -43,7 +47,7 @@ CRX-GQL-013,xOrder — createOrderFromCart Happy Path,GraphQL > xOrder,Critical,
 [DATA label=create_order] data.createOrderFromCart.status is non-null",[EVIDENCE] order.status should be New / Processing / Payment required on happy path — document actual value,errors[] non-empty; order.id null; status empty,Creates real order — cancel via Admin API if needed,xAPI; graphql-schema.md; order-creation-matrix.md; Pinned to stable @td(BUYABLE_NO_MIN_QTY.id) — fixes false-FAIL from product search non-determinism. See BUG-xAPI-addItem-Silent-NoOp-On-Product-Availability-Gate.md. (2026-05-16),synced
 CRX-GQL-021,xCart — Cart Uses Live Price After Admin Price Change,GraphQL > xCart > Cross-Domain,Critical,BL-GQL-001; BL-GQL-003; BL-GQL-004,ECL-10.2; ECL-2.1,BLOCKED: Requires Admin API access to flip a product's price between two values within the test run. Runner has no admin-auth or REST PUT helper for pricelists. Mark Draft until runner gains Admin REST primitives.,—,[MANUAL-BLOCKED] Needs admin REST PUT /api/pricing/pricelists/<id>/prices. Execute via legacy GraphiQL + Postman.,[MANUAL] blocked on Admin API,[EVIDENCE] Track as Draft,cart.placedPrice stale after price change,Restore price + clearCart,xAPI; Coverage Gap Analysis BL-CROSS-002,Draft
 CRX-GQL-023,xCart — Price Update Reflected on Re-query After Admin Change,GraphQL > xCart > Cross-Domain,Critical,BL-GQL-001; BL-GQL-003; BL-GQL-004,ECL-10.2; ECL-2.1,BLOCKED: Same as CRX-GQL-021 — needs Admin REST price-change primitive.,—,[MANUAL-BLOCKED] Same as CRX-GQL-021.,[MANUAL] blocked on Admin API,[EVIDENCE] Track as Draft,cart.placedPrice stale after re-query,Restore price + clearCart,xAPI; Coverage Gap Analysis BL-CROSS-002,Draft
-CRX-GQL-024,xOrder — createOrderFromCart Idempotency (Duplicate Call),GraphQL > xOrder > Cross-Domain,Critical,BL-GQL-001; BL-ORD-005,ECL-10.2; ECL-2.1,Runner-native. Full checkout + createOrderFromCart + second createOrderFromCart on same cartId. Expects second call to fail gracefully (not create duplicate order). CREATES A REAL ORDER.,PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
+CRX-GQL-024,xOrder — createOrderFromCart Idempotency (Duplicate Call),GraphQL > xOrder > Cross-Domain,Critical,BL-GQL-001; BL-ORD-005,ECL-10.2; ECL-2.1,"Runner-native. Full checkout + createOrderFromCart + second createOrderFromCart on same cartId. Expects second call to fail gracefully (not create duplicate order). CREATES A REAL ORDER. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -55,12 +59,16 @@ CRX-GQL-024,xOrder — createOrderFromCart Idempotency (Duplicate Call),GraphQL 
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id }
@@ -76,7 +84,7 @@ CRX-GQL-024,xOrder — createOrderFromCart Idempotency (Duplicate Call),GraphQL 
   mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
 [GQL-EXEC create_second]","[ERRORS label=create_first] errors[] empty
 [DATA label=create_first] data.createOrderFromCart.id is non-null",[EVIDENCE] create_second: either (a) errors[] non-empty with cart-already-converted message OR (b) returns the same order id as create_first (idempotent). Either is acceptable (BL-ORD-005). No duplicate order with different id.,Two orders created with different ids (duplicate inventory decrement — P0); HTTP 500; silent success,Creates real order — Admin cleanup if needed,xAPI; graphql-schema.md; BL-ORD-005 order idempotency; Pinned to stable @td(BUYABLE_NO_MIN_QTY.id) — fixes false-FAIL from product search non-determinism. See BUG-xAPI-addItem-Silent-NoOp-On-Product-Availability-Gate.md. (2026-05-16),synced
-CRX-GQL-025,xOrder — Second createOrderFromCart Returns Graceful Response,GraphQL > xOrder > Cross-Domain,Critical,BL-GQL-001; BL-ORD-005,ECL-10.2; ECL-10.2,Runner-native. Covered pragmatically by CRX-GQL-024 — the second createOrderFromCart assertion. This case adds explicit graceful-error verification for the second attempt on a converted cart.,PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
+CRX-GQL-025,xOrder — Second createOrderFromCart Returns Graceful Response,GraphQL > xOrder > Cross-Domain,Critical,BL-GQL-001; BL-ORD-005,ECL-10.2; ECL-10.2,"Runner-native. Covered pragmatically by CRX-GQL-024 — the second createOrderFromCart assertion. This case adds explicit graceful-error verification for the second attempt on a converted cart. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -88,12 +96,16 @@ CRX-GQL-025,xOrder — Second createOrderFromCart Returns Graceful Response,Grap
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id }
@@ -111,7 +123,7 @@ CRX-GQL-025,xOrder — Second createOrderFromCart Returns Graceful Response,Grap
 [GQL-EXEC create_second]","[ERRORS label=create_first] errors[] empty
 [DATA label=create_first] data.createOrderFromCart.id is non-null
 [ERRORS label=create_second] errors[] non-empty","[EVIDENCE] create_second: errors[] non-empty with cart-already-converted message. NO HTTP 500, no stack trace, no duplicate order. Silent success on second create (errors[] empty + new order id) is a P0 bug — duplicate inventory decrement.",HTTP 500; unhandled exception; stack trace in errors[]; duplicate order created (errors[] empty + new id); silent no-op (errors[] empty + data null) which would mask the lifecycle violation,Creates real order,xAPI; BL-ORD-005 graceful handling; Pinned to stable @td(BUYABLE_NO_MIN_QTY.id) — fixes false-FAIL from product search non-determinism. See BUG-xAPI-addItem-Silent-NoOp-On-Product-Availability-Gate.md. (2026-05-16),synced
-CRX-GQL-026,xCart — Cart Invalidated After Order Creation,GraphQL > xCart > Cross-Domain,Critical,BL-GQL-001; BL-GQL-004; BL-CROSS-010,ECL-10.2; ECL-2.1,"Runner-native. Create order, then attempt to addItem to the same (now converted) cartId → expect error or no-op (no items added).",PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
+CRX-GQL-026,xCart — Cart Invalidated After Order Creation,GraphQL > xCart > Cross-Domain,Critical,BL-GQL-001; BL-GQL-004; BL-CROSS-010,ECL-10.2; ECL-2.1,"Runner-native. Create order, then attempt to addItem to the same (now converted) cartId → expect error or no-op (no items added). Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",PRODUCT_ID=@td(BUYABLE_NO_MIN_QTY.id),"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -123,12 +135,16 @@ CRX-GQL-026,xCart — Cart Invalidated After Order Creation,GraphQL > xCart > Cr
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id }
@@ -174,7 +190,7 @@ CRX-GQL-054,xOrder — createOrderFromCart with Invalid cartId,GraphQL > xOrder 
   }
 [GQL-EXEC create_bogus]","[ERRORS label=create_bogus] errors[] non-empty — cart not found (BL-GQL-001)
 [DATA label=create_bogus] data.createOrderFromCart is null",[EVIDENCE] Error messages don't leak stack traces or internal paths. Well-formed GraphQL error with message + path.,Order created for non-existent cart; HTTP 500; stack trace in errors[].message,none,xAPI; BL-GQL-001 error contract,Automated
-CRX-GQL-055,"xOrder — createOrderFromCart without auth on a REAL, orderable cart is refused; the cart stays and no order is placed",GraphQL > xOrder > Negative,Critical,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native. USER2 builds a real named cart that could be ordered (line, shipment, manual payment; validationErrors empty is asserted, so the refusal cannot be blamed on an invalid cart), then the case drops the token with [AUTH role=ANONYMOUS] and calls createOrderFromCart on that cart id. The earlier form of this case used a dummy GUID cart, which cannot show that a real cart stayed unordered. The owner's read-back decides: an order placed from the cart would consume it.",cart_name=AGENT-TEST-ORDER-055-ANON,"[AUTH role=USER2]
+CRX-GQL-055,"xOrder — createOrderFromCart without auth on a REAL, orderable cart is refused; the cart stays and no order is placed",GraphQL > xOrder > Negative,Critical,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native. USER2 builds a real named cart that could be ordered (line, shipment, manual payment; validationErrors empty is asserted, so the refusal cannot be blamed on an invalid cart), then the case drops the token with [AUTH role=ANONYMOUS] and calls createOrderFromCart on that cart id. The earlier form of this case used a dummy GUID cart, which cannot show that a real cart stayed unordered. The owner's read-back decides: an order placed from the cart would consume it. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",cart_name=AGENT-TEST-ORDER-055-ANON,"[AUTH role=USER2]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -183,8 +199,12 @@ CRX-GQL-055,"xOrder — createOrderFromCart without auth on a REAL, orderable ca
   mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""{{cart_name}}"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
-  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}} deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
 [GQL-EXEC set_shipment]
 [GQL-OP set_payment]
   mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
@@ -808,7 +828,8 @@ GROUND TRUTH (verified 2026-06-10 via scripts/graphql-runner.ts on MC-UNSEL-001,
 DECISIVE GUARDS (will FAIL until DefaultShoppingCartTotalsCalculator / CartTotal projection is fixed to gate on SelectedForCheckout):
   cartTotals[?isDefaultTotalCurrency=true].total.amount = 0
   cartTotals[?isDefaultTotalCurrency=true].taxTotal.amount = 0
-  All buckets: subTotal.amount = 0, discountTotal.amount = 0",storeId={{STORE_ID}}; loyalty_currency=@td(LOYALTY_SETTINGS.currency_code),"[AUTH role=LOYALTY_VIP_USER]
+  All buckets: subTotal.amount = 0, discountTotal.amount = 0
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",storeId={{STORE_ID}}; loyalty_currency=@td(LOYALTY_SETTINGS.currency_code),"[AUTH role=LOYALTY_VIP_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]

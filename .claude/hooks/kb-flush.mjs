@@ -25,8 +25,10 @@
  * 2. IT MUST NOT WRITE TO STDOUT. A Stop hook's stdout is a control channel; stray text there can
  *    change what the session does. Everything here is silent, and it exits 0 whatever happens — a
  *    flush that can fail a session is worse than a flush that is late. The ONE exception is a
- *    `{"systemMessage": …}` object, printed once per refused token (VCST-6378): it is shown to the
- *    person and changes nothing about the turn.
+ *    `{"systemMessage": …}` object (VCST-6378): once per refused token, and once per session for any
+ *    other reason a queued WRITE cannot be published -- no token, a rate hold, a recent failed push
+ *    (`publishBlock`, kb-capture-contract.md §Not written). It is shown to the person, marked ⚠, and
+ *    changes nothing about the turn. At most one object per run: a second would not parse.
  */
 import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
@@ -34,10 +36,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REACH_IDLE_MS, advanceReach, idleReaches, markTried, ownReachDue } from '../../scripts/kb/core/reach.mjs';
 import {
-  accessBlock, accessWhy, claimDeniedNotice, rateHold, linesWouldGo, logsImmediate, QUEUE_IDLE_MS, hasSessionId, hookEnv, isSynthetic, kbDisabled, pushConfirmRequired, queueDir, runOf, sessionId,
+  accessWhy, claimBlockNotice, claimDeniedNotice, pendingWrites, rateHold, linesWouldGo, logsImmediate, QUEUE_IDLE_MS, hasSessionId, hookEnv, isSynthetic, kbDisabled, pushConfirmRequired, queueDir, runOf, sessionId,
 } from '../../scripts/kb/core/queue.mjs';
 import { cachedWho } from '../../scripts/kb/core/who.mjs';
 import { writeToken } from '../../scripts/kb/core/token.mjs';
+import { publishBlock, pushDenial, pushTaskEnv, viaSecrets } from '../../scripts/kb/core/via-secrets.mjs';
+import { ACCESS_CODES } from '../../scripts/kb/core/github-api.mjs';
 
 function queueHasWork(dir) {
   try {
@@ -101,8 +105,8 @@ function main() {
   // printed, so a crash costs the notice, never a repeat.
   // Only while the denial holds for the token this machine pushes with (round 2): a switched token is not
   // told it cannot write.
-  const notice = accessBlock(process.env, writeToken(process.env).token) ? claimDeniedNotice(process.env) : null;
-  if (notice) process.stdout.write(JSON.stringify({ systemMessage: accessWhy(notice.code, process.env) }));
+  const notice = pushDenial(process.env) ? claimDeniedNotice(process.env) : null;
+  if (notice) process.stdout.write(JSON.stringify({ systemMessage: `⚠ ${accessWhy(notice.code, process.env)}` }));
 
   // THE IDENTITY COMES FROM `sessionId()`, NOT FROM THE PAYLOAD, and the difference is not cosmetic:
   // they are two different identifiers. The hook payload's `session_id` is the TRANSCRIPT's id
@@ -121,6 +125,20 @@ function main() {
   // turn, the exact inflation VCST-6091 removed; so this hook then counts nothing and sends nothing of
   // its own (review 4). The queue it finds is still flushed below.
   const keyed = hasSessionId(env);
+
+  // ANY OTHER REASON A WRITE CANNOT LEAVE THIS MACHINE, said once per session (kb-capture-contract.md
+  // §Not written): without it a session with no token queued every capture, reported "queued", and
+  // nobody learned the base never received them. Only with writes waiting -- reading needs no token.
+  // Only for a KEYED session: an unkeyed one gets a fresh key every turn, so "once per session" would be
+  // every turn. The cheap check first; the queue is read only when something blocks.
+  if (!notice && keyed) {
+    try {
+      const block = publishBlock(env);
+      if (block && !ACCESS_CODES.has(block.code) && pendingWrites(env) > 0 && claimBlockNotice(env, session, block.code)) {
+        process.stdout.write(JSON.stringify({ systemMessage: `⚠ ${block.why}` }));
+      }
+    } catch { /* a notice must never cost the turn */ }
+  }
 
   // Counting is cheap and unconditional: cursor-based, so each turn reads only the bytes appended
   // since the last one, and it stores integers — never a name, an argument or a result. `reach.mjs`
@@ -156,7 +174,12 @@ function main() {
   // both are asked once per `OWN_REACH_EVERY_MS`.
   const due = keyed && ownReachDue(dir, session, { state: advanced });
   if (due) markTried(dir, session);
-  const mine = due && Boolean(writeToken(env).token);
+  // VIA vc-secrets: the hook holds no token, but a declared `kb-push` task launches the push with one
+  // (plugins/vc-secrets/README.md §Tasks). The token in the environment, if any, still goes first.
+  // A launcher that refuses (untrusted, secret not set) pushes nothing and keeps the queue, which is
+  // what no token did before; the refusal is in push.log, and the attempt is paced like any other.
+  const via = viaSecrets('tasks', 'kb-push', env);
+  const mine = due && (Boolean(writeToken(env).token) || Boolean(via));
   if (!queueHasWork(dir) && !stale && !mine) return;
   // Only log lines from today, or counters alone: they wait for a change or for tomorrow (VCST-6378).
   if (!pushWouldGo(dir, env, session, staleStates)) return;
@@ -164,7 +187,7 @@ function main() {
   if (pushConfirmRequired(process.env)) return;
   // THIS TOKEN WAS REFUSED and the refusal still holds (VCST-6378): the push would only say so again,
   // so no process is started. A changed token, or the re-check interval passing, lets the next one go.
-  if (accessBlock(env, writeToken(env).token)) return;
+  if (pushDenial(env)) return;
   // OUT OF REQUESTS until GitHub's retry time (VCST-6378): the push would only be held, so none starts.
   if (rateHold(env)) return;
 
@@ -184,12 +207,15 @@ function main() {
     out = openSync(logFile, 'a');
   } catch { /* an unwritable log must not cost the push */ }
 
-  const child = spawn(process.execPath, [join(root, 'scripts', 'kb', 'kb.mjs'), 'push', '--auto'], {
+  // The `kb-push` task is declared as `node scripts/kb/kb.mjs push`; `--auto` travels in the environment
+  // (core/via-secrets.mjs `pushTaskEnv`). The launcher adds the token; the child inherits `env`, session key included.
+  const argv = via ? [via.shim, 'task', 'kb-push'] : [join(root, 'scripts', 'kb', 'kb.mjs'), 'push', '--auto'];
+  const child = spawn(process.execPath, argv, {
     cwd: root,
     detached: true,
     stdio: ['ignore', out, out],
     // The push publishes under THIS session's key, so it gets the same environment the key came from.
-    env,
+    env: via ? pushTaskEnv(env, { auto: true }) : env,
   });
   child.unref();
   if (typeof out === 'number') closeSync(out);

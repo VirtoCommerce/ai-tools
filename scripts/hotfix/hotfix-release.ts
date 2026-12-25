@@ -30,14 +30,17 @@
  *   1  --poll: the run failed, or the published release does NOT contain --expect-commit
  *   2  tool error: bad args, no hotfix workflow, branch missing, GitHub auth/rate-limit
  *
- * Auth: GIT_TOKEN must have `actions:write` + `contents:read` on the repo (a PAT with `repo`/`workflow`).
+ * Auth: reads go through vc-secrets ($VC_RUN); the dispatch (a write) through `gh` on its own login, which
+ * needs `actions:write` — the bridge admits reads only. Without either, GIT_TOKEN with `actions:write` +
+ * `contents:read` on the repo (a PAT with `repo`/`workflow`).
  */
 
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { parse as parseDotenv } from 'dotenv';
+import { applyOperatorSecrets } from '../lib/github-token.js';
+import { NO_CREDENTIAL, canRead, getToken, ghJson as ghRead, ghUser, ghWrite, setToken } from '../deploy/lib/github.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -46,25 +49,13 @@ const POLL_INTERVAL_MS = 15_000;
 const POLL_TIMEOUT_MS = 25 * 60_000; // hotfix build+test+publish can take ~10-20 min
 
 function loadToken(): string | undefined {
-  // A variable already set is never overwritten, so the file read FIRST wins: .env.local before .env.defaults gives
-  // the documented order (process env, then .env.local, then .env.defaults). The reverse let a default beat a local value.
-  for (const f of ['.env.local', '.env.defaults']) {
-    const p = resolve(REPO_ROOT, f);
-    if (existsSync(p)) { const vars = parseDotenv(readFileSync(p)); for (const [k, v] of Object.entries(vars)) if (!process.env[k]) process.env[k] = v; }
-  }
+  // The operator's own secrets, shared with bundle:check and release:diff (scripts/lib/github-token.ts): the process
+  // environment, then .env.local, then .env.defaults — never a committed .env.<env>'s identity.
+  applyOperatorSecrets(REPO_ROOT, ["GIT_TOKEN", "GITHUB_TOKEN", "GITHUB_PERSONAL_ACCESS_TOKEN"], null); // no _<ENV> pin: the session's env is not the stand a hotfix delivers to
   return process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
 }
-let TOKEN: string | undefined;
-function ghHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vc-hotfix-release', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}), ...extra };
-}
-async function ghJson(url: string): Promise<any | null> {
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 404) return null;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status})`);
-  if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
-}
+// Reads: scripts/deploy/lib/github.ts — vc-secrets via $VC_RUN, else the env token; null on 404.
+const ghJson = (url: string): Promise<any | null> => ghRead(url);
 async function refContains(repo: string, ref: string, sha: string): Promise<boolean> {
   const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/compare/${encodeURIComponent(ref)}...${encodeURIComponent(sha)}`);
   return !!j && (j.ahead_by ?? 0) === 0;
@@ -83,6 +74,33 @@ async function releaseHasFix(repo: string, tag: string, expectCommit: string): P
   const msgs = await recentCommitMessages(repo, tag, 40);
   return msgs.some((m) => /cherry picked from commit/i.test(m) && (m.includes(expectCommit) || m.includes(short)));
 }
+/** Is the release's version on nuget.org? Package ids come from the tag's own `src/*.Core` / `src/*.Data`
+ * projects — never from the zip name: `VirtoCommerce.Catalog_X.zip` ships `VirtoCommerce.CatalogModule.Core`.
+ * The id is the project folder name (the csproj name), which is the PackageId VC modules publish under.
+ * null = no such project at the tag (platform/theme), so nothing is claimed. Polls briefly: nuget.org
+ * accepts a push minutes before the flat container lists it. `found` = EVERY id lists the version;
+ * `missing` names the ones that do not. */
+async function nugetHas(repo: string, release: any): Promise<{ ids: string[]; found: boolean; missing: string[] } | null> {
+  const tag = release.tag_name as string;
+  const tree = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/trees/${encodeURIComponent(tag)}?recursive=1`);
+  const ids = [...new Set<string>((tree?.tree ?? []).map((t: any) => t.path as string)
+    .map((p: string) => /^src\/([^/]+\.(?:Core|Data))\/\1\.csproj$/.exec(p)?.[1]).filter(Boolean))];
+  if (!ids.length) return null;
+  let missing = ids;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const still: string[] = [];
+    for (const id of missing) {
+      const r = await fetch(`https://api.nuget.org/v3-flatcontainer/${id.toLowerCase()}/index.json`).catch(() => null);
+      const listed = r?.ok ? ((await r.json().catch(() => ({}))).versions ?? []).includes(tag) : false;
+      if (!listed) still.push(id);
+    }
+    missing = still;
+    if (!missing.length) return { ids, found: true, missing };
+    if (attempt < 3) await sleep(60_000);
+  }
+  return { ids, found: false, missing };
+}
+
 /** Jobs of a workflow run, by name → conclusion. */
 async function runJobs(repo: string, runId: number): Promise<{ name: string; conclusion: string | null }[]> {
   const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/actions/runs/${runId}/jobs`);
@@ -90,12 +108,47 @@ async function runJobs(repo: string, runId: number): Promise<{ name: string; con
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Find the "Release hotfix" workflow file for the repo (by name, fallback to *-release-hotfix.yml). */
+/** Whether a workflow's `on: workflow_dispatch: inputs:` declares `name`. Comments and `with:` blocks do not count. */
+function declaresDispatchInput(yaml: string, name: string): boolean {
+  const lines = yaml.split(/\r?\n/).map((l) => l.replace(/\s+#.*$/, '').replace(/^\s*#.*$/, '')).filter((l) => l.trim());
+  const indent = (l: string) => l.length - l.trimStart().length;
+  const wd = lines.findIndex((l) => /^\s*workflow_dispatch\s*:/.test(l));
+  if (wd < 0) return false;
+  let inputsAt = -1;
+  for (let i = wd + 1; i < lines.length && indent(lines[i]) > indent(lines[wd]); i++) {
+    if (inputsAt < 0 && /^\s*inputs\s*:/.test(lines[i])) { inputsAt = i; continue; }
+    if (inputsAt >= 0) {
+      if (indent(lines[i]) <= indent(lines[inputsAt])) break;
+      if (new RegExp(`^\\s*${name}\\s*:`).test(lines[i])) return true;
+    }
+  }
+  return false;
+}
+
+/** The release a dispatch made on `branch`: published after `since`, not a draft. `published_at` because a release's
+ *  `created_at` is the date of its commit, so a cherry-picked fix reads as older than the dispatch. A few tries: the
+ *  release can lag the run. `lookupFailed` = it could not be read, which is NOT "no release". */
+async function branchReleaseSince(repo: string, branch: string, since: string, tries = 3): Promise<{ release: any | null; lookupFailed: boolean }> {
+  let lookupFailed = false;
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(5_000);
+    try {
+      const rels: any[] = (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/releases?per_page=20`)) ?? [];
+      lookupFailed = false;
+      const release = rels.find((r) => r.target_commitish === branch && !r.draft && r.published_at && Date.parse(r.published_at) >= Date.parse(since));
+      if (release) return { release, lookupFailed };
+    } catch { lookupFailed = true; }
+  }
+  return { release: null, lookupFailed };
+}
+
+/** Find the "Release hotfix" workflow file for the repo (by name, fallback to *-release-hotfix.y(a)ml).
+ * hotfix-precheck.ts reads the CI the release will run with by the SAME rule — change both together. */
 async function findHotfixWorkflow(repo: string): Promise<{ id: number; path: string } | null> {
   const wf = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/actions/workflows?per_page=100`);
   const list: any[] = wf?.workflows ?? [];
   const byName = list.find((w) => /release hotfix/i.test(w.name || ''));
-  const byPath = list.find((w) => /-release-hotfix\.yml$/i.test(w.path || ''));
+  const byPath = list.find((w) => /-release-hotfix\.ya?ml$/i.test(w.path || ''));
   const hit = byName ?? byPath;
   return hit ? { id: hit.id, path: hit.path.replace(/^\.github\/workflows\//, '') } : null;
 }
@@ -116,8 +169,9 @@ async function main() {
   const asJson = has('json');
 
   if (!repo || !branch) fail('Usage: npx tsx scripts/hotfix-release.ts --repo=<name> --branch=support/X.Y [--expect-commit=<sha>] [--no-increment] [--poll] [--json]');
-  TOKEN = loadToken();
-  if (!TOKEN) fail('No GIT_TOKEN — a PAT with actions:write + contents:read is required to dispatch the workflow.');
+  setToken(loadToken());
+  if (!canRead()) fail(NO_CREDENTIAL);
+  if (!ghUser() && !getToken()) fail('No GitHub write credential to dispatch the workflow — sign in with `gh auth login` (actions:write), or set GIT_TOKEN in .env.local.');
 
   // Branch must exist (the cherry-pick must already be pushed).
   const branchRef = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
@@ -130,13 +184,20 @@ async function main() {
   const since = new Date(Date.now() - 60_000).toISOString();
 
   // ── dispatch ──
-  const dispatchRes = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/actions/workflows/${wf.id}/dispatches`, {
-    method: 'POST', headers: ghHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ ref: branch, inputs: { incrementPatch: String(incrementPatch) } }),
-  });
+  // A write: `gh` on its own login (the vc-init bridge admits reads only), else the env token.
+  // Not every "Release hotfix" declares incrementPatch (vc-frontend's takes no inputs and 422s on any).
+  // Read before anything is dispatched: a failed read stops here, where a re-run is still safe.
+  let wfFile: any;
+  try {
+    wfFile = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/contents/.github/workflows/${wf.path}?ref=${encodeURIComponent(branch)}`);
+  } catch (e) {
+    fail(`could not read ${wf.path} on ${branch} to see whether it takes incrementPatch (${(e as Error).message}). Nothing was dispatched — re-run when GitHub answers.`);
+  }
+  const takesIncrement = !wfFile?.content || declaresDispatchInput(Buffer.from(wfFile.content, 'base64').toString('utf8'), 'incrementPatch');
+  const dispatchRes = await ghWrite('POST', `repos/${OWNER}/${repo}/actions/workflows/${wf.id}/dispatches`,
+    takesIncrement ? { ref: branch, inputs: { incrementPatch: String(incrementPatch) } } : { ref: branch });
   if (dispatchRes.status !== 204) {
-    const body = await dispatchRes.text().catch(() => '');
-    fail(`workflow_dispatch failed (HTTP ${dispatchRes.status}) for ${wf.path} on ${branch}. ${body.slice(0, 300)}`);
+    fail(`workflow_dispatch failed (HTTP ${dispatchRes.status}) for ${wf.path} on ${branch}. ${dispatchRes.text.slice(0, 300)}`);
   }
   const runsUrl = `https://github.com/${OWNER}/${repo}/actions/workflows/${wf.path}`;
   if (!asJson) console.log(`✓ Dispatched "${wf.path}" on ${branch} (incrementPatch=${incrementPatch}). Runs: ${runsUrl}`);
@@ -164,15 +225,41 @@ async function main() {
   // can fail AFTER the release is already published — that must not mark the hotfix as failed.
   const jobs = await runJobs(repo, runId!);
   const publishJob = jobs.find((j) => /publish-github-release|publish-github/i.test(j.name));
-  const published = publishJob?.conclusion === 'success';
+  let published = publishJob?.conclusion === 'success';
+  // vc-frontend's workflow is one `ci` job with no publish job: a green run plus a new release on the branch is the proof.
+  // A release that cannot be READ is not a missing one: say so, so nobody re-runs into a duplicate patch.
+  let releaseUnknown = false;
+  if (!publishJob && conclusion === 'success') {
+    const { release, lookupFailed } = await branchReleaseSince(repo, branch, since);
+    published = !!release;
+    releaseUnknown = !release && lookupFailed;
+  }
+  if (releaseUnknown) {
+    const note = `The run is green but the releases of ${repo} could not be read, so whether ${branch} got a new patch release is UNKNOWN. Do NOT re-run before checking https://github.com/${OWNER}/${repo}/releases — a second run releases the next patch.`;
+    if (asJson) console.log(JSON.stringify({ dispatched: true, runId, conclusion, published: null, runUrl, verified: false, note }, null, 2));
+    else console.log(`\n⚠ ${note} ${runUrl}`);
+    throw new Exit(1);
+  }
   const failedJobs = jobs.filter((j) => j.conclusion && !['success', 'skipped'].includes(j.conclusion));
   // NB: guard on failedJobs.length — [].every() is true, which would fire a false "increment failed".
   const incrementOnlyFailure = published && failedJobs.length > 0 && failedJobs.every((j) => /increment-version/i.test(j.name));
 
   if (!published) {
     const which = failedJobs.map((j) => `${j.name}=${j.conclusion}`).join(', ') || `conclusion=${conclusion}`;
-    if (asJson) console.log(JSON.stringify({ dispatched: true, runId, conclusion, published: false, failedJobs: failedJobs.map((j) => j.name), runUrl, verified: false }, null, 2));
-    else console.log(`\n⛔ Release not published — failing job(s): ${which}. ${runUrl}`);
+    // An old workflow creates the GitHub release and THEN pushes NuGet inside the same job: a 403 on the push
+    // fails the job with the release already out, and increment-version is skipped. Say exactly that.
+    // Only when the publish job itself FAILED on a red run — a publish job we merely did not recognise (renamed)
+    // on a green run is not a partial release. A failed lookup never hides the failure report below.
+    // A workflow with no publish job (vc-frontend's single `ci` job) can also fail after its release is out.
+    const publishFailed = conclusion !== 'success' && (!publishJob || failedJobs.some((j) => j.name === publishJob.name));
+    const partial = !publishFailed ? undefined : (await branchReleaseSince(repo, branch, since, 1)).release ?? undefined;
+    const partialNote = !partial
+      ? ''
+      : publishJob
+        ? `GitHub release ${partial.tag_name} WAS created (${partial.html_url}) but the job failed after it — its NuGet packages are most likely NOT on nuget.org, and increment-version was skipped, so the branch still carries the previous version. A plain re-run would target ${partial.tag_name} again (422). Fix: port Trusted Publishing, set props+manifest to ${partial.tag_name}, release the next patch (.claude/skills/qa-hotfix/support-line-ci.md).`
+        : `GitHub release ${partial.tag_name} WAS created (${partial.html_url}) but the run failed after it, so a step after the release (its asset, the version bump) may be missing. Check the release before anything else: a re-run releases the next patch.`;
+    if (asJson) console.log(JSON.stringify({ dispatched: true, runId, conclusion, published: false, partialRelease: partial ? partial.tag_name : null, failedJobs: failedJobs.map((j) => j.name), runUrl, verified: false, note: partialNote }, null, 2));
+    else console.log(`\n⛔ Release not published — failing job(s): ${which}. ${runUrl}${partialNote ? `\n  ⚠ ${partialNote}` : ''}`);
     throw new Exit(1);
   }
 
@@ -185,7 +272,16 @@ async function main() {
   else if (expectCommit) { verified = await releaseHasFix(repo, hotfix.tag_name, expectCommit); verifyNote = verified ? `release ${hotfix.tag_name} contains the fix (${expectCommit.slice(0, 8)}, direct or cherry-picked)` : `release ${hotfix.tag_name} does NOT contain ${expectCommit.slice(0, 8)}`; }
   else { verified = true; verifyNote = `release ${hotfix.tag_name} published (no --expect-commit to verify contents)`; }
 
-  const warn = incrementOnlyFailure ? `increment-version job failed (transient tool install) — release is OUT but the branch version files were NOT auto-bumped; the next hotfix on ${branch} will need its baseline set manually.` : '';
+  // NuGet: the GitHub release is what stands deploy, nuget.org is what downstream projects build against.
+  // The release is already OUT here: a failed lookup must not turn it into a "fatal" tool error.
+  let nugetError: string | null = null;
+  const nuget = hotfix ? await nugetHas(repo, hotfix).catch((e: any) => { nugetError = e.message; return null; }) : null;
+  const warns = [
+    incrementOnlyFailure ? `increment-version job failed (transient tool install) — release is OUT but the branch version files were NOT auto-bumped; the next hotfix on ${branch} will need its baseline set manually.` : '',
+    nuget && !nuget.found ? `NuGet pending: nuget.org does not list ${nuget.missing.join(' / ')} ${hotfix.tag_name} after ~3 min. Indexing can take ~15 min — re-check later; still missing then, read the run's NuGet push step.` : '',
+    nugetError ? `NuGet not checked (${nugetError}) — check nuget.org for ${hotfix.tag_name} by hand.` : '',
+  ].filter(Boolean);
+  const warn = warns.join(' ');
 
   if (asJson) { console.log(JSON.stringify({ dispatched: true, runId, conclusion, published: true, incrementVersionFailed: incrementOnlyFailure, runUrl, release: hotfix ? { tag: hotfix.tag_name, url: hotfix.html_url, assets: (hotfix.assets ?? []).map((a: any) => a.browser_download_url) } : null, verified, verifyNote, warn }, null, 2)); throw new Exit(verified ? 0 : 1); }
 
@@ -195,7 +291,8 @@ async function main() {
     for (const a of hotfix.assets ?? []) console.log(`  Asset:   ${a.browser_download_url}`);
   }
   console.log(`  Verify:  ${verified ? '✓' : '✗'} ${verifyNote}`);
-  if (warn) console.log(`  ⚠ ${warn}`);
+  if (nuget?.found) console.log(`  NuGet:   ✓ ${nuget.ids.join(' / ')} ${hotfix.tag_name} on nuget.org`);
+  for (const w of warns) console.log(`  ⚠ ${w}`);
   throw new Exit(verified ? 0 : 1);
 }
 

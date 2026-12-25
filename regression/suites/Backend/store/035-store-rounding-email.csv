@@ -141,14 +141,16 @@ STORE-067,"Enable Email Verification - setting persists, storefront profile emai
 [ACT] Reopen Settings blade and verify toggle state
 [NAV] Login to Storefront at {{FRONT_URL}} as User_1 > My Account > Profile
 [ASSERT] Email field is a disabled textbox, First name / Last name are editable
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the Resend link click
 [NAV] Admin: Security > Users > User_1 > Resend link next to the unconfirmed email
+[ACT] Read the notification records raised for User_1 (npm run email -- record --to <User_1 email> --after mailAfter)
 [ASSERT] Admin > Notifications > Notification activity feed shows a ConfirmationEmailNotification (""Email confirmation"") for User_1 with status ""Success"" (the API reports Sent)","[STATE] Email verification toggle switched on
 [STATE] Setting saved in ON position
 [STATE] Toggle persists in ON position after reopen
 [DOM] Storefront profile Email field is read-only (a buyer cannot change the email there)
 [STATE] Resend link produces a ConfirmationEmailNotification for User_1 with UI status ""Success"" (API status Sent)","[API] Store setting for email verification reads ON through the settings API after Save
 [ADMIN] User_1 still shows an unconfirmed email until the link is used
-[CONSOLE] No notification send errors",Toggle reverts to OFF after save; storefront profile Email is editable (an email change path that bypasses verification); Resend with the setting ON creates no notification in the Notification activity feed; notification status is not Success (API: not Sent),delete the AGENT-TEST- user; restore the original email verification setting,"C278768; Repaired 2026-10-13 (Stable 16 regression VCST-6042): storefront profile Email is hard-disabled in vc-frontend (pages/account/profile.vue; same source in 2.35.0, 2.51.2, 2.59.0), so ""change Email_1 to Email_2"" is impossible by design; the verification notification is exercised through the Admin Resend path instead. VirtoOZ StorefrontUserGuide (account/profile) still says the email can be edited = documentation gap; read-only is {OBSERVED}; 2026-10-13 re-run: area is Notifications > Notification activity feed; UI label ""Success"", API status Sent",None
+[CONSOLE] No notification send errors",Toggle reverts to OFF after save; storefront profile Email is editable (an email change path that bypasses verification); Resend with the setting ON creates no notification in the Notification activity feed; notification status is not Success (API: not Sent),delete the AGENT-TEST- user; restore the original email verification setting,"C278768; Repaired 2026-10-13 (Stable 16 regression VCST-6042): storefront profile Email is hard-disabled in vc-frontend (pages/account/profile.vue; same source in 2.35.0, 2.51.2, 2.59.0), so ""change Email_1 to Email_2"" is impossible by design; the verification notification is exercised through the Admin Resend path instead. VirtoOZ StorefrontUserGuide (account/profile) still says the email can be edited = documentation gap; read-only is {OBSERVED}; 2026-10-13 re-run: area is Notifications > Notification activity feed; UI label ""Success"", API status Sent | Synced: VCST-7087 (2026-12-02)",None
 STORE-068,"Disable Email Verification - setting persists, storefront profile email stays read-only, Admin resend sends no verification notification",Store > Email Verification,High,BL-STORE-001,,Admin logged in; Email confirmation notification active; a throwaway AGENT-TEST- User_1 exists in the store with an unconfirmed email (emailConfirmed=false),"{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}} {{STORE_ID}} {{FRONT_URL}}; user=AGENT-TEST- User_1 (random email, {{TEST_USER_PASSWORD}} password)","[NAV] Go to Stores module > Open {{STORE_ID}} at {{BACK_URL}}
 [ACT] Open Settings blade
 [ACT] Switch off the Email verification toggle (Store > General)
@@ -156,41 +158,46 @@ STORE-068,"Disable Email Verification - setting persists, storefront profile ema
 [ACT] Reopen Settings blade and verify toggle state
 [NAV] Login to Storefront at {{FRONT_URL}} as User_1 > My Account > Profile
 [ASSERT] Email field is a disabled textbox
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the Resend link click
 [NAV] Admin: Security > Users > User_1 > Resend link next to the unconfirmed email
+[ACT] Read the notification records raised for User_1 (npm run email -- record --to <User_1 email> --after mailAfter)
 [ASSERT] Notifications journal gets no new ConfirmationEmailNotification for User_1","[STATE] Email verification toggle switched off
 [STATE] Setting saved in OFF position
 [STATE] Toggle persists in OFF position after reopen
 [DOM] Storefront profile Email field is read-only
 [STATE] No verification notification is created for User_1 while the setting is OFF","[API] Store setting for email verification reads OFF through the settings API after Save
 [ADMIN] Resend link is visible but produces no journal entry
-[CONSOLE] No unexpected notification errors",Toggle reverts to ON after save; a verification notification is created or sent while the setting is OFF; storefront profile Email is editable,delete the AGENT-TEST- user; restore the original email verification setting,"C278769; Repaired 2026-10-13 (Stable 16 regression VCST-6042): same as STORE-067: the profile email cannot be changed from the storefront, so the setting is asserted through the Admin Resend path (no notification when OFF); VirtoOZ StorefrontUserGuide still says email is editable = documentation gap",None
-STORE-069,Disable Email Verification - Statuses Unchanged,Store > Email Verification,Medium,BL-STORE-001,,Admin on Store page; Verification_link sent to User_1; User_1 assigned to Store_1; Enable email address verification set to TRUE,{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}} {{STORE_ID}}; user=User_1,"[ACT] Send verification link to User_1
+[CONSOLE] No unexpected notification errors",Toggle reverts to ON after save; a verification notification is created or sent while the setting is OFF; storefront profile Email is editable,delete the AGENT-TEST- user; restore the original email verification setting,"C278769; Repaired 2026-10-13 (Stable 16 regression VCST-6042): same as STORE-067: the profile email cannot be changed from the storefront, so the setting is asserted through the Admin Resend path (no notification when OFF); VirtoOZ StorefrontUserGuide still says email is editable = documentation gap | Synced: VCST-7087 (2026-12-02)",None
+STORE-069,Disable Email Verification - Statuses Unchanged,Store > Email Verification,Medium,BL-STORE-001,,Admin on Store page; Verification_link sent to User_1; User_1 assigned to Store_1; Enable email address verification set to TRUE,{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}} {{STORE_ID}}; user=User_1,"[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the verification link is sent
+[ACT] Send verification link to User_1
+[SETUP] Read verification link for User_1 (npm run email -- link --to <User_1 email> --type ConfirmationEmailNotification --match confirm --after mailAfter; link = the whole URL): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Before User_1 verifies, disable Enable email address verification in Store settings
 [ACT] Save
-[ACT] User_1 clicks verification link","[STATE] Email not verified via disabled link
+[NAV] Open the verification link read above as User_1","[STATE] Email not verified via disabled link
 [DOM] Error message shown
 [STATE] Disabling feature does not change existing verification statuses
 [STATE] Sent links remain invalid after feature disabled","[NETWORK] Verification link returns appropriate error (expired/invalid)
 [CONSOLE] No unexpected server errors on link click
-[ADMIN] User_1 verification status unchanged",Verification link succeeds after feature disabled; No error shown to user; User verification status changed by disabling feature,restore original settings,C278770,None
+[ADMIN] User_1 verification status unchanged",Verification link succeeds after feature disabled; No error shown to user; User verification status changed by disabling feature,restore original settings,C278770 | Synced: VCST-7087 (2026-12-02),None
 STORE-056,Resend Verification Link - Email Verification ON,Store > Email Verification,High,BL-STORE-001,,Admin logged in; Email confirmation notification active; Template_1 set; User_1 created in Store_1 with Email_1; Enable email address verification enabled,{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}}; user=User_1; email=user1@test.com,"[NAV] Login to Backend as Admin at {{BACK_URL}}
 [NAV] Go to Security > Users > Open User_1 blade
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the Resend link click
 [ACT] Click Resend link button
-[NAV] Go to Email_1 inbox
-[ACT] Open received email","[DOM] Resend link button visible
+[ACT] Read the received email for Email_1 (npm run email -- body --to Email_1 --type ConfirmationEmailNotification --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL","[DOM] Resend link button visible
 [STATE] Confirmation email sent to Email_1 inbox
 [STATE] Email received successfully
 [STATE] Email content matches Template_1","[NETWORK] Email notification API called on Resend click
 [CONSOLE] No send errors
-[ADMIN] Resend action reflected in user activity",Resend button not visible; Email not received; Email content does not match Template_1,none,C279038,None
+[ADMIN] Resend action reflected in user activity",Resend button not visible; Email not received; Email content does not match Template_1,none,C279038 | Synced: VCST-7087 (2026-12-02),None
 STORE-057,Resend Verification Link - Email Verification OFF,Store > Email Verification,Medium,BL-STORE-001,,Admin logged in; Email confirmation notification active; Template_1 set; User_1 created with Email_1; Enable email address verification disabled,{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}}; user=User_1; email=user1@test.com,"[NAV] Login to Backend as Admin at {{BACK_URL}}
 [NAV] Go to Security > Users > Open User_1 blade
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the Resend link click
 [ACT] Click Resend link button
-[NAV] Go to Email_1 inbox","[DOM] Resend link button visible
+[ACT] Read notification records raised for Email_1 (npm run email -- record --to Email_1 --type ConfirmationEmailNotification --after mailAfter): none expected","[DOM] Resend link button visible
 [STATE] No confirmation email sent to Email_1 inbox
 [STATE] Email verification disabled prevents email sending","[NETWORK] No email notification API call when verification disabled
 [CONSOLE] No unexpected send errors
-[ADMIN] Resend action does not trigger email when feature off",Email sent when verification is OFF; Resend button hidden; API call made despite feature being disabled,none,C279040,None
+[ADMIN] Resend action does not trigger email when feature off",Email sent when verification is OFF; Resend button hidden; API call made despite feature being disabled,none,C279040 | Synced: VCST-7087 (2026-12-02),None
 STORE-058,Currency Rounding 001 & Away From Zero,Store > Rounding Policy,Medium,BL-STORE-001,,Admin logged in; Store currency configured with Midpoint Rounding = Away from zero; RoundingType = Rounding001; Product_1 created with price $26.25,{{BACK_URL}} {{ADMIN_EMAIL}} {{ADMIN_PASSWORD}} {{STORE_ID}} {{FRONT_URL}}; product=Product_1; price=26.25; qty=3,"[NAV] Go to Store > Edit default currency > Set RoundingType = Rounding001, Midpoint Rounding = Away from zero
 [ACT] Save
 [ACT] Add Product_1 (price $26.25) to cart
