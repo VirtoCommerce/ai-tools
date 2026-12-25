@@ -160,8 +160,8 @@ plainly that the preview is not trusted on their computer yet, and give them a r
 
 ## Signing in
 
-You never type a password. When a page needs a signed-in user, open it in the browser pane (above) and ask: "Please sign in
-here with the test account you use for this store, then tell me." The pane keeps the sign-in for later runs on the
+You never type a password. When a page needs a signed-in user, open it in the browser pane (above) and ask in the form of
+asking.md, "When only they can do it": "Please sign in here with the test account you use for this store." The pane keeps the sign-in for later runs on the
 same environment. A role the task needs (for example a B2B organization admin) that their account does not have is a
 missing access: ask for it with the developers' message ([asking.md](asking.md)); never fake the role in the code.
 

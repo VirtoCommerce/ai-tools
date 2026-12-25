@@ -83,7 +83,7 @@ what you are doing yourself (fixing checks, resolving a conflict, answering comm
 review, updating from the base, replacing a deployment that carries an older build), then the suggestions that are
 the operator's to decide, the same move for several parts as one: a review waiting two days or more comes with a
 ready message for the team; a deployment when the builds are ready ([deploy.md](deploy.md), "When"); a deployment
-already waiting for its merge, a message asking the team to merge it; starting a subtask; what follows a tested task.
+already waiting for its merge, its link for the operator to merge, with a message for the developers if they cannot; starting a subtask; what follows a tested task.
 A draft stacked on an open part is not sent for review: it waits for that part's merge.
 
 ## Its own session

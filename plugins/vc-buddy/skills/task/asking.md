@@ -100,9 +100,7 @@ one at a time, each with your recommended answer first and a few plain words of 
   requests"), then "Когда серверная часть будет готова, выкатить её на vcst-qa? Это та же среда, она общая: команда
   тоже увидит её там. Рекомендую да: тогда витрину сразу можно проверить." (on
   the task's own environment: "Выкатить её на среду этой задачи, когда будет готова?") This yes is the deployment's yes (deploy.md,
-  step 2 then only says what goes where, in one line). Then the merge: when
-  `node "<plugin folder>/bin/state.mjs" deploy-merges` lists that environment, they merged there before and there is
-  nothing to ask; otherwise ask now how it gets merged (deploy.md, step 4).
+  step 2 then only says what goes where, in one line). How it gets merged is not a question: deploy.md, step 4.
 - **A store or module setting** the feature needs switched on (environment.md, "Environment settings").
 - **The prototype comparison**, when the ticket has a Claude Design prototype: what, how long, what they get
   (intake.md, step 3); recommended yes.
@@ -116,8 +114,7 @@ one at a time, each with your recommended answer first and a few plain words of 
 Then the promise in one line, roughly how long ("Saying how it goes": a time needs a basis) and that nothing more is
 asked until the show: "Дальше работаю сам, около 40 минут. До показа ничего не спрошу." Log the minutes you named
 (journal.md). When the module's deployment will need a merge, it says so: "…ничего
-не спрошу, только попрошу влить выкатку серверной части, когда она будет готова", or, when the team merges it,
-"…только дам сообщение для команды, чтобы влили выкатку серверной части". A module-only task has no show: no
+не спрошу, только попрошу нажать одну кнопку, чтобы серверная часть попала на среду". A module-only task has no show: no
 sign-in, prototype or criteria questions, and the promise runs until the pull request.
 
 **Keep the promise.** Until the show, ask nothing. The only exception is what cannot be solved without a workaround
@@ -125,6 +122,30 @@ sign-in, prototype or criteria questions, and the promise runs until the pull re
 another task's deployment when the module's deployment is due): then ask, with one line on why it
 could not wait. Between a workaround and a question, always the question ("Always asked, never worked around").
 Whatever can wait for the show waits there.
+
+## When only they can do it
+
+A merge, a sign-in, an access, a setting: the operator has to do something, and that is all the message is about. First
+do everything you can without them. Then one message, one action, in this form:
+
+> **Нужна твоя помощь, 1 минута:** влей [обновление среды](<link>), внизу страницы «Squash and merge».
+> **Зачем:** так серверная часть попадёт на тестовую среду. Без этого новую сумму на странице не увидеть.
+> **Дальше я сам:** замечу, когда вольёшь, и через несколько минут покажу результат. Можно закрыть и уйти.
+>
+> [Влил] [Не получается] [Пусть вольют разработчики]
+
+- **The first line is the action**, with the link and the exact button: whoever reads only it knows what to do.
+- **Why** is what they will get, in one sentence, with any unusual word explained by its purpose.
+- **Then** is what you do next and whether they can leave. Never ask them to report what you can see yourself; a
+  button that says it is done only saves waiting.
+- **You choose the way.** The one that is quickest for them is the message; another way is a button and is explained only
+  when pressed. Never "if you are not sure, choose the second".
+- **Something on the way that looks alarming** (a warning, a red label) is named in the same line, with what to do.
+- Five lines at most. Tests, addresses, what is already done, earlier tasks: only when they ask.
+- Several things needed at once: say how many, then one at a time.
+
+**The only pull request the operator is ever asked to merge is a deployment in `VirtoCommerce/vc-deploy-dev`.** A
+storefront, module or any other pull request is merged by the developers, also when GitHub shows the operator the button.
 
 ## A message for the team
 
@@ -137,14 +158,17 @@ One or two sentences, answering: **what** is needed, **for whom**, **why**.
 
 ### Who to go to
 
-Say where it goes by the kind of problem, never by a person's name, and never split the developers into backend and
+Say where it goes by the kind of problem. **Add a person's name when you know one**, with
+how you know it: the operator named them (keep it in the task notes), or the history shows them doing this very thing
+lately ("Ivan merged the last update of this environment"). It is a hint next to the kind of people, never a promise that
+they will do it, and never a name written into these files. Never split the developers into backend and
 frontend:
 
 - **To devops** ("сходи к девопсам"), only for a real environment or infrastructure problem: the environment does
   not answer or its last deploy failed (deploy.md, "Before it goes: the environment itself"), a merged deployment did not redeploy,
   the environment sets a part another way or has no deploy on merge, a new environment, a CI runner, secret or quota
   that is missing.
-- **To the developers** ("сходи к разработчикам"), for everything else: a review, merging, write access, a module
+- **To the developers** ("сходи к разработчикам"), for everything else: a review, merging (a deployment only when the operator cannot), write access, a module
   release, a check that fails for everyone on the base branch, a question about how the backend should work.
 
 One line: who, and where they are reached (the team chat; the pull request's comments for a review).

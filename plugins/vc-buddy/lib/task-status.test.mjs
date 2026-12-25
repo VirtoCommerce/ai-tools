@@ -218,8 +218,8 @@ test("a deployment to an environment where the operator merged before asks them 
   const deployPr = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 7281, url: "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7281", head: "VCST-1-qa-deployment", state: "OPEN" });
   const plan = { ready: true, builds: [{ pr: "u1", kind: "theme" }], suggested: "qa" };
   const { text } = status([pr({ url: "u1", review: null }), deployPr], "ru", { deploy: plan, merges: ["qa"] });
-  assert.match(text, /Выкатка на qa ждёт мержа: влей её сам — \[выкатка\]\(https:\/\/github\.com\/VirtoCommerce\/vc-deploy-dev\/pull\/7281\)/);
-  assert.doesNotMatch(text, /попросить команду|Привет! Влейте/);
+  assert.match(text, /Влей обновление qa, чтобы задача попала на среду: \[выкатка\]\(https:\/\/github\.com\/VirtoCommerce\/vc-deploy-dev\/pull\/7281\)/);
+  assert.doesNotMatch(text, /отправь разработчикам|Привет! Влейте/);
 });
 
 test("a draft whose checks have not started is not sent for review", () => {
@@ -232,7 +232,7 @@ test("a deployment already waiting for its merge is pushed, not offered again", 
   const deployPr = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 7281, url: "d7281", head: "VCST-1-qa-deployment", state: "OPEN" });
   const plan = { ready: true, builds: [{ pr: "u1", kind: "theme" }], suggested: "qa" };
   const { text } = status([pr({ url: "u1", review: null }), deployPr], "ru", { deploy: plan });
-  assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+  assert.match(text, /Влей обновление qa, чтобы задача попала на среду: .*Если GitHub не даёт, отправь разработчикам:/);
   assert.match(text, /```text\n   Привет! Влейте, пожалуйста, выкатку на qa — хочу проверить задачу на среде\.\n   d7281\n/);
   assert.doesNotMatch(text, /Выкатить на тестовую среду/);
 });
@@ -243,12 +243,12 @@ test("a deployment carrying an older build than the part's newest is updated, no
   const part = pr({ url: "u1", review: null });
   const stale = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: plan }).text;
   assert.match(stale, /В выкатке на qa старая сборка: заменю её на новую/);
-  assert.match(stale, /Делаю сам, от тебя ничего не нужно:\n- обновляю выкатку на qa: в ней старая сборка — FE часть; когда откроется новая, спрошу, как её влить\./);
-  assert.doesNotMatch(stale, /Влейте|ждёт мержа/);
+  assert.match(stale, /Делаю сам, от тебя ничего не нужно:\n- обновляю выкатку на qa: в ней старая сборка — FE часть; когда откроется новая, попрошу её влить\./);
+  assert.doesNotMatch(stale, /Влейте|Влей обновление/);
   const building = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: { ...plan, ready: false } }).text;
   assert.match(building, /➡️ \*\*Что дальше:\*\* пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на qa\./);
   const fresh = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-08dc-08dc66a0.zip"])], "ru", { deploy: plan }).text;
-  assert.match(fresh, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+  assert.match(fresh, /Влей обновление qa, чтобы задача попала на среду: .*Если GitHub не даёт, отправь разработчикам:/);
 });
 
 test("keys, the checks of a failed PR and stacked-on parts are links, and blocks are apart", () => {
@@ -417,13 +417,13 @@ test("one deployment of the whole story is recognised for every subtask it carri
     "VCST-3": { ready: true, builds: [{ pr: "x63", id: "VirtoCommerce.XOrder", file: file63 }] },
   });
   const fresh = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys: plans("VirtoCommerce.XOrder_3.1.0-pr-62-a.zip", "VirtoCommerce.XOrder_3.1.0-pr-62-a.zip") });
-  assert.equal(fresh.text.match(/ждёт мержа: попросить команду/g).length, 1);
+  assert.equal(fresh.text.match(/Влей обновление/g).length, 1);
   assert.doesNotMatch(fresh.text, /Выкатить на тестовую среду/);
   const stale = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys: plans("VirtoCommerce.XOrder_3.1.0-pr-62-b.zip", "VirtoCommerce.XOrder_3.1.0-pr-63-c.zip") });
   // Subtask 2's older x-order build is replaced; subtask 3 builds the same module in another pull request, so it is
   // not pushed into that deployment: one environment runs one build of a module.
   assert.deepEqual(stale.doing.map((d) => [d.what, d.prs, d.deployment]), [["deployStale", ["x62"], "d9"]]);
-  assert.doesNotMatch(stale.text, /ждёт мержа: попросить/);
+  assert.doesNotMatch(stale.text, /Влей обновление/);
   assert.equal(stale.text.match(/В выкатке на qa старая сборка/g).length, 1);
 });
 
@@ -489,7 +489,7 @@ test("a story with several storefront parts: the part stacked on the earlier one
   const dep = (state) => pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", state, pins: ["vc-theme-b2b-vue-2.65.0-pr-11-b.zip"], storefront: "https://qa-storefront.example/" });
   const open = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [fe10, fe11, dep("OPEN")], lang: "ru", now: NOW, tasks, deploys: plans });
   assert.equal(open.doing.filter((d) => d.what === "deployStale").length, 0, "not stale: subtask 2's storefront is in subtask 3's");
-  assert.equal(open.text.match(/Выкатка на qa ждёт мержа: попросить/g).length, 1);
+  assert.equal(open.text.match(/Влей обновление qa/g).length, 1);
   const merged = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [fe10, fe11, dep("MERGED")], lang: "ru", now: NOW, tasks, deploys: plans });
   assert.doesNotMatch(merged.text, /Выкатить на тестовую среду/, "nothing offered again: both are on the environment");
   assert.match(merged.digest.facts.join("\n"), /Посмотреть можно на: \[qa\]\(https:\/\/qa-storefront\.example\/\)/);
@@ -542,5 +542,5 @@ test("an open deployment whose parts are merged since still gets its line in wha
   const merged = pr({ number: 10, url: "f10", task: "VCST-2", state: "MERGED" });
   const dep = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-2-qa-deployment", pins: ["vc-theme-b2b-vue-2.65.0-pr-10-a.zip"] });
   const { text } = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [merged, dep], lang: "ru", now: NOW, tasks, deploys: {} });
-  assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+  assert.match(text, /Влей обновление qa, чтобы задача попала на среду: .*Если GitHub не даёт, отправь разработчикам:/);
 });

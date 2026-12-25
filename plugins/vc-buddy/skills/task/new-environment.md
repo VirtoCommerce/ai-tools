@@ -24,8 +24,8 @@ For every step a person does, give the address and the values from this file, on
 so say where it came from. The agent never types a password and never creates an account.
 
 Configuration changes go by pull request, the same way as a deployment (deploy.md, steps 2 to 4: the plugin's
-clone of vc-deploy-dev, a `<KEY>-<env>-deployment` branch, the operator's yes, merged by the operator on GitHub or
-by the team; whether they merge it, from `node "<plugin folder>/bin/state.mjs" deploy-merges`, as there is no plan), never by a direct commit; without push rights, the team message. The merge starts the branch's
+clone of vc-deploy-dev, a `<KEY>-<env>-deployment` branch, the operator's yes, merged by the operator
+as deploy.md, step 4 says), never by a direct commit; without push rights, the team message. The merge starts the branch's
 "Cloud infra deployment" workflow, which redeploys the platform in a few minutes: wait for the run to succeed and
 `<url>/health` to answer 200 several times in a row.
 

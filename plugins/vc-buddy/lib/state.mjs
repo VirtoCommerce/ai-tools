@@ -75,7 +75,7 @@ export function useDeployEnvironment(name, file = statePath()) {
 }
 
 // The environments where the operator once merged a deployment themselves: they have the rights there, so the next
-// deployment asks them to merge it and offers no team message.
+// deployment's request carries no message for the developers.
 export function useDeployMerge(name, file = statePath()) {
   if (!/^[\w.-]+$/.test(String(name ?? ""))) throw new Error(`not an environment branch name: ${name}`);
   const state = readState(file);

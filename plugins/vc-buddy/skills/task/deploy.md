@@ -119,12 +119,13 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
      whitespace").
 4. **Open it** (`canPush` true): in the clone, `git add` the files the JSON lists, commit `<KEY>: deploy to <env>`,
    push the branch to origin, and open the pull request into `<env>` with title `<branch>` and a short body: one line
-   per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then how it gets
-   merged (the agent never merges): when the plan's `operatorMerges` is true, they merged a deployment to this
-   environment before, so no question and no team message, only "Влей её: <link>". When the questions before the work
-   already answered it, follow that answer without asking again. Otherwise ask: "Merge it yourself on GitHub" (give
-   the link) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
-   `compare` link. Then wait for the merge in the background:
+   per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then the merge
+   (the agent never merges): the operator does it, asked in the form of asking.md, "When only they can do it", with
+   what the merge is for ("так серверная часть попадёт на тестовую среду"). GitHub may say "Merging is blocked" and offer a
+   checkbox "Merge without waiting for requirements to be met": in this repository that is the usual way for those who
+   have the right, so the first line names it ("отметь галочку, здесь так и надо, и нажми «Squash and merge»"). No checkbox and no
+   button, or "Пусть вольют разработчики": the team message below. `canPush` false: no fork; the team message with the
+   `compare` link at once. Then wait for the merge in the background:
    `node "<plugin folder>/bin/deploy.mjs" wait-merge --pr <deployment PR url> --env <env>` as a background command
    (it costs nothing while it waits, wakes you when the PR is merged or closed, and remembers when the operator's
    own account merged it), and say: "Замечу сам, когда вольют; потом среда обновится за несколько минут, и покажу."
@@ -168,7 +169,7 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    it gets merged as step 4 says. This replacement needs no new yes: the operator chose this environment
    for the task already.
 
-The team message (asking.md, "A message for the team"; an environment problem goes to devops, "Who to go to"), in
+The team message, when the operator cannot merge or does not want to (asking.md, "A message for the team"; an environment problem goes to devops, "Who to go to"), in
 English, with one link: the deployment pull request, or without one (no fork) the `compare` link with the changes:
 
 > To check <KEY> (<one-line summary>) on <env>, could you merge this deployment? <the one link>

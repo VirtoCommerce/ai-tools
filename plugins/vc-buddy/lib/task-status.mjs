@@ -454,7 +454,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     else if (stale.length) doing.push({ what: "deployStale", prs: stale, parts: [...new Set(parts)], key: e.key, extra: e.env, deployment: e.url, text: t.doing.deployStale(e.env, stale.map(label).join(", ")) });
     else if (merges.includes(e.env)) offers.push(t.offer.deployMergeSelf(e.env, link(t.deployLink, e.url)));
     else {
-      offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
+      offers.push(`${t.offer.deployMerge(e.env, link(t.deployLink, e.url))}${copyable(t.deployMessage(e.env, e.url))}`);
       toSend++;
     }
   }
@@ -636,8 +636,8 @@ export const TEXT = {
         notYet: (fe, be) => `Bring the ${fe} up to the ${be}'s changes: the storefront doesn't know them yet. I'll put the ${be} on a test environment and update the storefront from it.`,
         stale: (fe, be) => `The ${be} changed after the ${fe} was updated for it: I'll update the storefront again.`,
       },
-      deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
-      deployMergeSelf: (env, l) => `The deployment to ${env} waits for a merge: merge it yourself — ${l}.`,
+      deployMerge: (env, l) => `Merge the update of ${env}, so that the task gets there: ${l}. If GitHub does not let you, send this to the developers:`,
+      deployMergeSelf: (env, l) => `Merge the update of ${env}, so that the task gets there: ${l}.`,
       deployApart: "It builds a module another subtask builds too, and an environment runs one of them: a separate deployment.",
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
@@ -647,7 +647,7 @@ export const TEXT = {
       answer: (p) => `answering the comments in the ${p}, then asking the reviewers to look again;`,
       ready: (p) => `sending the ${p} for review;`,
       update: (p, b) => `updating the ${p} from ${b};`,
-      deployStale: (env, ps) => `updating the deployment to ${env}: it carries an older build of ${ps}; once the new one is open, I'll ask you how it gets merged;`,
+      deployStale: (env, ps) => `updating the deployment to ${env}: it carries an older build of ${ps}; once the new one is open, I'll ask you to merge it;`,
     },
     message: (title, url, d) => `Hi! Could someone review "${title}"? It has been waiting ${s(d, "day")}.\n${url}\nThanks!`,
     deployLink: "the deployment",
@@ -771,8 +771,8 @@ export const TEXT = {
         notYet: (fe, be) => `Подтянуть ${fe} к изменениям ${be.replace(/^BE часть/, "BE части")}: фронт о них ещё не знает. Выкачу ${be} на тестовую среду и обновлю по ней фронт.`,
         stale: (fe, be) => `${capital(be)} поменялась после того, как под неё обновили фронт: обновлю ${fe} ещё раз.`,
       },
-      deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
-      deployMergeSelf: (env, l) => `Выкатка на ${env} ждёт мержа: влей её сам — ${l}.`,
+      deployMerge: (env, l) => `Влей обновление ${env}, чтобы задача попала на среду: ${l}. Если GitHub не даёт, отправь разработчикам:`,
+      deployMergeSelf: (env, l) => `Влей обновление ${env}, чтобы задача попала на среду: ${l}.`,
       deployApart: "Тот же модуль меняет и другая подзадача, а на среде может работать только одна его сборка, поэтому это отдельная выкатка.",
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
@@ -782,7 +782,7 @@ export const TEXT = {
       answer: (p) => `отвечаю на замечания и прошу ревьюеров посмотреть ещё раз: ${p};`,
       ready: (p) => `перевожу из черновика в ревью: ${p};`,
       update: (p, b) => `подтягиваю ${b}: ${p};`,
-      deployStale: (env, ps) => `обновляю выкатку на ${env}: в ней старая сборка — ${ps}; когда откроется новая, спрошу, как её влить;`,
+      deployStale: (env, ps) => `обновляю выкатку на ${env}: в ней старая сборка — ${ps}; когда откроется новая, попрошу её влить;`,
     },
     message: (title, url, d) => `Привет! Посмотрите, пожалуйста, «${title}» — ждёт ревью уже ${ruDays(d)}.\n${url}\nСпасибо!`,
     deployLink: "выкатка",
