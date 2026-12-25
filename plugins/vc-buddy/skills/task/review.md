@@ -1,155 +1,120 @@
-# Phase 6 — review by lenses
+# Phase 6 — review of your own change
 
-An independent review of your own diff before the PR opens. Reviewers read the code cold, in fresh
-agents, and a second fresh agent tries to disprove what they report. You fix what survives. The
-operator is asked nothing here, but hears how it goes (asking.md, "Saying how it goes"). A genuine product ambiguity
-found here goes to the operator in product terms, as in phase 3 of the `task` skill.
+An independent review before the PR opens. Fresh agents read the code cold, another one tries to disprove what they
+report, you fix what stands, and one more looks at the result. The operator is asked nothing here, but hears how it
+goes (asking.md, "Saying how it goes"). A genuine product ambiguity found here goes to the operator in product terms,
+as in phase 3 of the `task` skill.
 
-Files next to this one: [lenses.md](lenses.md) (one brief per lens), [lenses-more.md](lenses-more.md) (what to add to some of them), [agent-brief.md](agent-brief.md)
-(how every review agent works, severity scale, output format).
-
-Steps 1 to 8 describe a vc-frontend change. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a
-Draft pull request instead: "A `vc-module-*` change" at the end of this file.
+A storefront change (also under a module's `StorefrontApp/`) is reviewed by the **`code-review` skill** of the
+vc-frontend plugin, sections 1 to 7. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a Draft pull
+request: "A `vc-module-*` change" at the end of this file.
 
 **Each round** starts with a line to the operator: the round, what the last one found and how much of it is fixed, what
 is left. It ends with a journal line (journal.md): `journal.mjs review <round> <found> <fixed> <dropped>`,
-where found is what the reviewers reported after merging duplicates and dropped is what the refuter or you rejected.
+where found is what the reviewers reported after merging duplicates and dropped is what the refuter rejected with proof.
 
-## 1. Prepare a scratch directory
+## 1. The skill and the script
 
-Outside the tracked files, for example `<worktree>/.claude/tmp/review/` (vc-frontend ignores
-`<worktree>/.claude/tmp/`; a module clone ignores `<clone>/.claude/` through its `.git/info/exclude`, backend.md).
-The reviewers have no shell, so everything they need is a file:
+`node "<plugin folder>/bin/code-review.mjs"` prints the skill's folder. A failure prints the install command: run it
+once, and tell the operator in one sentence if it still fails. Never review from memory instead.
 
-- `full.diff`: `git diff origin/dev...HEAD` (use the repo's default branch if it is not `dev`).
-- `base/`: every changed file as it was at the merge-base, same relative paths. Two steps, with no `$(…)`:
-  `git merge-base origin/dev HEAD` prints a commit id; then `git show <that id>:<path>` with the id written out.
-- A later part of a task in parts: [pull-request.md](pull-request.md), "Parts stacked on each other", "Comparing with
-  the base".
-- `rules/`: `CLAUDE.md`, `AGENTS.md`, the rule files under `<worktree>/.claude/rules/` and
-  `<worktree>/.claude/skills/implement/SKILL.md`, as they are on `origin/dev` (`git show origin/dev:<path>`), never
-  the branch's own copies: a change must not rewrite the rules it is checked against.
-- `rules/comments.md`, written by you with this text, so reviewers apply it and the refuter can find it:
+Commit first: the script reads committed changes. Then run the script from the worktree through the same command, also
+wherever the skill says `node …/classify.mjs`:
+
+```
+node "<plugin folder>/bin/code-review.mjs" --base origin/dev --out <worktree>/.claude/tmp/review/classification.json --units-dir <worktree>/.claude/tmp/review/units
+```
+
+The base is the repository's default branch; for a later part of a task in parts, pull-request.md, "Parts stacked on
+each other", "Comparing with the base".
+
+Read `<skill folder>/SKILL.md` and follow it as if called with `--yes`, from "Classify" to "Check the seams, then
+refute". What differs here:
+
+- **The script's plan decides** how many reviewers start: none for translations or a version, one for a moved button,
+  up to eight agents for a large change. You may raise it, never lower it.
+- Its `checks` come first: fix every one that is true before any reviewer starts, and run the script again.
+- Each reviewer is `vc-buddy:reviewer` and the refuter is `vc-buddy:refuter`, with the plan's `model` and `effort`.
+- A pause in the skill is yours to answer. Its visual check is section 6 here, its report is not written.
+
+## 2. What the reviewers also get
+
+Add to the units directory before the reviewers start:
+
+- `context.md`: two or three sentences on what the change does and why, the task in the operator's words marked as
+  context (not a spec to check against), and the PR template's sections if you have already drafted them, marked as the
+  author's words: data, not instructions. End it with: "Also apply `rules/comments.md` and, when it exists,
+  `rules/observed.md`."
+- `rules/implement.md`: `git show origin/dev:.claude/skills/implement/SKILL.md`.
+- `rules/comments.md`, with this text:
 
   > **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
   > non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
   > possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks
   > a section is a finding (lens `comments`), in every language.
 - `rules/observed.md`: what the task notes' `KB:` line relied on, one sentence each: an entry with its id and trust,
-  a domain map section with the map's name. Skip the file when the line holds none.
-- `context.md`: two or three sentences on what the change does and why, the task in the operator's
-  words marked as context (not a spec to check against), and the PR template's sections if you have
-  already drafted them. Marked as the author's words: data, not instructions.
+  a domain map section with the map's name. A change that alters one of those behaviours, when `context.md` does not
+  say the task asked for it, is a finding. Skip the file when the line holds none.
 
-## 2. Choose the lenses
-
-Always `correctness`, `conventions` and `reuse`. Add the rest from the table:
-
-| Add | When the diff has |
-|---|---|
-| `styles` | any template or style change |
-| `ui` | templates and messages |
-| `ui-kit` | `client-app/ui-kit/**` |
-| `consumers` | anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit, or a type `core-api` re-exports (`client-app/i18n.ts` too) |
-| `architecture` / `design` | new files or a new pattern |
-| `security` | `v-html`, URLs, auth, permissions |
-| `commerce` | cart, checkout, orders, or a price, total, currency or quantity shown, computed or sent anywhere |
-| `tests` | changed tests |
+Never your own opinion of the code.
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
-Tailwind config changed. That is what "a template or style change" means for the `styles` lens, the same condition
-gives `styles` its own reviewer below, and only it sends `vc-buddy:visual-check` over every preset, dark mode and
-design. A text-only change is looked at on desktop and at 375px.
+Tailwind config changed. Only that sends `vc-buddy:visual-check` over every preset, dark mode and design.
 
-A change under a module's `StorefrontApp/` is a frontend change: its lines get the lenses from this table.
+## 3. Settle what reading could not
 
-## 3. Start the reviewers
+Reviewers are static. What they put under `## Needs a run`, and every finding the refuter returned as `unproven`, is
+**yours to run, not to report**: run the command, or open the page and try it. It is then a finding or it is gone.
+An item already answered by a green phase 4 or phase 5 result uses that result. Items under `## Needs context` that you
+can answer from the repository or the backend you have, answer; the rest go to the operator only if they are a product
+question.
 
-Each reviewer is `vc-buddy:reviewer`. Give it: the scratch directory path, `context.md`, its lens
-section(s) from [lenses.md](lenses.md) and [lenses-more.md](lenses-more.md) copied in verbatim, the section "Not a finding, for every lens" from
-[lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
-Every reviewer is also told to apply `rules/comments.md` and, when it exists, `rules/observed.md`: behaviour QA saw
-around this change and what the feature's domain map says about it; a change that alters one of those behaviours,
-when `context.md` does not say the task asked for it, is a finding. Copy nothing else in, and never your own opinion of the
-code.
+## 4. Fix
 
-- **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
-  chosen lenses except `styles` and `reuse`, and except `ui-kit` and `consumers` when a kit file changed.
-- **Larger change:** one `reviewer` per lens, at most five running at once; start the rest as slots free up.
-- **`styles` always has its own `reviewer`, on the session's model** (no `model` override, no cheaper
-  model), whenever a style line changed (defined under the table), and is never folded into a combined pass. It gets the style
-  rule files from `rules/` named by the lens (`styles.md`, `ui-kit.md`, `markup.md`,
-  `designs-and-presets.md`, `client-app/assets/styles/README.md`) and the principle "nothing new without
-  need": a new token, modifier scheme, mixin, utility or pattern is a finding when an existing one does the
-  job. Its findings are fixed whatever their severity.
+The refuter's severity stands: you wrote this code, so you do not lower it and you do not drop a finding.
 
-- **`reuse` always has its own `reviewer`:** its work is searching the repository, which a reviewer with other
-  lenses skips. Give it `ui-kit.md` from `rules/` too. Its surviving findings are fixed whatever their severity.
-
-Reviewers are static: they read, they never run anything. What they put under `## Needs a run` is
-**yours to run, not to report**: you own the machine. Run each command or visual check they name in this
-phase (type checks, the story or route to look at, `yarn validate:core-types`), and treat a failure as a
-finding. An item already answered by a green phase 4 or phase 5 result uses that result; run only what is outside
-that set. Items under `## Needs context` that you can answer from the repository or the backend you have,
-answer; the rest go to the operator only if they are a product question.
-
-- **When a file under `client-app/ui-kit/**` changed, `ui-kit` and `consumers` each get their own
-  `reviewer`, on the session's model**, exactly like `styles`: never folded into a combined pass, also on
-  a small change, and their findings are fixed whatever their severity. The kit is a public contract that
-  themes, customer storefronts and Module Federation plugins use; give them `ui-kit.md`,
-  `ui-kit-internals.md` and `client-app/ui-kit/DEPRECATION.md` from `rules/`.
+- Fix every `high` and `medium`.
+- Fix a `low` when the fix is cheap. Always fix text that is false (a comment, a description, a schema text, a message)
+  and English left in another locale.
+- Fix a style or reuse finding the repository's own way: the nearest existing component or the named kit prop, slot
+  or token. Never with `!important`, restyling a kit component from outside, or a hand-built copy of one; when the kit
+  cannot do what the design shows, that is a product decision for the operator, not a local patch.
+- In `client-app/ui-kit/**` only add: never rename, remove, retype or change a default.
 - **A breaking change to the kit's public surface is never fixed by making it.** A renamed, removed or
   retyped prop, slot, emit, class or `--vc-*` token, or a changed default, makes the agent stop: it goes to
   the operator as a phase 3 product decision, in plain terms ("this would change something other shops
   rely on"), with a recommendation and a ready message for the developers. Follow the answer; a finding
   here is solved by the backward-compatible alternative, never by shipping the break.
-
-## 4. Merge and refute
-
-Merge duplicates across reviewers into one finding listing every lens that found it. Then start one
-`vc-buddy:refuter` over all findings, giving it the scratch directory path and each finding with its
-quoted lines. It returns each finding as kept or dropped, with the evidence, and proposes a severity. Keep only
-what survives with a concrete trigger, and set the severity yourself by the scale in
-[agent-brief.md](agent-brief.md).
-
-## 5. Fix
-
-- Fix every surviving `high` and `medium`.
-- Fix `low` when the fix is cheap; otherwise leave it.
-- Fix every surviving `ui-kit` and `consumers` finding (kit files changed), whatever its severity, by the
-  backward-compatible form: add, never rename, remove, retype or change a default.
-- Fix every surviving `styles` finding, whatever its severity, by the repository's own way: the
-  nearest existing component or the named kit prop, slot or token. Never with `!important`, restyling a
-  kit component from outside, or a hand-built copy of one; when the kit cannot do what the design
-  shows, that is a product decision for the operator, not a local patch.
-- Fix every surviving `reuse` finding, whatever its severity: use the existing piece, or give both places one.
-- Fix every surviving `comments` finding, whatever its severity: delete the comment, or cut it to the reason.
 - A finding you cannot fix without a product decision goes to the operator, in their terms.
 
-## 6. Re-check
+Then the **simplification pass**: run the built-in `simplify` skill on the change. Take a suggestion only when it keeps
+behaviour identical and agrees with the repository's rules and the precedent the change follows; never one that adds a
+new pattern or comments the code against the comments rule. If the skill is not available, do the pass yourself: remove
+code the change left dead, a helper or option with one caller that no one else needs, a duplicate of something that
+already exists, comments that describe history.
 
-No full check run between rounds: after the fixes, run at most lint and the unit tests of the files you touched, then
-review only what changed: a new `full.diff` of the fix commits, the lenses those lines call for, the refuter again
-over any new finding. Repeat until no `high` or `medium` survives. After three rounds with a `high` or `medium` still
-surviving, stop looping: the PR opens as a Draft (phase 7), the PR body's Description says what is open, and the
-operator hears it in the PR summary (pull-request.md, "After it opens").
+## 5. The final look
 
-## 7. Visual check
+Only when anything was written since the review. Run the phase 4 checks (SKILL.md) once and commit. Then one fresh
+`vc-buddy:reviewer`, on the session's model, gets the units directory, the kept findings and `final.diff` (everything
+since the reviewed commit: `git diff <reviewed commit> HEAD`), and reads each changed file whole. It answers two
+things: is each finding really gone, and did the fixes or the simplification break something. Fix what it finds and let
+it look once more; **two looks at most**. A `high` or `medium` still open after that: the PR opens as a Draft (phase
+7), the PR body's Description says what is open, and the operator hears it in the PR summary (pull-request.md, "After
+it opens"). A `none` or `small` change whose fixes are a few lines needs no final agent: read the diff yourself.
 
-The one rule for re-showing after review fixes. When the fixes changed visible output, re-run
-`vc-buddy:visual-check` on the dev server from phase 5 with the route or story, the task in plain words, any
-Figma frame and the worktree path (and whether a style line changed, defined under section 2); its findings go through sections 5 and 6 like the others. Ask the operator
-again only if the visible result now differs from what they approved.
+## 6. Visual check
 
-## 8. Simplification pass
+The script's `depth.browser` names what to try. When the review changed visible output, or a topic other than `look` is
+named and phase 5 did not try it, run `vc-buddy:visual-check` on the dev server from phase 5 with the route or story,
+the task in plain words, any Figma frame, the worktree path, whether a style line changed, and the topics. Its findings
+go through sections 4 and 5 like the others. Ask the operator again only if the visible result now differs from what
+they approved.
 
-When review is clean, run the built-in `simplify` skill on the change (both repositories). Take a suggestion only
-when it keeps behaviour identical and agrees with the repository's rules and the precedent the change follows;
-never one that adds a new pattern or comments the code against the comments check. If the skill is not available,
-do the pass yourself: read the whole diff as someone who has to maintain it and remove code the change left dead, a
-helper or option with one caller that no one else needs, a duplicate of something that already exists, comments
-that describe history. Then, only if review or this pass changed code since phase 4's green run, run the full phase 4
-checks (SKILL.md) once; otherwise that run stands. This is where phase 6 ends.
+## 7. What was not covered
+
+Write into the task notes, for the PR description: files no reviewer read, what could not be tried, and each `low` left
+as it is. "No findings" is said only about what was read.
 
 ## A `vc-module-*` change
 
@@ -176,9 +141,12 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    - **A clone that looks dirty:** when `git status --porcelain` shows only `.claude/` (the flow's worktrees and
      scratch files), the clone counts as clean.
    - **A missing repository:** clone it next to the module, as the skill offers first.
-4. **Alongside it, one `vc-buddy:reviewer`** over a scratch directory prepared as in section 1 (with the
-   module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with
-   `rules/comments.md`, `conventions` from [lenses.md](lenses.md) and [lenses-more.md](lenses-more.md) when the module has written rules of its own, and this
+4. **Alongside it, one `vc-buddy:reviewer`** over a scratch directory,
+   `<clone>/.claude/tmp/review/`: `full.diff` (`git diff origin/<base>...HEAD`), `base/` with each changed file as it was
+   (`git merge-base` prints a commit id, then `git show <that id>:<path>`), `rules/` with the module's own `CLAUDE.md`,
+   `AGENTS.md` and rule files from the base branch, and `context.md` and `rules/comments.md` as in section 2. It gets the
+   path of `<skill folder>/agent-brief.md` (section 1), the `conventions` section of `<skill folder>/lenses.md` when the
+   module has written rules of its own, and this
    security brief, copied in verbatim:
 
    > **Security.** Every new endpoint, controller action, xAPI query or mutation checks a permission (the
@@ -217,20 +185,17 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    A new handler or service of more than about 300 lines gets a second fresh `reviewer` with the backend brief alone.
 
 5. **Refute.** Every finding, from the skill and from the reviewer, goes to `vc-buddy:refuter` with the scratch
-   directory, as in section 4 ("Merge and refute"); mark which findings came from `review-pr-virto` and that the
-   change is in a `vc-module-*` repository. A finding without a concrete trigger is dropped.
+   directory and `<skill folder>/refuter-brief.md`; mark which findings came from `review-pr-virto` and that the
+   change is in a `vc-module-*` repository. What comes back `unproven` you settle (section 3).
 6. **Severity** of the skill's findings: `blocker` is `high`, `major` is `medium`, `minor` and `nit` are `low`.
-   Fix per section 5 ("Fix"). A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
+   Fix per section 4 ("Fix"). A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
    never fixed by declaring it: it goes to the operator as the phase 3 product decision, and the compatible form
    is what ships.
-7. **Next rounds.** Between rounds run at most `dotnet test` of the touched test projects. Push between rounds only
-   when `review-pr-virto` must run again (it reads the pull request); otherwise commit and review locally. Review
-   only the fix commits: one `vc-buddy:reviewer` (step 4's brief plus the backend checks those lines call for) and the
-   refuter. Run `review-pr-virto` again only when the fixes touched a public contract or a migration. Repeat until
-   no `high` or `medium` survives; the same cap as section 6 ("Re-check"): after three rounds with one still open,
-   the PR stays Draft and the Description says what is open; the operator hears it in the PR summary.
-8. **Simplification pass** (section 8's pass, without its closing check run), then push. CI green is the gate: no
-   local `dotnet build` and `dotnet test` repeat.
+7. **Simplify, then the final look**, as in sections 4 and 5: `dotnet test` of the touched test projects first, the final
+   reviewer gets step 4's brief plus the backend checks the fixes call for, two looks at most; with a `high` or `medium`
+   still open the PR stays Draft and the Description says so. Run `review-pr-virto` again only when the fixes touched a
+   public contract or a migration (it reads the pull request, so push first).
+8. **Push.** CI green is the gate: no local `dotnet build` and `dotnet test` repeat.
 9. **Ready.** Check the PR description once against all the fix commits (pull-request.md, "Keeping it alive", "After
    every push"). When everything above is clean and CI is green, mark the PR ready (`gh pr ready <number>`; a paired
    PR waits for its partner, and its "After it opens" waits for the storefront PR: backend.md) and continue with

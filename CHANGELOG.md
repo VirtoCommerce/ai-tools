@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Self-review as deep as the change needs — `vc-buddy` `0.1.61` — 2026-12-25
+
+- **The review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy's own copy of the lenses is gone.
+- **A script picks the depth:** nobody for a translation, one reviewer for a moved button, up to eight agents for a large change.
+- **Findings are dropped only with proof**, the author cannot lower a severity, and a fresh agent looks at the fixes.
+- **Browser checks by topic:** focus and Back, slow and failed requests, print.
+
 ## A task shows its progress, keeps a journal and gets its own test environment — `vc-buddy` `0.1.60` — 2026-12-25
 
 - **Progress in plain words:** each step says what is being done, what is left and a time taken from past tasks.

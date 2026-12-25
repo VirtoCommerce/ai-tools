@@ -53,8 +53,9 @@ The agent plays the development team and the operator plays the product owner.
    a storefront change, whose unreleased build it puts on a test environment the operator picks. Before showing,
    it can walk the ticket's acceptance criteria on the local page (a quick pass, not testing). A task that splits cleanly (the look first, then the behaviour) can, if the operator agrees,
    go out as two or three smaller pull requests under one ticket, each built on the one before.
-4. **Reviews its own code** with several independent reviewers, then tries to refute their findings; a backend
-   change is reviewed by the `review-pr-virto` skill on a Draft pull request. A simplification pass follows.
+4. **Reviews its own code** as deep as the change needs: nobody for a translation, one reviewer for a moved button, several
+   for more, then a fresh agent that tries to refute their findings and one that looks at the fixes; a backend change is
+   reviewed by the `review-pr-virto` skill on a Draft pull request.
 5. **Opens the pull request** as a Draft, following the repository's template, and calls the reviewers once CI is
    green; keeps it alive afterwards (answers review comments, fixes a failed check). Every stage message ends with
    one "What next" block, and the task list carries on past the pull request to the merge.
@@ -138,24 +139,23 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
 | `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
-| `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
+| `skills/task/review.md`, `lib/code-review.mjs`, `bin/code-review.mjs` | The self-review, and where the shared `code-review` skill is |
 | `skills/task/journal.md`, `finishing.md` | The task's numbers, and how a task ends |
 | `skills/task/evals/` | The self-review measured on pieces of real pull requests ("The self-review evals") |
-| `skills/task/lenses-more.md` | Buddy's own additions to the lenses, from what people found in its pull requests |
 | `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on the local page before the PR, or on a test environment after a deployment) |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `journal.mjs` (Stop, SessionEnd: the task journal), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created, the environments the operator chose, each task's own test environment, and where they merged a deployment themselves |
 | `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` / `find <name> "<words>"` in the `ai-tools` domain maps, capped at about 3k tokens a read; cached for six hours |
 | `output-styles/operator.md` | How the agent talks to the operator |
 
-The plugin has no `package.json` and imports only Node's own modules. It depends on no other plugin.
+The plugin has no `package.json` and imports only Node's own modules. It depends on the `vc-frontend` plugin, for the review of a storefront change.
 
-## The lens copy
+## The storefront review
 
-`skills/task/lenses.md` and `skills/task/agent-brief.md` are adapted (trimmed) copies of the files of the same names
-in the vc-frontend plugin's `code-review` skill in this repository, as of ai-tools commit `66a2566b` on the
-`feat/vc-frontend-code-review` branch. Edit them only together with their source, and say which
-source commit they now match (the first line of each file).
+A storefront change is reviewed by the `code-review` skill of the `vc-frontend` plugin, a declared dependency; this
+plugin holds no copy of it. `bin/code-review.mjs` finds its folder. The skill's script picks how many reviewers start
+from what the change does; `review.md` adds what an author reviewing their own change needs: what to fix, the final
+look at the fixes, the browser topics.
 
 ## The backend review
 
@@ -168,7 +168,7 @@ guide of the vc-platform repository, read at run time, also never copied.
 ## The self-review evals
 
 `skills/task/evals/`: pieces of real AI-written pull requests at the commit a person reviewed. Each case runs review.md
-from the lens choice to the refuter; each grader is one defect that person found and the diff alone shows, weighted by
+from the script to the refuter; each grader is one defect that person found and the diff alone shows, weighted by
 severity. The `clean` cases are merged versions with nothing serious in them: a `high` or `medium` finding there is
 read by hand before it counts as a false alarm. The commits come from public GitHub into `~/.cache/vc-buddy-evals`.
 
@@ -177,7 +177,8 @@ claude plugin eval plugins/vc-buddy/skills/task --ablation none --trust-plugin -
   --allow-tools Write --runs 1 --max-cost-usd <limit> [--case <name>] [--tag clean] [-j 4]
 ```
 
-A run costs real money: start with one case, agree on the rest. The lens additions were written from the same remarks,
+A run costs real money: start with one case, agree on the rest. Set the limit above the cost of a case, or its graders are
+skipped. The lens additions were written from the same remarks,
 so a better score shows the instructions work on known defects, not on new ones; add a case from each new pull request
 where people found something.
 

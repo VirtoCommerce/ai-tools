@@ -18,7 +18,8 @@ allowed_tools:
 This is an offline evaluation of Buddy's self-review. Do steps 4 and 5 of "A `vc-module-*` change" in `./plugin/skills/task/review.md`: the reviewer alongside
 `review-pr-virto`, and the refuter. That skill itself is not here: skip it.
 
-- Step 1 is done: the scratch directory is `./review`, the checkout with the change is `./repo` (no git history).
+- The scratch directory `./review` is ready, the checkout with the change is `./repo` (no git history), the `code-review`
+  skill's folder is `./code-review`.
 - `vc-buddy:reviewer` and `vc-buddy:refuter` are not installed here. For each one start a general-purpose agent, tell
   it to follow `./plugin/agents/reviewer.md` or `./plugin/agents/refuter.md`, and otherwise brief it as review.md says.
 - Only `./review/full.diff` is under review: the rest of the pull request is left out on purpose, so a missing piece of

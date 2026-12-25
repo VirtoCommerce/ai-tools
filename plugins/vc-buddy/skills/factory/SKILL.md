@@ -48,10 +48,9 @@ judgement or comparison to the file.
 3. For each kept remark, find where it belongs and whether it is there already:
    - the repository's own rules (vc-frontend: `.claude/rules/` and `CLAUDE.md`; a module: its `CLAUDE.md` or
      `.claude/rules/`, if it has them): a convention of that code;
-   - the task skill's review lenses: something the factory's own review should have caught. `skills/task/lenses.md`
-     in VirtoCommerce/ai-tools is a copy: the change goes to its source, the vc-frontend plugin's `code-review`
-     skill, and to the copy in the same pull request, with the copy's first line naming the new source commit
-     (the vc-buddy README, "The lens copy");
+   - the review's lenses: something the factory's own review should have caught. They are in the vc-frontend plugin's
+     `code-review` skill in VirtoCommerce/ai-tools (`lenses.md`), and for modules in the backend brief of the task
+     skill's `review.md`;
    - already covered: then the rule was not applied; name it as a review gap, not a new rule.
 4. Show the reader the list: each proposed rule in one line, where it goes, and the remarks behind it as links. Ask
    which to propose. Nothing is written before their answer.

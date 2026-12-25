@@ -37,8 +37,16 @@ exactly that address.
      Storybook Design toolbar allows).
    Look at the same screen in each and name what moved or broke: unreadable text, a colour that does not
    change, a lost border, an overlap.
-5. Check the console for new errors (`read_console_messages`).
-6. Reset the window with `resize_window` preset `desktop` when you are done.
+5. **Topics the caller names**, each on the changed controls only:
+   - `keyboard`: reach and use each one with Tab, Enter and Escape (`computer` with `key`); say where the focus lands after
+     it closes, hides or disables itself; press the browser's Back with a modal open;
+   - `requests`: the action twice in a row, and once while its answer is late or fails (`javascript_tool`: replace
+     `window.fetch` with one that waits three seconds or rejects, then reload to restore it); say what stays on the screen
+     meanwhile and whether the person can try again;
+   - `print`: what the print rules would show (`javascript_tool`: read the `@media print` rules that match the changed
+     elements). You cannot open the print preview: say what a person should look at there.
+6. Check the console for new errors (`read_console_messages`).
+7. Reset the window with `resize_window` preset `desktop` when you are done.
 
 Report in plain words, as if to the person who asked for the change (basic terms such as preset, dark mode or component are fine): what you opened, what
 looks right, and what looks wrong and where (route, width, preset, mode, design), described in words from what you saw. If
