@@ -24,7 +24,7 @@ conversation for that time.
 
 The brief:
 
-- the `vc-buddy:environment` skill for the task `<KEY>`; the suggested name; why it is needed (which module, what must be
+- the `vc-buddy:environment` skill for the task `<KEY>`; the suggested name; why it is needed (the storefront, a module or both; what must be
   in it: products, prices, a signed-in buyer); the shared environment it would otherwise use; the clone's path;
 - it reads nothing in the task's worktree and changes nothing there;
 - it asks the operator its one question itself: the yes to a paid environment is given where it is created;

@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ## Self-review as deep as the change needs — `vc-buddy` `0.1.61` — 2026-12-25
 
-- **`/vc-buddy:environment`:** creates a test environment and fills it with demo products, pictures and prices from another test storefront.
+- **`/vc-buddy:environment`:** creates a test environment and fills it with the platform's demo store, or with products, pictures and prices from another test storefront.
 - **Long jobs get their own session:** creating an environment and the code review no longer hold the conversation about the task; the environment's name is offered and can be changed.
 - **Keys for creating environments:** a step-by-step guide Buddy leads a non-developer through, once per computer.
 - **Hooks hold the order of the flow:** the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, only deployments are the operator's to merge.
@@ -24,7 +24,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **Progress in plain words:** each step says what is being done, what is left and a time taken from past tasks.
 - **No technical questions:** the backend and the test environment are chosen by Buddy; people are asked only about the product.
 - **A journal and a report per task:** `/vc-buddy:factory report <KEY>`, shared without tokens and cost on the `vc-buddy-reports` branch.
-- **An environment per task:** one task's builds no longer land on another task's environment.
+- **An environment per task,** offered for medium and large ones, storefront-only too: one task's builds no longer land on another task's environment.
 - **Self-review looks further:** repeated code, where each amount comes from, lost focus, data meaning; for modules, values, data size, cache and extension points.
 - **Self-review evals:** 36 pieces of real pull requests with 115 defects people found.
 ## `code-review`: a review as deep as the change is risky — `vc-frontend` `0.5.0` — 2026-12-25

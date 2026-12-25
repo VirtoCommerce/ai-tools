@@ -28,7 +28,8 @@ through it with [environment-keys.md](../setup/environment-keys.md); anything el
 
 ## 3. Set it up and fill it
 
-[new-environment.md](../task/new-environment.md), all of it. Whoever asks for an environment on its own wants to use it, so
+[new-environment.md](../task/new-environment.md): the platform's demo store first, the rest only for what it does not give.
+Whoever asks for an environment on its own wants to use it, so
 products, prices and a buyer are part of the job here.
 
 ## 4. Hand it over

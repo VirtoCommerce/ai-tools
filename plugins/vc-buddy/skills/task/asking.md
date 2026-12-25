@@ -93,8 +93,8 @@ one at a time, each with your recommended answer first and a few plain words of 
 - **Product decisions** the planning found (SKILL.md phase 3, step 6).
 - **Signing in to the store**, first when the page the "before" look opened asks for it (environment.md,
   "Signing in"); the "before" screenshot is taken after it.
-- **An environment for this task**, when it changes a module and has none yet (environment.md, "An environment for
-  this task"): one question, recommended yes, asked earlier than the rest when the module is already known: it is then
+- **An environment for this task**, when it is medium or large or changes a module, and has none yet (environment.md, "An environment for
+  this task"): one question, recommended yes, asked right after reading the task, earlier than the rest: it is then
   created in a session of its own meanwhile. When it cannot be created, one line and the shared one. On a yes, the
   deployment question below names this environment and does not call it shared.
 - **A task with a module and a storefront part:** the order in two plain sentences (backend.md, "Paired pull

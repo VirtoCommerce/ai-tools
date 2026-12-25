@@ -11,6 +11,24 @@ Names used below: `<name>` is the environment's branch in `VirtoCommerce/vc-depl
 platform (`https://<name>.govirto.com`), `<storefront>` its storefront (the `*-storefront.*` or `front-*` host in the
 branch's `infra/environments.yml`).
 
+## First choice: the demo store
+
+The platform has a ready demo store, **B2B Sample Store**: the store `B2B-store`, currencies, warehouses with stock, and about two
+hundred products with pictures and prices. With it steps 2 to 6, 8 and 10 are not needed. It is for a new environment
+that nobody has filled: `<url>/api/platform/sampledata/state` answers `"Undefined"` (no sign-in needed) and
+`store-check.mjs` says `no-store`. It is imported once and never over data somebody uses.
+
+1. Step 1 below first, of its lines only the lock prefix: without it the search index may never be built.
+2. One message to the operator: "Открой <url> и войди: <the platform's documented first account>. Сразу придумай свой пароль, мне его
+   не присылай. Когда предложат демо-данные, выбери B2B Sample Store, и скажи мне." The offer comes once, at the first sign-in.
+3. Look at the state address until it answers `"Completed"`. An error, or no end after 20 minutes: say so, and go the
+   long way below for what is missing.
+4. The person builds the index (step 8, "The catalog has products, the index none") when the storefront lists no products.
+5. Check (step 7), and that products show prices. Then a buyer (step 11).
+
+Everything else in this file is the long way: the demo store was refused or failed, the environment is partly filled, or
+the task needs particular products. Those are added on top of the demo store with steps 2, 4 and 8.
+
 ## Who does what
 
 | Through | What |
@@ -66,8 +84,8 @@ claude mcp add --transport http --scope local vc-admin-<name> <url>/admin/mcp
 A server added during a session cannot be signed in to from it. Write the task notes, then ask the operator to
 restart Claude (or open a new session in the same folder; intake.md resumes the task there), type `/mcp`, choose
 `vc-admin-<name>`, sign in with an admin account of this environment, and say when done. An environment nobody signed in to yet: they
-first open `<url>`, sign in with the platform's documented first account and set their own password; the wizard that
-offers sample data is skipped. The password is theirs: never ask for it, and one sent in the chat is not used. No admin account: "Ask
+first open `<url>`, sign in with the platform's documented first account and set their own password; the demo
+data they are offered there is the first choice above. The password is theirs: never ask for it, and one sent in the chat is not used. No admin account: "Ask
 the team".
 
 ### 3. Currencies (person)

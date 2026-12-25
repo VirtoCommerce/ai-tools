@@ -45,9 +45,14 @@ Switching backends mid-task: repeat the steps above and restart the dev server.
 
 ## An environment for this task
 
-By default nothing is created: the local dev server against the chosen backend is enough for a storefront change. A
-task that will need a deployment (it changes a module) is better off with a test environment of its own: on a shared
-one, builds of different tasks replace each other. It uses the project's paid capacity, so it is created only on the
+A test environment of its own is offered for every medium or large task, a storefront-only one included, and for every task
+that changes a module: it will be deployed for others to look at, and on a shared environment builds of different tasks
+replace each other. **Medium or large** means any of: a new page, block or feature; several pages or states; work in stages
+or parts; a change to checkout, cart, sign-in or the shared components. A small one (a text, a colour, a spacing, one
+control, a bug in one place) gets none: the local dev server against the chosen backend is enough. In doubt, offer it.
+
+**The task never waits for it.** Planning, building, the show and the review go on with the dev server against the shared
+backend from the first minute. It uses the project's paid capacity, so it is created only on the
 operator's yes in the chat.
 
 `node "<plugin folder>/bin/state.mjs" task-env <KEY>` prints the task's environment, or `null`. When there is one, use
@@ -72,10 +77,10 @@ refused (the limit is reached, no rights): one line, "Отдельную сре�
 | Base | an existing `vcptcore-*` branch whose `infra/environments.yml` has one `FE:` theme line and one storefront host, `front-<branch>`; the most recently changed of them. The plan refuses a file without that theme line |
 | `modulesFrom` | the shared environment this task would otherwise use; when the plan refuses its modules, plan once more without it |
 
-**Two short questions, in two places.** In the task, as soon as it is clear that it changes a module, not saved for the end of
-the planning: "Сделать для этой задачи отдельную тестовую среду? Назову vcptcore-vcst1234, можешь написать своё имя. Создам в
+**Two short questions, in two places.** In the task, right after reading it (SKILL.md phase 2), once its size is clear, not saved for
+the end of the planning: "Сделать для этой задачи отдельную тестовую среду? Назову vcptcore-vcst1234, можешь написать своё имя. Создам в
 соседней сессии, задачу это не задержит. Рекомендую да." The options: "Yes", "Another name", "No, use the shared one". For a
-task without a module it is not asked unless the operator brings it up. On a yes start the environment's session
+small task it is not asked unless the operator brings it up; when it grows on the way, ask then. On a yes start the environment's session
 ([side-session.md](side-session.md), "The environment") and go on with the task.
 
 **In the environment's session**, the plans and the yes to them: "Создаю vcptcore-vcst1234? Там будет только наша сборка.
