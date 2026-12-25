@@ -6,7 +6,7 @@ plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: 
 
 ## Choosing the backend (once per task, before the first run)
 
-Asked once per task: a later part of a task in parts reuses the first part's choice and `.env.local`
+Yours to choose, once per task: a later part of a task in parts reuses the first part's choice and `.env.local`
 (pull-request.md, "Parts stacked on each other").
 
 `<plugin folder>` below is the plugin's folder, spelled out exactly as SKILL.md's commands show it.
@@ -16,8 +16,8 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    node "<plugin folder>/bin/state.mjs" env
    ```
    It prints a JSON list of addresses, the last used first.
-2. Ask which backend this task should use: the remembered addresses as answers, the last one first and recommended,
-   plus "Another one". With nothing remembered, ask for the link of the test store's admin they use (it starts with
+2. Take the last used address and say it in one line ("Работаю с той же средой, что в прошлый раз: <its name>"); the
+   operator can name another at any time. With nothing remembered, ask for the link of the test store's admin they use (it starts with
    `https://`); a storefront link is fine too, step 5 checks whether it answers as a backend and, when it does not,
    ask for the admin link. If they do not know it, give them a short message asking the developers which test environment to use
    and its link ([asking.md](asking.md), "A message for the team").
@@ -36,12 +36,76 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    node "<plugin folder>/bin/store-check.mjs" <url>
    ```
    `ok`: go on. `unreachable`: the address is wrong or the environment is down; say so in one sentence and ask
-   again. `no-store`: an empty environment (a new one whose database has no store yet); the storefront would only
+   again; another remembered one that works: take it and say so. `no-store`: an empty environment (a new one whose database has no store yet); the storefront would only
    show an error. Tell the operator that in one sentence and ask, with "Use another environment" recommended when
    one is remembered: "Use another environment", "Set this one up" ([new-environment.md](new-environment.md)), "Ask the team" (asking.md, the message
    names the environment and that it has no store).
 
 Switching backends mid-task: repeat the steps above and restart the dev server.
+
+## An environment for this task
+
+By default nothing is created: the local dev server against the chosen backend is enough for a storefront change. A
+task that will need a deployment (it changes a module) is better off with a test environment of its own: on a shared
+one, builds of different tasks replace each other. It uses the project's paid capacity, so it is created only on the
+operator's yes in the chat.
+
+`node "<plugin folder>/bin/state.mjs" task-env <KEY>` prints the task's environment, or `null`. When there is one, use
+it and ask nothing. A story's subtask uses the story's.
+
+**Can it be created?** Settle this before offering, all of it read-only. The `vc-start:cloud` skill creates
+environments: load it and follow its rules (the plan first, each code used once, never a second create). Needed: that
+skill, its `portal_*` and `deploy_*` tools in this session, and `true` from
+`gh api repos/VirtoCommerce/vc-deploy-dev --jq .permissions.push`: without a branch in vc-deploy-dev nothing can be
+deployed to the environment. Then run its two plans, `portal_plan` and `deploy_new_env_plan`. Anything missing or
+refused (the limit is reached, no rights): one line, "Отдельную среду сейчас не создать (<why, in a few words>), беру
+общую", and go on with the shared one. Never set up vc-start in the middle of a task, and never let this hold the task.
+
+**What vc-start asks a developer, you answer:**
+
+| Question | Answer |
+|---|---|
+| Name | the ticket key in lower case without the dash: `VCST-1234` → `vcst1234`. Taken and not in `task-env`: ask whether to use the existing one for this task; on a no, the same name with `b` at the end |
+| Service plan, image, frontend version | its defaults; pass no `taskCode`, the key names the work and not a build |
+| Cluster, when it lists several | the first one listed |
+| Base | an existing `vcptcore-*` branch whose `infra/environments.yml` has one `FE:` theme line and one storefront host, `front-<branch>`; the most recently changed of them. The plan refuses a file without that theme line |
+| `modulesFrom` | the shared environment this task would otherwise use; when the plan refuses its modules, plan once more without it |
+
+**The question**, one, among those before the work ([asking.md](asking.md)), recommended yes for a task with a module;
+for any other task not asked unless the operator brings it up. It carries both plans in plain words and says that a
+new environment starts empty: "Сделать для этой задачи отдельную тестовую среду, vcptcore-vcst1234? Там будет только
+наша сборка, никто её не перезапишет. Займёт платную мощность проекта (план B1), пока её не удалят; поднимется минут
+за 30–40. Магазина в ней сначала, скорее всего, нет: настрою его сам, но несколько шагов в админке будут за тобой.
+Рекомендую да." Under it, one line of details: the platform image, the storefront version, the cluster, the base, the
+two addresses. The options: "Yes, create it", "No, use the shared one". That yes covers exactly the two plans shown. A
+plan that changed or expired (30 minutes) before it was used is planned again and needs a new yes.
+
+**On a yes:**
+
+1. `portal_create`, once. Then remember it at once, before it is healthy:
+   ```
+   node "<plugin folder>/bin/state.mjs" task-env-use <KEY> <branch> <platform url> <storefront url>
+   ```
+   and write `Env: <branch> <platform url> <storefront url> created <date>` into the task notes. Do not `env-use` it:
+   that list is offered to other tasks.
+2. Carry on with the work and look at `portal_status` every few minutes. `Healthy` (about 7 minutes): create the
+   branch (`deploy_new_env_create`), then `deploy_env_status` until its runs end. The storefront's address starts to
+   answer about 20 minutes after `Healthy`. Not healthy after 40 minutes: say so in one line, go on with the shared
+   one and give the devops message ([asking.md](asking.md), "Who to go to").
+3. Check the store ("Choosing the backend", step 5). On `no-store` follow [new-environment.md](new-environment.md);
+   this yes is its "Set this one up". Until the store is there, the dev server stays on the shared backend; then
+   `.env.local` gets the platform address of the task's environment.
+
+**On a no**, or when it cannot be created, the shared environment stays, with one line in the deployment's
+confirmation: "среда общая, сборку может заменить другая задача".
+
+**Deleting it.** It uses capacity until it is deleted, and only a person can do that. Once the task's pull requests are
+merged (SKILL.md, "Finishing") or the task is dropped: "Среда vcptcore-vcst1234 больше не нужна. Удали её, пожалуйста,
+на портале, https://portal.virtocommerce.cloud, раздел Environments, и скажи мне." They do not see it there or may not
+delete it: the devops message. A merged module that still has to be checked after its release keeps the environment
+until then. Only when they say it is deleted: `node "<plugin folder>/bin/state.mjs" task-env-release <KEY>`, and take
+the `Env:` line out of the notes. "Later" is a fine answer: the binding stays, and you remind them the next time they
+ask about the task.
 
 Any environment whose storefront lists no products while its catalog has them, where the Search index screen
 answers "Indexation is already in progress" and the platform's log (`search_errors` in its admin tools) says "the

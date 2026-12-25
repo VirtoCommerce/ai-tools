@@ -7,7 +7,10 @@
 // prs }. Reads only.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { metricsText, prMetrics, summarize } from "../lib/metrics.mjs";
+import { metricsText, PR_QUERY, prMetrics, reworkTrend, summarize } from "../lib/metrics.mjs";
+import { join, dirname } from "node:path";
+import { reportNumbers } from "../lib/report.mjs";
+import { statePath } from "../lib/state.mjs";
 
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
 const out = (obj, code = 0) => {
@@ -16,13 +19,16 @@ const out = (obj, code = 0) => {
 };
 const KEY = /\b[A-Z][A-Z0-9]+-\d+\b/;
 const FACTORY = /^chore\(factory\)/i;
-const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
-  url title state isDraft createdAt mergedAt closedAt author{login} repository{nameWithOwner}
-  reviews(first:100){nodes{state submittedAt commit{oid} author{login __typename}}}
-  reviewThreads(first:100){nodes{comments(first:1){nodes{author{login __typename}}}}}
-  timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],first:5){nodes{... on ReadyForReviewEvent{createdAt}}}
-  commits(last:100){nodes{commit{statusCheckRollup{state contexts(first:60){nodes{
-    ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+
+// The task's report: the shared one, else this computer's own (bin/report.mjs).
+function readReport(key) {
+  try {
+    return gh("api", `repos/VirtoCommerce/ai-tools/contents/${key}/report.md?ref=vc-buddy-reports`, "-H", "Accept: application/vnd.github.raw");
+  } catch {
+    const file = join(dirname(statePath()), "reports", `${key}.md`);
+    return existsSync(file) ? readFileSync(file, "utf8") : null;
+  }
+}
 
 function main() {
   const argv = process.argv.slice(2);
@@ -40,7 +46,7 @@ function main() {
   const unread = [];
   for (const h of hits) {
     const [o, r] = h.repository.nameWithOwner.split("/");
-    const node = JSON.parse(gh("api", "graphql", "-f", `query=${QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`))?.data?.repository?.pullRequest;
+    const node = JSON.parse(gh("api", "graphql", "-f", `query=${PR_QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`))?.data?.repository?.pullRequest;
     if (!node) {
       unread.push(`${h.repository.nameWithOwner}#${h.number}`);
       continue;
@@ -48,7 +54,8 @@ function main() {
     const key = String(node.title).match(KEY)?.[0];
     prs.push(prMetrics(node, { ticketCreated: key ? (jira[key] ?? null) : null }));
   }
-  const summary = summarize(prs);
+  const keys = [...new Set(hits.map((h) => h.title.match(KEY)?.[0]).filter(Boolean))];
+  const summary = { ...summarize(prs), rework: reworkTrend(keys.map(readReport).filter(Boolean).map(reportNumbers)) };
   out({ ok: true, text: metricsText(summary, { since, lang: get("lang") === "ru" ? "ru" : "en" }), summary, prs, unread });
 }
 

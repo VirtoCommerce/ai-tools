@@ -121,7 +121,7 @@ When the storefront and a module change together:
 - Build the module first: its new API is what the storefront consumes.
 - The storefront's GraphQL types come only from a backend that runs the new module (`yarn generate:graphql-types`;
   never edit `types.ts` by hand). Once the module PR's build is ready, you prepare its deployment yourself (deploy.md,
-  `frontendTypes`), to the environment the task already uses, so the environment is chosen once. Its yes comes from
+  `frontendTypes`), to the task's own environment, or the shared one it already uses, so the environment is chosen once. Its yes comes from
   the questions before the work; how it is merged, deploy.md, step 4. This deployment runs deploy.md steps 1 to 4
   and step 5's wait for the runs, then regenerates the types; no showing and no step 6, there is nothing to look at
   yet (the show comes from the local page). The operator can say "not yet" or "no" (the module is not ready, the

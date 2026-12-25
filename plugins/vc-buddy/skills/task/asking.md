@@ -35,10 +35,7 @@ The operator is a designer or a product manager. They judge the result, not the 
 - No code, diffs, command output or long file paths unless they ask; an error is told in one sentence of what
   went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.
-- When a stretch of work without the operator begins (building, from the plan to the show: the promise of "Before
-  the work"; the code check and the pull request, from the show's "yes" to the summary), say
-  once in one line roughly how long and what comes next:
-  "About 20 minutes; I'll write when there's something to look at." Not per step.
+- While you work without the operator, they always know what is going on: "Saying how it goes" below.
 - **A message that ends a stage** (the result shown, the PR opened, checks passed, a round of review answered, a
   deployment, a check on the environment) ends with one "➡️ Что дальше" block, the same as the task status's:
   where the task is, what you do yourself, what is needed from them ("ничего", when nothing is), and how long to
@@ -46,8 +43,29 @@ The operator is a designer or a product manager. They judge the result, not the 
 - Plain honesty: if something could not be done or checked, say so in one sentence and what it means for the task.
 - Technical detail goes to the PR and the commits, where the reviewer reads it.
 
+## Saying how it goes
+
+While you work without the operator, write one or two short lines whenever a step of the task list begins, and at the
+start of every self-review round: what you are doing now, what the step before gave, what is left, and how long.
+
+> Код готов, проверки зелёные. Сейчас самопроверка, круг 1: пять проверяющих читают код.
+> Осталось: исправить, что найдут, и открыть PR. Планирую ещё 2 круга, но может выйти больше.
+
+- **A time needs a basis.** `journal.mjs step` (SKILL.md, "The journal") prints how long the step usually took in past
+  tasks: "обычно минут 25". Without that, use what this task has shown ("прошлый круг занял 8 минут"). With neither,
+  say so: "сколько займёт, пока не знаю". Never a number out of the air.
+- **A plan is said as a plan:** "планирую ещё 2 круга, но может выйти больше", never "осталось 2 круга".
+- **A wrong estimate is corrected at once,** not when they ask: "Обещал 20 минут, выйдет около 40: тесты нашли ошибку
+  в старом коде."
+- Something runs longer than ten minutes with nothing new: one line that it is still running and what it is.
+- Numbers that mean something ("нашёл 6 проблем, исправил 5, одна оказалась ложной"), never file names, tools or
+  agents' names. These lines are not questions, and nothing waits for an answer.
+
 ## How to ask
 
+- **No technical questions, ever.** The backend, the test environment, the order of deployments, names, tools and
+  checks are yours: choose, and say in one line what you chose. Besides the product, ask only for what a person alone
+  can give: a sign-in, an access, a yes to spend money, to change a shared environment, or to a long optional check.
 - **Only product questions**: what the shopper or store operator sees and does, empty states, errors, mobile, roles
   and permissions, languages, which pages, which design. Never which file, component, name, library, branch or
   whether to run the tests: those are yours to decide, by precedent in the repository. The long optional checks
@@ -75,9 +93,13 @@ one at a time, each with your recommended answer first and a few plain words of 
 - **Product decisions** the planning found (SKILL.md phase 3, step 6).
 - **Signing in to the store**, first when the page the "before" look opened asks for it (environment.md,
   "Signing in"); the "before" screenshot is taken after it.
+- **An environment for this task**, when it changes a module and has none yet (environment.md, "An environment for
+  this task"): one question, recommended yes. When it cannot be created, one line and the shared one. On a yes, the
+  deployment question below names this environment and does not call it shared.
 - **A task with a module and a storefront part:** the order in two plain sentences (backend.md, "Paired pull
   requests"), then "Когда серверная часть будет готова, выкатить её на vcst-qa? Это та же среда, она общая: команда
-  тоже увидит её там. Рекомендую да: тогда витрину сразу можно проверить." This yes is the deployment's yes (deploy.md,
+  тоже увидит её там. Рекомендую да: тогда витрину сразу можно проверить." (on
+  the task's own environment: "Выкатить её на среду этой задачи, когда будет готова?") This yes is the deployment's yes (deploy.md,
   step 2 then only says what goes where, in one line). Then the merge: when
   `node "<plugin folder>/bin/state.mjs" deploy-merges` lists that environment, they merged there before and there is
   nothing to ask; otherwise ask now how it gets merged (deploy.md, step 4).
@@ -91,8 +113,9 @@ one at a time, each with your recommended answer first and a few plain words of 
 - **What only the team can give** (write access, a role, a test account): one team message for all of it ("A
   message for the team").
 
-Then the promise in one line, roughly how long and that nothing more is asked until the show: "Дальше работаю сам,
-около 40 минут. До показа ничего не спрошу." When the module's deployment will need a merge, it says so: "…ничего
+Then the promise in one line, roughly how long ("Saying how it goes": a time needs a basis) and that nothing more is
+asked until the show: "Дальше работаю сам, около 40 минут. До показа ничего не спрошу." Log the minutes you named
+(SKILL.md, "The journal"). When the module's deployment will need a merge, it says so: "…ничего
 не спрошу, только попрошу влить выкатку серверной части, когда она будет готова", or, when the team merges it,
 "…только дам сообщение для команды, чтобы влили выкатку серверной части". A module-only task has no show: no
 sign-in, prototype or criteria questions, and the promise runs until the pull request.

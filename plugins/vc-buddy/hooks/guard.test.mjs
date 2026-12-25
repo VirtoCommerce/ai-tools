@@ -2,7 +2,7 @@
 // allows the flow's own commands. Committed on purpose (root CLAUDE.md §Essential Rules, permission-
 // boundary hooks): a regression here lets a non-developer's session push to dev or force-push someone's
 // branch, silently. The hook is driven as a subprocess with the JSON a PreToolUse hook receives; state
-// lives in a temp CLAUDE_PLUGIN_DATA, branches seeded through bin/state.mjs; nothing is mocked. Worktrees
+// lives in a temp VC_BUDDY_DATA, branches seeded through bin/state.mjs; nothing is mocked. Worktrees
 // are written into the state file as the CLI writes them, since the CLI registers only real git worktrees.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ let n = 0;
 function fresh({ branches = [], worktrees = [] } = {}) {
   const data = join(TMP, `data-${++n}`);
   mkdirSync(data);
-  const env = { ...BASE_ENV, CLAUDE_PLUGIN_DATA: data };
+  const env = { ...BASE_ENV, VC_BUDDY_DATA: data };
   for (const b of branches) execFileSync(process.execPath, [CLI, "branch-add", b], { env });
   if (worktrees.length) {
     const file = join(data, "state.json");

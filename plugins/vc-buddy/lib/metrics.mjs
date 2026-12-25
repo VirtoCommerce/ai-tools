@@ -1,6 +1,15 @@
 // Pure parts of the factory metrics (bin/metrics.mjs): per pull request, then for all of them.
 import { isBot } from "./review.mjs";
 
+// What the metrics and the task report read about a pull request.
+export const PR_QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
+  url number title state isDraft createdAt mergedAt closedAt baseRefOid headRefOid author{login} repository{nameWithOwner}
+  reviews(first:100){nodes{state submittedAt commit{oid} author{login __typename}}}
+  reviewThreads(first:100){nodes{path comments(first:1){nodes{author{login __typename}}}}}
+  timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],first:5){nodes{... on ReadyForReviewEvent{createdAt}}}
+  commits(last:100){nodes{commit{oid author{user{login}} statusCheckRollup{state contexts(first:60){nodes{
+    ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+
 const HOUR = 3600e3;
 const hours = (a, b) => (a && b ? Math.max(0, (Date.parse(b) - Date.parse(a)) / HOUR) : null);
 export const median = (xs) => {
@@ -67,6 +76,12 @@ export function summarize(ms) {
   };
 }
 
+// Rework from the task reports (lib/report.mjs, reportNumbers), oldest task first: is less of the code redone over time?
+export function reworkTrend(reports) {
+  const known = reports.filter((r) => r.rework !== null && r.mergedAt).sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt));
+  return { tasks: known.length, median: median(known.map((r) => r.rework)), last: known.slice(-8).map((r) => r.rework) };
+}
+
 const fmtH = (h, lang) => {
   if (h === null) return "—";
   if (h < 48) return lang === "ru" ? `${Math.round(h)} ч` : `${Math.round(h)} h`;
@@ -88,5 +103,6 @@ export function metricsText(s, { since, lang = "en" }) {
     ru ? `- От PR до мержа: ${fmtH(s.medianHoursToMerge, lang)}` : `- PR to merge: ${fmtH(s.medianHoursToMerge, lang)}`,
     ru ? `- Раундов ревью: ${num(s.medianReviewRounds)}, замечаний: ${num(s.medianThreads)} на PR` : `- Review rounds: ${num(s.medianReviewRounds)}, comments: ${num(s.medianThreads)} per PR`,
     ru ? `- Падал CI хотя бы раз: ${pct(s.ciFailedShare)} PR; чаще всего: ${top}` : `- CI failed at least once: ${pct(s.ciFailedShare)} of PRs; most often: ${top}`,
+    ...(s.rework?.tasks ? [ru ? `- Переделано после первого ревью: ${num(s.rework.median)}% строк (медиана, отчётов: ${s.rework.tasks}); от старых задач к новым: ${s.rework.last.map((x) => `${x}%`).join(" → ")}` : `- Redone after the first review: ${num(s.rework.median)}% of the lines (median, reports: ${s.rework.tasks}); oldest to newest: ${s.rework.last.map((x) => `${x}%`).join(" → ")}`] : []),
   ].join("\n");
 }

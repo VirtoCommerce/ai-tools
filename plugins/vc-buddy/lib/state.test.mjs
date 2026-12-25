@@ -8,17 +8,17 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addBranch, addWorktree, isFlowBranch, isInWorktree, readState, statePath, useDeployEnvironment, useDeployMerge, useEnvironment } from "./state.mjs";
+import { addBranch, addWorktree, bindTaskEnvironment, isFlowBranch, isInWorktree, readState, releaseTaskEnvironment, statePath, taskEnvironmentOf, useDeployEnvironment, useDeployMerge, useEnvironment } from "./state.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "state.mjs");
-const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [] };
+const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [] };
 
 const dirs = [];
 process.on("exit", () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 function fresh() {
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-state-"));
   dirs.push(dir);
-  return { dir, file: statePath({ CLAUDE_PLUGIN_DATA: dir }) };
+  return { dir, file: statePath({ VC_BUDDY_DATA: dir }) };
 }
 
 test("readState on a missing file returns empty state", () => {
@@ -71,6 +71,50 @@ test("useDeployMerge remembers each environment once and keeps the rest of the s
   assert.deepEqual(state.deployMerges, ["vcst-qa"]);
   assert.deepEqual(readState(file).deployEnvironments, ["vcst-qa"]);
   assert.throws(() => useDeployMerge("a b", file));
+});
+
+const ENV = { env: "vcptcore-key1", url: "https://vcptcore-key1.example/", storefront: "https://front-vcptcore-key1.example/" };
+
+test("a task has one environment of its own, and an environment one task", () => {
+  const { file } = fresh();
+  useDeployEnvironment("vcst-qa", file);
+  const made = bindTaskEnvironment({ key: "key-1", ...ENV }, file, new Date("2026-01-02T03:04:05Z"));
+  assert.deepEqual(made, { key: "KEY-1", env: "vcptcore-key1", url: "https://vcptcore-key1.example", storefront: "https://front-vcptcore-key1.example", created: "2026-01-02T03:04:05.000Z" });
+  assert.equal(bindTaskEnvironment({ key: "KEY-1", ...ENV }, file).created, made.created, "binding again keeps the created time");
+  assert.deepEqual(readState(file).taskEnvironments, [made]);
+  assert.deepEqual(readState(file).deployEnvironments, ["vcst-qa"]);
+  assert.throws(() => bindTaskEnvironment({ key: "KEY-2", ...ENV }, file), /belongs to KEY-1/);
+  assert.throws(() => bindTaskEnvironment({ key: "KEY-1", ...ENV, env: "other" }, file), /already has its environment vcptcore-key1/);
+  assert.throws(() => bindTaskEnvironment({ key: "KEY-3", ...ENV, env: "a b" }, file), /not an environment branch/);
+  assert.throws(() => bindTaskEnvironment({ key: "KEY-3", ...ENV, env: "c", url: "ftp://x" }, file), /not an http\(s\) URL/);
+  assert.throws(() => bindTaskEnvironment({ key: "nokey", ...ENV, env: "c" }, file), /not a ticket key/);
+});
+
+test("releasing a task's environment forgets it everywhere and leaves the rest", () => {
+  const { file } = fresh();
+  bindTaskEnvironment({ key: "KEY-1", ...ENV }, file);
+  bindTaskEnvironment({ key: "KEY-2", ...ENV, env: "vcptcore-key2" }, file);
+  for (const url of ["https://a.example", ENV.url]) useEnvironment(url, file);
+  for (const env of ["vcst-qa", ENV.env]) {
+    useDeployEnvironment(env, file);
+    useDeployMerge(env, file);
+  }
+  assert.equal(releaseTaskEnvironment("key-1", file).env, ENV.env);
+  const state = readState(file);
+  assert.equal(taskEnvironmentOf("KEY-1", state), null);
+  assert.equal(taskEnvironmentOf("KEY-2", state).env, "vcptcore-key2");
+  assert.deepEqual([state.environments, state.deployEnvironments, state.deployMerges], [["https://a.example"], ["vcst-qa"], ["vcst-qa"]]);
+  assert.equal(releaseTaskEnvironment("KEY-1", file), null);
+});
+
+test("a state file without task environments, or with damaged ones, still reads", () => {
+  const { file } = fresh();
+  writeFileSync(file, JSON.stringify({ branches: ["feat/a"] }));
+  assert.deepEqual(readState(file), { ...EMPTY, branches: ["feat/a"] });
+  writeFileSync(file, JSON.stringify({ taskEnvironments: [null, "x", { key: "KEY-1" }, { key: "KEY-2", env: "e" }] }));
+  assert.deepEqual(readState(file).taskEnvironments, [{ key: "KEY-2", env: "e" }]);
+  writeFileSync(file, JSON.stringify({ taskEnvironments: "x" }));
+  assert.deepEqual(readState(file), EMPTY);
 });
 
 test("useEnvironment rejects ftp://x", () => {
@@ -136,7 +180,7 @@ test("isInWorktree matches a child path and Windows separators", () => {
 test("CLI flow prints the remembered branches and worktrees", () => {
   const { dir } = fresh();
   const { wt } = checkout();
-  const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, CLAUDE_PLUGIN_DATA: dir }, encoding: "utf8" });
+  const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, VC_BUDDY_DATA: dir }, encoding: "utf8" });
   assert.deepEqual(JSON.parse(run("flow").stdout), { branches: [], worktrees: [] });
   assert.equal(run("branch-add", "feat/key-1").status, 0);
   assert.equal(run("worktree-add", wt).status, 0);
@@ -149,7 +193,7 @@ test("CLI flow prints the remembered branches and worktrees", () => {
 test("CLI env-use then env prints the list", () => {
   const { dir } = fresh();
   const run = (...args) => spawnSync(process.execPath, [CLI, ...args], {
-    env: { ...process.env, CLAUDE_PLUGIN_DATA: dir }, encoding: "utf8",
+    env: { ...process.env, VC_BUDDY_DATA: dir }, encoding: "utf8",
   });
   assert.equal(run("env-use", "https://a.example/").status, 0);
   assert.equal(run("env-use", "https://b.example").status, 0);
@@ -160,4 +204,17 @@ test("CLI env-use then env prints the list", () => {
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /not an http\(s\) URL/);
   assert.equal(bad.stderr.trim().split("\n").length, 1);
+});
+
+test("CLI task-env-use, task-env and task-env-release", () => {
+  const { dir } = fresh();
+  const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, VC_BUDDY_DATA: dir }, encoding: "utf8" });
+  assert.equal(JSON.parse(run("task-env", "KEY-1").stdout), null);
+  assert.equal(run("task-env-use", "KEY-1", ENV.env, ENV.url).status, 1, "the storefront address is required");
+  assert.equal(run("task-env-use", "KEY-1", ENV.env, ENV.url, ENV.storefront).status, 0);
+  assert.equal(JSON.parse(run("task-env", "KEY-1").stdout).env, ENV.env);
+  assert.equal(JSON.parse(run("task-env").stdout).length, 1);
+  assert.match(run("task-env-use", "KEY-2", ENV.env, ENV.url, ENV.storefront).stderr, /belongs to KEY-1/);
+  assert.equal(JSON.parse(run("task-env-release", "KEY-1").stdout).env, ENV.env);
+  assert.deepEqual(JSON.parse(run("task-env").stdout), []);
 });

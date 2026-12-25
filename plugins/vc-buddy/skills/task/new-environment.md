@@ -1,15 +1,15 @@
 # Setting up an empty environment
 
 A one-time setup of a new environment whose database has no store yet. Rare: only on the operator's "Set this one
-up" (environment.md). Most tasks never read this file.
+up", or for the environment created for a task (environment.md). Most tasks never read this file.
 
 The sign: the storefront opens blank with an error in the console, its `/graphql` `pageContext(domain: …)` answers
 null or a `NULL_REFERENCE` error, and `store-check.mjs` says `no-store`. The platform's database has catalogs but
 no store, no currencies, no warehouse, no price lists and an empty search index.
 
-Names used below: `<name>` is the environment's branch in `VirtoCommerce/vc-deploy-dev` (`vcst-…`), `<url>` the
-platform (`https://<name>.govirto.com`), `<storefront>` its storefront (the `*-storefront.*` host in the branch's
-`infra/environments.yml`).
+Names used below: `<name>` is the environment's branch in `VirtoCommerce/vc-deploy-dev` (`vcst-…`, `vcptcore-…`), `<url>` the
+platform (`https://<name>.govirto.com`), `<storefront>` its storefront (the `*-storefront.*` or `front-*` host in the
+branch's `infra/environments.yml`).
 
 ## Who does what
 

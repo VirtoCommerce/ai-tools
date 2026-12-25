@@ -3,16 +3,17 @@
 //   plan --key <KEY> [--env <branch>] [--notes <task-notes.md>] [--pr <owner/repo#n> ...] [--own <KEY,KEY>]
 //     Read-only: which of the task's pull requests to deploy (the top of each stack, the modules), whether their
 //     builds are ready, and, with the environment the operator chose (--env), whether they are already there and
-//     what stands between the storefront build and its modules. Without --env it only suggests one to offer: the
-//     task's last, the last one the operator chose, or the backend in use. The operator always picks.
+//     what stands between the storefront build and its modules. Without --env it takes the task's own environment
+//     (state.mjs task-env); a task without one gets a shared one suggested: the task's last, the last one the
+//     operator chose, or the backend in use, and the operator picks. Another task's own environment is refused.
 //     With --env it also checks the environment (`environment`): whether the storefront answers, whether its last
 //     deploy runs failed, and the open deployments of other tasks into it (--own: more keys that count as this
 //     task's, a story's subtasks, comma-separated in one value).
-//   prepare --key <KEY> --env <branch> [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
+//   prepare --key <KEY> [--env <branch>] [--own <KEY,KEY>] [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
 //     --align also brings the environment's modules and platform up to the storefront build's backend-packages.json.
-//     Without --pr it deploys what plan picks.
+//     Without --pr it deploys what plan picks, without --env to the task's own environment.
 //   status --env <branch> --pr <owner/repo#n> ...
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
 //   packages --file <storefront worktree>/backend-packages.json --release <ModuleId>=<version> ...
@@ -45,6 +46,7 @@ import {
   requiredPlatform,
   sameModuleTwice,
   storefrontUrl,
+  targetEnvironment,
   themeUrl,
   typesState,
 } from "../lib/deploy.mjs";
@@ -126,18 +128,22 @@ const branchExists = (env) => {
   }
 };
 
-// The environment to suggest, never to use unasked: the task's last deployment, else the last environment the
+const ownKeysOf = (o) => String(o.own ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+const targetOf = (o) => targetEnvironment({ bound: readState().taskEnvironments, keys: [o.key, ...ownKeysOf(o)].filter(Boolean), env: o.env });
+
+// The shared environment to suggest, never to use unasked: the task's last deployment, else the last environment the
 // operator chose, else the backend they work against.
 function suggestEnv(o) {
   const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
   const state = readState();
+  const recent = state.deployEnvironments.filter((e) => !state.taskEnvironments.some((b) => b.env === e)).slice(0, 5);
   const options = [
     [[...notes.matchAll(/^\s*-?\s*Deploy:\s*(\S+)/gim)].map((m) => m[1]).pop(), "this task's last deployment"],
-    [state.deployEnvironments[0], "the last one chosen"],
+    [recent[0], "the last one chosen"],
     [envFromUrl(state.environments[0]), "the backend in use"],
   ];
-  for (const [env, from] of options) if (env && branchExists(env)) return { suggested: env, suggestedFrom: from, recent: state.deployEnvironments.slice(0, 5) };
-  return { suggested: null, suggestedFrom: null, recent: state.deployEnvironments.slice(0, 5) };
+  for (const [env, from] of options) if (env && !state.taskEnvironments.some((b) => b.env === env) && branchExists(env)) return { suggested: env, suggestedFrom: from, recent };
+  return { suggested: null, suggestedFrom: null, recent };
 }
 
 // The task's builds to deploy, picked from its pull requests, or the ones named with --pr.
@@ -331,8 +337,12 @@ function frontendTypes(prs) {
 
 function plan(o) {
   if (!o.key && !o.pr.length) return out({ ok: false, stop: "usage: plan --key <KEY> [--env <branch>] [--notes <file>] [--pr <owner/repo#n> ...]" }, 1);
-  const env = o.env ?? null;
-  if (env && !branchExists(env)) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
+  const target = targetOf(o);
+  if (target.stop) return out({ ok: false, env: target.env, stop: target.stop }, 1);
+  // The task's own environment gets its branch only once it is healthy; until then a shared one is suggested.
+  const noBranch = target.own && !branchExists(target.env);
+  const env = noBranch && !o.env ? null : target.env;
+  if (env && (noBranch || !branchExists(env))) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
   const { picked, skipped } = selection(o);
   const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null, file: p.build?.file ?? null }));
   const notBuilt = picked.filter((p) => !p.build).map((p) => p.url);
@@ -344,7 +354,7 @@ function plan(o) {
     ...picked.filter((p) => p.running).map((p) => ({ pr: p.url, why: "checks still running" })),
     ...picked.filter((p) => p.mergeable === "CONFLICTING").map((p) => ({ pr: p.url, why: "conflicts with its base" })),
   ];
-  const base = { ok: true, env, builds, skipped, notBuilt, blockers };
+  const base = { ok: true, env, ownEnvironment: target.own && !noBranch, ...(noBranch ? { withoutBranch: target.env } : {}), builds, skipped, notBuilt, blockers };
   if (!env)
     return out({
       ...base,
@@ -358,13 +368,15 @@ function plan(o) {
   const r = compute({ ...o, env, align: undefined }, picked.filter((p) => p.build), text);
   if (r.stop) return out({ ...base, ready: false, stop: r.stop }, 1);
   const alreadyThere = !notBuilt.length && !r.changes.length;
-  const ownKeys = String(o.own ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+  const ownKeys = ownKeysOf(o);
   const keys = [o.key, ...ownKeys];
   // A build of the task's own pull requests (the story's subtasks named in --own included) is an update; any other
   // pull request's build is someone's test it replaces. Nothing to check when the builds are there already.
   const ref = (url) => url.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/);
   const ownPrs = [...[...picked.map((p) => p.url), ...skipped.map((x) => x.pr)].map(ref).filter(Boolean).map((m) => ({ repo: m[1], number: Number(m[2]) })), ...ownKeys.flatMap(refsOf)];
   const environment = alreadyThere ? null : checkEnvironment(env, keys, r.changes, ownPrs);
+  // Other pull requests' builds on the task's own environment came with the modules it was made from: nobody's test.
+  if (environment && target.own) environment.replaces = [];
   const sameModule = sameModuleTwice(picked.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, pr: p.url })));
   out({
     ...base,
@@ -384,9 +396,12 @@ function plan(o) {
 }
 
 function prepare(o) {
-  if (!o.key || !o.env)
+  const target = targetOf(o);
+  if (!o.key || !target.env)
     return out({ ok: false, stop: "usage: prepare --key <KEY> --env <the branch the operator chose> [--pr <owner/repo#n> ...]" }, 1);
-  const env = o.env;
+  if (target.stop) return out({ ok: false, env: target.env, stop: target.stop }, 1);
+  const env = target.env;
+  o.env = env;
   if (!branchExists(env)) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
   const { picked, skipped } = o.themeUrl || o.release.length ? { picked: o.pr.map(readPr), skipped: [] } : selection(o);
   const notBuilt = picked.filter((p) => !p.build).map((p) => ({ pr: p.url, why: "no build link in the PR yet (CI still running, or it failed)" }));
@@ -416,10 +431,11 @@ function prepare(o) {
   } catch {
     // unknown: treated as no
   }
-  useDeployEnvironment(env);
+  if (!target.own) useDeployEnvironment(env);
   out({
     ok: true,
     env,
+    ownEnvironment: target.own,
     clone: dir,
     branch,
     deployed: picked.map((p) => p.url),

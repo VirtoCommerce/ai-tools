@@ -1,18 +1,19 @@
 ---
 name: factory
-description: "Use when a lead asks how the AI factory is doing or what to learn from its reviews: \"метрики фабрики\", \"как работает фабрика\", \"factory metrics\", \"weekly factory report\", \"чему научиться из ревью\", \"lessons from reviews\", \"turn review comments into rules\". Measures the factory's pull requests (labelled ai-factory) from GitHub and Jira, and turns recurring review remarks into rule changes proposed as a Draft pull request."
-argument-hint: "[metrics | lessons] [--since YYYY-MM-DD]"
+description: "Use when a lead asks how the AI factory is doing, for the report of one task (\"отчёт по VCST-1234\", \"factory report\"), or what to learn from its reviews: \"метрики фабрики\", \"как работает фабрика\", \"factory metrics\", \"weekly factory report\", \"чему научиться из ревью\", \"lessons from reviews\", \"turn review comments into rules\". Measures the factory's pull requests (labelled ai-factory) from GitHub and Jira, and turns recurring review remarks into rule changes proposed as a Draft pull request."
+argument-hint: "[metrics | lessons | report <KEY>] [--since YYYY-MM-DD]"
 ---
 
 # factory — how the AI factory is doing, and what it learns
 
-The factory's work is every pull request labelled `ai-factory` (the task skill sets it). Nothing else is logged: the
-numbers come from GitHub and Jira, and what the factory learned is the history of the rules pull requests below.
+The factory's work is every pull request labelled `ai-factory` (the task skill sets it). The numbers come from GitHub,
+Jira and the task journals; what the factory learned is the history of the rules pull requests below.
 Answer in the reader's language; everything written to GitHub or Jira is in English.
 
 ## Metrics
 
-1. Period: what the reader names, else the last four weeks.
+1. Period: what the reader names, else the last four weeks. Then `node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" pending --publish`:
+   the reports of this computer's finished tasks that have none yet, which the rework line below needs.
 2. For the ticket-to-PR time: `node "${CLAUDE_PLUGIN_ROOT}/bin/metrics.mjs" --keys --since <date>` lists the
    tickets the factory's pull requests name. Read each one's created time through the Atlassian connector and write
    a JSON file in your temporary folder as `{ "<KEY>": "<created>" }`. Without the connector, skip it: that line
@@ -23,6 +24,19 @@ Answer in the reader's language; everything written to GitHub or Jira is in Engl
    on most pull requests (fix its cause in the task skill or the repository, then name it), reviews waiting long,
    many rounds in one repository (its rules are missing something: the lessons below). No line without numbers
    behind it.
+
+## The report of one task
+
+`node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" <KEY> --publish`. The task skill runs it at the end of every task; by hand
+for a task of another computer or to refresh one. It counts from the task's pull requests and journals: the share of
+the lines sent to the first review that was redone before the merge and by whom, remarks, rounds, time by step. A dash
+means not known: a task without a journal has no times. Show the "Numbers" table and the link (`url`), and add no
+judgement or comparison to the file.
+
+- The shared copy goes to the `vc-buddy-reports` branch of the public VirtoCommerce/ai-tools, one folder per ticket:
+  the report and the journal of each session under a hash, with no text, names, addresses, tokens or cost. Tokens and
+  cost are only in the local `file`.
+- `notPublished`: no write access to ai-tools or no connection. The local file is complete; say so in one line.
 
 ## Lessons from reviews
 

@@ -45,9 +45,23 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   never ends). Every `yarn` command in a task worktree carries the `TRUST_STORES=none` prefix from the first call;
   environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
-  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and their answers before the work, technical choices and why, the `KB:` line
+  whether the branch is on origin yet, backend address, dev server port, the task's own environment (`Env:`, environment.md), environment settings you changed, the operator's product answers and their answers before the work, technical choices and why, the `KB:` line
   ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ([parts.md](parts.md)). Update it as they change; read it first
   when a task resumes. Before the worktree exists, keep it and write it in then.
+- **The journal.** The task's numbers for its report and for honest time estimates, one short command each:
+  ```
+  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" task <KEY>
+  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" step <planning | building | showing | self_review | pull_request | remarks | deployment>
+  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" review <round> <found> <fixed> <dropped>
+  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" promise <minutes>
+  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" pr <pull request url>
+  ```
+  `task` as soon as the ticket is known, again in every new session on it and when the session turns to another ticket.
+  `step` when the kind of work changes: `planning` (phases 1 to 3), `building` (4), `showing` (5), `self_review` (6),
+  `pull_request` (7), `remarks` (each round of CI failures or comments in 8), `deployment`. It prints
+  `usual.minutes`, the median of past tasks, or null when there are too few. `review`: review.md. `promise`: the
+  minutes told before the work. `pr`: right before a pull request first goes to people (`gh pr ready`). Never
+  mentioned to the operator; when a command says `ok: false`, go on without it. Subagents never write to it.
 
 ## The phases
 
@@ -64,6 +78,9 @@ Runs as soon as intake has decided the repository (intake.md, "Which repository"
 ```
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
+
+In the background, once per session: `node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" pending --publish` writes the reports
+of finished tasks that have none yet; nothing to tell the operator.
 
 Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). A module task runs its doctor once,
 in backend.md, "Plan", step 1, instead of here; a task on both repositories runs both. If `ok` is false, run the
@@ -95,7 +112,7 @@ resumes there instead (intake.md, "Resuming").
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
 - **Offer parts only for a clean seam:** [parts.md](parts.md), "Offering parts".
-- **Last, the environment** (environment.md, unless chosen above), then one line: "Минут 5–10 разберусь, как это
+- **Last, the environment**, chosen by you (environment.md, unless chosen above), then one line: "Минут 5–10 разберусь, как это
   сделать, и задам оставшиеся вопросы, по одному."
 
 ### 3 · Plan (quiet, then the questions before the work)
@@ -231,6 +248,9 @@ An agreed split stays one task under one ticket, its parts run phases 3 to 8 in 
 
 When the operator is done with the task (the PR is merged or closed, as the task status also shows, or they say so;
 in parts, every part's PR): ask
-whether to switch back any environment setting you changed (environment.md) and to put back a test environment
-the task deployed to (deploy.md, "Putting it back"), stop the dev server you started, and
-tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Leave the worktree in place while the PR is open: review fixes happen there.
+whether to switch back any environment setting you changed (environment.md) and to put back a shared test environment
+the task deployed to (deploy.md, "Putting it back"), remind them to delete the task's own environment (environment.md, "Deleting it"), stop the dev server you started, and
+tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Then the task's report, without asking: `node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" <KEY> --publish`
+in the background, and its `url` added to the ticket as a comment when the ticket is the operator's (one line in
+English: "AI factory report: <url>"). `notPublished`: the report stays on this computer (`file`), which is fine; no
+message to the team for it. Leave the worktree in place while the PR is open: review fixes happen there.

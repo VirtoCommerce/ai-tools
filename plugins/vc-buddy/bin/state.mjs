@@ -3,11 +3,14 @@
 //   env | env-use <url> | branch-add <name> | worktree-add <path> | flow
 //   deploy-merged <env> <deployment PR url>: remembers <env> when the signed-in GitHub user merged that pull request
 //   deploy-merges: the environments where the operator merged a deployment themselves (JSON list)
+//   task-env [<KEY>]: the test environment created for the task (JSON, null when it has none), or every task's
+//   task-env-use <KEY> <env branch> <platform url> <storefront url>: remembers the environment created for the task
+//   task-env-release <KEY>: forgets it, once a person deleted it in the portal
 import { execFileSync } from "node:child_process";
-import { addBranch, addWorktree, readState, useDeployMerge, useEnvironment } from "../lib/state.mjs";
+import { addBranch, addWorktree, bindTaskEnvironment, readState, releaseTaskEnvironment, taskEnvironmentOf, useDeployMerge, useEnvironment } from "../lib/state.mjs";
 
-const USAGE = "usage: state.mjs env | env-use <url> | branch-add <name> | worktree-add <path> | flow | deploy-merged <env> <PR url> | deploy-merges";
-const [cmd, arg, arg2] = process.argv.slice(2);
+const USAGE = "usage: state.mjs env | env-use <url> | branch-add <name> | worktree-add <path> | flow | deploy-merged <env> <PR url> | deploy-merges | task-env [<KEY>] | task-env-use <KEY> <env> <url> <storefront url> | task-env-release <KEY>";
+const [cmd, arg, arg2, arg3, arg4] = process.argv.slice(2);
 const needArg = (v = arg) => {
   if (!v) throw new Error(`${cmd} needs an argument`);
   return v;
@@ -23,6 +26,9 @@ try {
   } else if (cmd === "env-use") useEnvironment(needArg());
   else if (cmd === "branch-add") addBranch(needArg());
   else if (cmd === "worktree-add") addWorktree(needArg());
+  else if (cmd === "task-env") console.log(JSON.stringify(arg ? taskEnvironmentOf(arg, readState()) : readState().taskEnvironments));
+  else if (cmd === "task-env-use") console.log(JSON.stringify(bindTaskEnvironment({ key: needArg(), env: needArg(arg2), url: needArg(arg3), storefront: needArg(arg4) })));
+  else if (cmd === "task-env-release") console.log(JSON.stringify(releaseTaskEnvironment(needArg())));
   else if (cmd === "deploy-merged") {
     const env = needArg();
     const merger = gh("pr", "view", needArg(arg2), "--json", "mergedBy", "--jq", ".mergedBy.login // empty");

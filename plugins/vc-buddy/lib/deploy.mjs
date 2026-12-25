@@ -137,19 +137,32 @@ export function deploysOnPush(workflow, branch) {
     .some((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(branch));
 }
 
-// The storefront's address from the environment's infra/environments.yml, when it names one.
+// The storefront's address from the environment's infra/environments.yml, when it names one: `<env>-storefront`, or
+// `front-<env>`, as the portal names a new environment's host.
 export function storefrontUrl(environmentsYml) {
-  const host = String(environmentsYml ?? "").match(/(?:https:\/\/|host:\s*["']?)([a-z0-9-]+-storefront\.[a-z0-9.-]+)/i)?.[1];
+  const find = (name) => String(environmentsYml ?? "").match(new RegExp(`(?:https://|host:\\s*["']?)(${name}\\.[a-z0-9.-]+)`, "i"))?.[1];
+  const host = find("[a-z0-9-]+-storefront") ?? find("front-[a-z0-9-]+");
   return host ? `https://${host}/` : null;
 }
 
-// The vc-deploy-dev branch an environment address belongs to: its first host label without -storefront/-platform.
+// The vc-deploy-dev branch an environment address belongs to: its first host label without front-, -storefront or -platform.
 export function envFromUrl(url) {
   try {
-    return new URL(url).hostname.split(".")[0].replace(/-(storefront|platform|admin)$/i, "") || null;
+    return new URL(url).hostname.split(".")[0].replace(/^front-|-(storefront|platform|admin)$/gi, "") || null;
   } catch {
     return null;
   }
+}
+
+// Where a deployment may go when tasks have test environments of their own (`bound`: { key, env } each). `keys` are
+// the task's: its own first, then its story's. Without a chosen `env` it is the task's own; another task's is refused.
+export function targetEnvironment({ bound = [], keys = [], env = null }) {
+  const own = keys.map((k) => bound.find((b) => b.key.toUpperCase() === k.toUpperCase())).filter(Boolean);
+  const target = env ?? own[0]?.env ?? null;
+  const owner = bound.find((b) => b.env === target);
+  if (owner && !own.includes(owner))
+    return { env: target, own: false, stop: `${target} is the test environment of another task, ${owner.key}: a deployment here would replace its build. Use this task's own environment or a shared one` };
+  return { env: target, own: Boolean(owner), stop: null };
 }
 
 const doNotMerge = (p) => /do not merge|don't merge|\bdnm\b/i.test(p.title ?? "");

@@ -68,8 +68,8 @@ The operator is answered in their own language.
   Auto mode is recommended, and the operator picks it themselves: the plugin cannot and never tries to change it.
 - **A certificate prompt, once.** The local preview needs a certificate their computer trusts. The computer asks
   to confirm, and may ask for the computer password, which only the operator types.
-- **Which backend to work against**, once per task, at the end of agreeing what to build; which test environment to
-  check on is asked separately, when it is time.
+- **The link of a test store**, the first time only: after that the agent picks the backend itself and says which.
+- **A yes to a test environment**: to create one for the task, or to put a build on a shared one.
 - **A few simple questions before the work**, one at a time (a sign-in, the optional checks, a module's deployment), then nothing until the show.
 - **Signing in on the preview page.** The operator types credentials into the page themselves.
 - **Product questions** during the task: what the shopper sees, empty states, errors, mobile, roles, languages.
@@ -84,6 +84,10 @@ Ask the team for these before the first task:
   never forks the repository instead.
 - **The Atlassian (Jira) connector connected, and a Jira account allowed to create, edit and transition VCST issues.** The agent reads the ticket, files tickets when a task needs one, assigns them and moves them to In Progress. Without write rights it stops, and gives the operator a message for the developers.
 - **The Figma connector**, when the task comes with designs.
+- **Optional: the `vc-start` plugin set up** (a portal key and a read token for vc-deploy-dev), plus write access to
+  `VirtoCommerce/vc-deploy-dev`, to give a task its own test environment. Without it tasks use a shared one.
+- **Optional: write access to `VirtoCommerce/ai-tools`**, to publish the task reports. Without it they stay on the
+  operator's computer.
 - A **backend** to run the preview against, when the task needs real data.
 
 ## What it never does
@@ -125,7 +129,9 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/new-environment.md` | The one-time setup of a new environment: what the agent does through the platform's admin MCP tools, what a person does in the back office, and what goes into the environment's configuration by pull request |
 | `skills/task/task-status.md`, `bin/task-status.mjs`, `lib/task-status.mjs` | Where a task stands, as a few chat lines: whose move it is; each open pull request named by what it changes (FE, BE with its module, tests) with a lamp, its status, its checks and comments as numbers and what it needs in plain words; merged ones in one line; the test environments; what the agent does itself (fixing checks, answering comments, sending a ready draft for review) and the suggestions that are the operator's to decide |
 | `skills/task/digest.md`, `bin/digest.mjs` | All the operator's tasks at a glance: each by its full name with its Jira status and a few lines of facts, no next step |
-| `skills/factory/SKILL.md`, `bin/metrics.mjs`, `lib/metrics.mjs`, `bin/lessons.mjs` | For leads: the factory's numbers for the pull requests labelled `ai-factory` (ticket to PR, wait for the first review, PR to merge, review rounds, how often CI fails and which checks), and recurring review remarks turned into rule changes proposed as a Draft pull request |
+| `skills/factory/SKILL.md`, `bin/metrics.mjs`, `lib/metrics.mjs`, `bin/lessons.mjs` | For leads: the factory's numbers for the pull requests labelled `ai-factory` (ticket to PR, wait for the first review, PR to merge, review rounds, how often CI fails and which checks, how much code was redone after the first review), and recurring review remarks turned into rule changes proposed as a Draft pull request |
+| `lib/journal.mjs`, `bin/journal.mjs`, `hooks/journal.mjs` | The task journal in the plugin's data folder (`~/.claude/plugins/data/vc-buddy`), one file per session: the flow writes the steps, self-review rounds and promised minutes; the hook (Stop, SessionEnd) adds work time, questions, agents, tokens and cost from the session's transcript. Fixed fields, no text |
+| `lib/report.mjs`, `bin/report.mjs` | The report of one task: rework after the first review, remarks, rounds, time by step. Published to the `vc-buddy-reports` branch of ai-tools without tokens and cost |
 | `bin/store-check.mjs` | Whether a backend has a store the storefront can open; an empty environment is set up by new-environment.md |
 | `skills/setup/` | `/vc-buddy:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-buddy:task`: intake, environment, review, pull request, agent brief, asking rules |
@@ -134,8 +140,8 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on the local page before the PR, or on a test environment after a deployment) |
-| `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
-| `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created, the environments the operator chose, and where they merged a deployment themselves |
+| `hooks/` | `guard.mjs` and its rules (PreToolUse), `journal.mjs` (Stop, SessionEnd: the task journal), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
+| `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created, the environments the operator chose, each task's own test environment, and where they merged a deployment themselves |
 | `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` / `find <name> "<words>"` in the `ai-tools` domain maps, capped at about 3k tokens a read; cached for six hours |
 | `output-styles/operator.md` | How the agent talks to the operator |
 

@@ -10,7 +10,8 @@ Jira or Figma some other way. Everything you write to Jira is in **English**, wh
 As soon as the ticket key is known (a link, or a ticket picked from the search), look for
 `<repo>/.claude/worktrees/<KEY>` in the frontend clone and, when the ticket or notes name a module, in that module's
 clone (a task in parts: part 1's folder, whose notes name the current part). If it exists, the task is resuming: read
-`<worktree>/.claude/tmp/task-notes.md` and jump to the stage it records, in the current part's worktree. Tell the
+`<worktree>/.claude/tmp/task-notes.md` and jump to the stage it records, in the current part's worktree. An
+`Env:` line names the task's own environment; `state.mjs task-env <KEY>` has it too. Tell the
 operator first, in one or two sentences, where the task stands and what comes next ("The PR is in review and has
 two comments; one is about the button text and needs your choice"). Skip
 re-reading the ticket, the phase 2 questions and the split offer; sync the branch once per pull-request.md, "Staying

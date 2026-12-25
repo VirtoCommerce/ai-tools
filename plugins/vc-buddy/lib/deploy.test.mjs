@@ -1,5 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { bindTaskEnvironment, statePath } from "./state.mjs";
 import {
   artifactOf,
   behind,
@@ -21,6 +27,7 @@ import {
   requiredModules,
   requiredPlatform,
   storefrontUrl,
+  targetEnvironment,
 } from "./deploy.mjs";
 
 const P = "https://vc3prerelease.blob.core.windows.net/packages/";
@@ -118,6 +125,7 @@ test("deploysOnPush reads the push trigger's branch globs", () => {
 test("storefrontUrl finds the storefront host", () => {
   assert.equal(storefrontUrl("a: https://vcst-qa-storefront.govirto.com/ucp/mcp"), "https://vcst-qa-storefront.govirto.com/");
   assert.equal(storefrontUrl("  storefront:\n  - host: vcst-demo-storefront.govirto.com\n"), "https://vcst-demo-storefront.govirto.com/", "a bare host: line counts too");
+  assert.equal(storefrontUrl("  - host: front-vcptcore-key1.example.com\n"), "https://front-vcptcore-key1.example.com/", "a new environment's host");
   assert.equal(storefrontUrl("nothing"), null);
 });
 
@@ -125,6 +133,7 @@ test("an environment address names its vc-deploy-dev branch", () => {
   assert.equal(envFromUrl("https://vcst-qa.govirto.com"), "vcst-qa");
   assert.equal(envFromUrl("https://vcst-qa-storefront.govirto.com/"), "vcst-qa");
   assert.equal(envFromUrl("https://vcptcore-qa1-platform.govirto.com"), "vcptcore-qa1");
+  assert.equal(envFromUrl("https://front-vcptcore-key1.example.com"), "vcptcore-key1");
   assert.equal(envFromUrl("not a url"), null);
   assert.equal(envFromUrl(undefined), null);
 });
@@ -209,4 +218,31 @@ test("environmentCheck: the task's own builds are matched by repository, not by 
   assert.deepEqual(other.replaces, [{ what: "theme", pr: 63 }], "x-order #63 is not the storefront's #63");
   const mine = environmentCheck({ live: true, changes, ownPrs: [{ repo: "VirtoCommerce/vc-frontend", number: 63 }] });
   assert.deepEqual(mine.replaces, []);
+});
+
+test("a task deploys to its own environment by default, to a shared one when chosen, never to another task's", () => {
+  const bound = [{ key: "KEY-1", env: "vcptcore-key1" }, { key: "KEY-2", env: "vcptcore-key2" }];
+  assert.deepEqual(targetEnvironment({ bound, keys: ["key-1"] }), { env: "vcptcore-key1", own: true, stop: null });
+  assert.deepEqual(targetEnvironment({ bound, keys: ["KEY-1"], env: "vcst-qa" }), { env: "vcst-qa", own: false, stop: null });
+  assert.match(targetEnvironment({ bound, keys: ["KEY-1"], env: "vcptcore-key2" }).stop, /another task, KEY-2/);
+  assert.match(targetEnvironment({ bound, keys: ["KEY-3"], env: "vcptcore-key2" }).stop, /another task, KEY-2/);
+  assert.deepEqual(targetEnvironment({ bound, keys: ["KEY-3", "KEY-2"] }), { env: "vcptcore-key2", own: true, stop: null }, "a story's subtask shares its environment");
+  assert.deepEqual(targetEnvironment({ bound, keys: ["KEY-3"] }), { env: null, own: false, stop: null });
+  assert.deepEqual(targetEnvironment({}), { env: null, own: false, stop: null });
+});
+
+test("plan and prepare refuse another task's environment before reading GitHub", () => {
+  const dir = mkdtempSync(join(tmpdir(), "vc-buddy-deploy-"));
+  try {
+    const env = { ...process.env, VC_BUDDY_DATA: dir };
+    bindTaskEnvironment({ key: "KEY-2", env: "vcptcore-key2", url: "https://b.example", storefront: "https://front-b.example" }, statePath(env));
+    const cli = fileURLToPath(new URL("../bin/deploy.mjs", import.meta.url));
+    for (const cmd of ["plan", "prepare"]) {
+      const r = spawnSync(process.execPath, [cli, cmd, "--key", "KEY-1", "--env", "vcptcore-key2"], { env, encoding: "utf8" });
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(JSON.parse(r.stdout).stop, /another task, KEY-2/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

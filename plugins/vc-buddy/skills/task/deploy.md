@@ -27,11 +27,16 @@ On request ("задеплой", "выкати на qa", "put it on the environme
 - **Which pull requests:** `plan` picks them. In a stack the top PR carries everything below it, so it goes alone;
   each module PR of the task goes with it; merged PRs reach the environment with their release; a `[DO NOT MERGE]`
   build, a closed PR and a repository with no build (the autotests) stay out. `skipped` says why for each.
-- **Which environment: always the operator's choice.** The environment is shared by the team, so putting a build
-  there is a conscious decision. Help, never decide: ask for every task, the `suggested` one first with where it comes
-  from (`suggestedFrom`: this task's last deployment, the last one they chose, the backend they work against), then
-  the other `recent` ones, and any other branch of vc-deploy-dev in their own words. "Which environment? Last time
-  it was vcst-qa." An environment named in the request ("на qa") is their choice; still say it back in the
+- **Which environment, when the task has its own** (`ownEnvironment` true; environment.md, "An environment for this
+  task"): that one, without asking. `plan` and `prepare` take it when `--env` is left out; pass `--own` with the
+  story's and the other subtasks' keys, whose environment counts as this task's too. `withoutBranch`: it exists but
+  has no branch yet; finish that step first, or use a shared one when the operator cannot wait. A `stop` saying that
+  the environment belongs to another task is final: use this task's own or a shared one, and never release the other
+  task's to get through.
+- **Which environment, when it is a shared one: the operator's yes.** The environment is shared by the team, so putting a build
+  there needs their yes for every task. Choose one yourself and ask about that one: the `suggested` one with where it comes
+  from (`suggestedFrom`: this task's last deployment, the last one they chose, the backend they work against), or the
+  first of the other `recent` ones. "Выкатить на vcst-qa, как в прошлый раз?" They can name another in their own words. An environment named in the request ("на qa") is their choice; still say it back in the
   confirmation. Then plan again with `--env <their choice>`: `alreadyThere` true means it already runs these
   builds; say so and stop.
 
@@ -44,7 +49,8 @@ list of fields:
 - `down`: the storefront does not answer (`live` false) or the last deploy of the environment failed
   (`failedRuns`, each with its run). A deployment onto a broken environment shows nothing. Do not open one: tell the
   operator in one line ("the environment is broken right now, its last deploy failed") and give the devops message
-  ([asking.md](asking.md), "Who to go to"). Offer another environment meanwhile.
+  ([asking.md](asking.md), "Who to go to"). Offer another environment meanwhile. The task's own environment,
+  created within the hour, is not broken but still starting: wait, its storefront's address answers last.
 - `others` with an `overlap`: another task's deployment into this environment waits for its merge and sets the same
   storefront or modules. Whichever is merged last wins, and the other task's check breaks. Say whose work it is in
   plain words (its title, its link) and let the operator choose: another environment, or this one after that
@@ -89,16 +95,19 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
 
 ## Steps
 
-1. **Plan** as above, then with the chosen `--env`. `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
+1. **Plan** as above, then with the chosen `--env` (the task's own environment: one plan is enough). `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
    checks, running checks or a conflict; fix or wait first, and say in one line why the deployment waits.
 2. **Confirm** (when the questions before the work already gave the yes, only what goes where, in one line, and no
    question) in two or three lines, in plain words (asking.md, "How to talk"): what goes where (each PR as its
    part, "the FE part", "the BE part (x-cart)"), what `--align` raises and why ("the environment's cart module is
    older than the storefront needs"), and that the environment is shared: the build replaces what the team sees there
-   until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. Ask
+   until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. On
+   the task's own environment say instead that only this task runs there. Ask
    "Open the deployment pull request?". Nothing is written before a yes.
 3. **Prepare:** `node "<plugin folder>/bin/deploy.mjs" prepare --key <KEY> --env <their choice> --notes <task notes>
-   [--align]`. Without `--pr` it deploys what plan picked, and it remembers the environment for the next suggestion.
+   [--align]`. Without `--pr` it deploys what plan picked, and it remembers a shared environment for the next suggestion.
+   A new environment starts with the vc-frontend-next storefront: a module without a FE part needs vc-frontend there
+   once, `--theme-url <the zip of vc-frontend's latest release>` together with its `--pr`.
    A story's subtasks go in one deployment: `--key <the story's key>` and every part the status names as `--pr`
    (the status recognises that one deployment for each subtask whose modules it pins). It reads GitHub and edits the plugin's own clone of
    vc-deploy-dev on a new local branch; its JSON says what it changed and what stands in the way:
@@ -165,6 +174,8 @@ English, with one link: the deployment pull request, or without one (no fork) th
 > To check <KEY> (<one-line summary>) on <env>, could you merge this deployment? <the one link>
 
 ## Putting it back
+
+The task's own environment is not put back but deleted (environment.md, "Deleting it").
 
 At Finishing (SKILL.md), when the task notes carry a `Deploy:` line and the environment still pins the task's build:
 ask "Put <env> back as it was?", and say in the same line that it is optional: the team often leaves a build there

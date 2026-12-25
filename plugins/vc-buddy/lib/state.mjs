@@ -1,17 +1,20 @@
 // Persistent store shared by the vc-buddy guard hook and skills: environments the operator uses,
-// branches and worktrees the flow created. A missing or damaged file reads as empty and never throws,
-// so the guard fails closed (nothing is known to be a flow branch) instead of crashing.
+// branches and worktrees the flow created, each task's own test environment. A missing or damaged file
+// reads as empty and never throws, so the guard fails closed (nothing is known to be a flow branch) instead of crashing.
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [] });
+const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [] });
 
+// One fixed folder: Claude Code gives CLAUDE_PLUGIN_DATA only to the plugin's hooks, and a command run by the session
+// sees none, or another plugin's, so the guard and the commands would keep two different states.
 export function statePath(env = process.env) {
-  return join(env.CLAUDE_PLUGIN_DATA || join(homedir(), ".claude", "plugins", "data", "vc-buddy"), "state.json");
+  return join(env.VC_BUDDY_DATA || join(homedir(), ".claude", "plugins", "data", "vc-buddy"), "state.json");
 }
 
 const strings = (v) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? v : []);
+const bindings = (v) => (Array.isArray(v) ? v.filter((b) => b && typeof b.key === "string" && typeof b.env === "string") : []);
 
 export function readState(file = statePath()) {
   try {
@@ -23,6 +26,7 @@ export function readState(file = statePath()) {
       worktrees: strings(raw.worktrees),
       deployEnvironments: strings(raw.deployEnvironments),
       deployMerges: strings(raw.deployMerges),
+      taskEnvironments: bindings(raw.taskEnvironments),
     };
   } catch {
     return emptyState();
@@ -41,7 +45,7 @@ const normalizePath = (p) => {
   return s.length > 1 ? s.replace(/\/+$/, "") : s;
 };
 
-export function useEnvironment(url, file = statePath()) {
+function httpUrl(url) {
   let u;
   try {
     u = new URL(url);
@@ -49,7 +53,11 @@ export function useEnvironment(url, file = statePath()) {
     throw new Error(`not an http(s) URL: ${url}`);
   }
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(`not an http(s) URL: ${url}`);
-  const normalized = u.href.replace(/\/+$/, "");
+  return u.href.replace(/\/+$/, "");
+}
+
+export function useEnvironment(url, file = statePath()) {
+  const normalized = httpUrl(url);
   const state = readState(file);
   state.environments = [normalized, ...state.environments.filter((e) => e !== normalized)];
   writeState(state, file);
@@ -74,6 +82,39 @@ export function useDeployMerge(name, file = statePath()) {
   if (!state.deployMerges.includes(name)) state.deployMerges.push(name);
   writeState(state, file);
   return state;
+}
+
+const sameKey = (a, b) => a.toUpperCase() === b.toUpperCase();
+
+export const taskEnvironmentOf = (key, state) => state.taskEnvironments.find((b) => sameKey(b.key, key)) ?? null;
+
+// The test environment created for one task: `env` is its vc-deploy-dev branch. One per task and one task per
+// environment; a second one is refused, because a forgotten environment keeps using the project's scale units.
+export function bindTaskEnvironment({ key, env, url, storefront }, file = statePath(), now = new Date()) {
+  if (!/^[A-Z][A-Z0-9]*-\d+$/i.test(String(key ?? ""))) throw new Error(`not a ticket key: ${key}`);
+  if (!/^[\w.-]+$/.test(String(env ?? ""))) throw new Error(`not an environment branch name: ${env}`);
+  const state = readState(file);
+  const mine = taskEnvironmentOf(key, state);
+  if (mine && mine.env !== env) throw new Error(`${mine.key} already has its environment ${mine.env}: release it first`);
+  const owner = state.taskEnvironments.find((b) => b.env === env && !sameKey(b.key, key));
+  if (owner) throw new Error(`${env} belongs to ${owner.key}`);
+  const binding = { key: key.toUpperCase(), env, url: httpUrl(url), storefront: httpUrl(storefront), created: mine?.created ?? now.toISOString() };
+  state.taskEnvironments = [...state.taskEnvironments.filter((b) => b !== mine), binding];
+  writeState(state, file);
+  return binding;
+}
+
+// The task's environment is deleted: forgotten everywhere, so nothing suggests it again.
+export function releaseTaskEnvironment(key, file = statePath()) {
+  const state = readState(file);
+  const mine = taskEnvironmentOf(key, state);
+  if (!mine) return null;
+  state.taskEnvironments = state.taskEnvironments.filter((b) => b !== mine);
+  state.environments = state.environments.filter((e) => e !== mine.url && e !== mine.storefront);
+  state.deployEnvironments = state.deployEnvironments.filter((e) => e !== mine.env);
+  state.deployMerges = state.deployMerges.filter((e) => e !== mine.env);
+  writeState(state, file);
+  return mine;
 }
 
 // Branches no flow may push to, force or delete; `*` would match them.

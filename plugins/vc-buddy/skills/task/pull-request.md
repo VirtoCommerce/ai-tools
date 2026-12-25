@@ -212,7 +212,7 @@ ends, first what keeps it a Draft whatever CI says: a paired pull request waits 
 pull requests"), a module PR for its own review, a later part of a split task for its previous part ("Parts
 stacked on each other"). Otherwise:
 
-- all green, and nothing in phases 4–6 left open: `gh pr ready <number>` and a short message ending in its "➡️ Что
+- all green, and nothing in phases 4–6 left open: `journal.mjs pr <url>` (SKILL.md, "The journal"), `gh pr ready <number>` and a short message ending in its "➡️ Что
   дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего".
 - a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
   operator what is stuck, per phase 8.

@@ -25,7 +25,7 @@ test("clones only the skill, links it, pulls updates, and keeps an existing inst
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-review-"));
   try {
     const repo = source(dir);
-    const env = { CLAUDE_PLUGIN_DATA: join(dir, "data"), CLAUDE_CONFIG_DIR: join(dir, "claude") };
+    const env = { VC_BUDDY_DATA: join(dir, "data"), CLAUDE_CONFIG_DIR: join(dir, "claude") };
     const url = repo;
     const first = ensureReviewSkill({ env, url });
     assert.equal(first.ok, true);
@@ -54,7 +54,7 @@ test("clones only the skill, links it, pulls updates, and keeps an existing inst
 test("a source that cannot be reached and no earlier copy is a failure; an earlier copy is kept", () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-review-"));
   try {
-    const env = { CLAUDE_PLUGIN_DATA: join(dir, "data"), CLAUDE_CONFIG_DIR: join(dir, "claude") };
+    const env = { VC_BUDDY_DATA: join(dir, "data"), CLAUDE_CONFIG_DIR: join(dir, "claude") };
     const none = ensureReviewSkill({ env, url: join(dir, "missing") });
     assert.equal(none.ok, false);
     assert.equal(none.state, "clone-failed");

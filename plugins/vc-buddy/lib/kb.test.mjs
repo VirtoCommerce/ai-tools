@@ -48,7 +48,7 @@ const down = async () => ({ ok: false, status: 503, text: async () => "" });
 test("loadIndex: fetches and caches, then serves a fresh cache, then a stale one when offline", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-kb-"));
   try {
-    const env = { CLAUDE_PLUGIN_DATA: dir };
+    const env = { VC_BUDDY_DATA: dir };
     const first = await loadIndex({ env, fetchImpl: ok(JSON.stringify({ entries: E })) });
     assert.equal(first.entries.length, E.length);
     assert.ok(existsSync(indexPath(env)));
@@ -67,10 +67,10 @@ test("loadIndex: fetches and caches, then serves a fresh cache, then a stale one
 test("loadIndex: no cache and no network means not read", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-kb-"));
   try {
-    const r = await loadIndex({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: down });
+    const r = await loadIndex({ env: { VC_BUDDY_DATA: dir }, fetchImpl: down });
     assert.equal(r.entries, null);
-    writeFileSync(indexPath({ CLAUDE_PLUGIN_DATA: dir }), "not json");
-    assert.equal((await loadIndex({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: down })).entries, null);
+    writeFileSync(indexPath({ VC_BUDDY_DATA: dir }), "not json");
+    assert.equal((await loadIndex({ env: { VC_BUDDY_DATA: dir }, fetchImpl: down })).entries, null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -100,7 +100,7 @@ test("section: by heading words, up to the next heading of its level", () => {
 test("loadDoc: refuses paths, falls back to the next folder, says when nothing could be read", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-buddy-kb-"));
   try {
-    const env = { CLAUDE_PLUGIN_DATA: dir };
+    const env = { VC_BUDDY_DATA: dir };
     await assert.rejects(loadDoc("../secrets", { env, fetchImpl: ok("x") }), /not a note name/);
     const byUrl = async (url) => (url.includes("/architecture/") ? { ok: true, status: 200, text: async () => "arch" } : { ok: false, status: 404, text: async () => "" });
     assert.equal((await loadDoc("vc-frontend-architecture", { env, fetchImpl: byUrl })).text, "arch");
@@ -118,9 +118,9 @@ test("listDocs: notes with what they answer, from the roster; no template", asyn
       "### `architecture/` — 1 files", "| [`vc-frontend-architecture.md`](./architecture/vc-frontend-architecture.md) | repo anatomy |",
       "### `domain/` — 2 files", "| [`auth.md`](./domain/auth.md) | sign-in |", "| [`domain-map.md`](./domain/domain-map.md) | shape |",
     ].join("\n");
-    const r = await listDocs({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: ok(roster) });
+    const r = await listDocs({ env: { VC_BUDDY_DATA: dir }, fetchImpl: ok(roster) });
     assert.deepEqual(r.docs, { architecture: [{ name: "vc-frontend-architecture", about: "repo anatomy" }], domain: [{ name: "auth", about: "sign-in" }] });
-    assert.equal((await listDocs({ env: { CLAUDE_PLUGIN_DATA: join(dir, "x") }, fetchImpl: ok("# nothing") })).docs, null);
+    assert.equal((await listDocs({ env: { VC_BUDDY_DATA: join(dir, "x") }, fetchImpl: ok("# nothing") })).docs, null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

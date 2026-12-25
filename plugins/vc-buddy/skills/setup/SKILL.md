@@ -136,6 +136,11 @@ The module clone itself is made by the task skill (backend.md); this section cov
   prerequisites, such as a database server, go through the rules of section 2), and write the platform's folder and
   address into the task notes. It is never required: a failure here does not stop the task.
 
+- **A test environment per task, optional.** The task skill can create one through the `vc-start` plugin. Only when
+  the operator asks for it: with `vc-start:cloud` in the session's skill list, follow that skill's "Setup" (the
+  operator stores the keys in a terminal themselves, never in the chat); without it, say that tasks use a shared
+  environment. Otherwise do not mention it.
+
 ## 6. Finish
 
 When you fixed something, rerun the doctor. When `ok` is true, say "Everything is ready." When this run cloned

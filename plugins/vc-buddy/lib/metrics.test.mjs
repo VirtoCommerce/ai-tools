@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { median, metricsText, prMetrics, summarize } from "./metrics.mjs";
+import { median, metricsText, prMetrics, reworkTrend, summarize } from "./metrics.mjs";
 
 const node = (over = {}) => ({
   url: "u",
@@ -78,4 +78,9 @@ test("a pull request nobody has reviewed yet is counted as waiting, not left out
   assert.equal(s.waitingForReview, 1);
   assert.match(metricsText(s, { since: "2026-12-01", lang: "ru" }), /До первого ревью: 6 ч; ещё ждут ревью: 1, дольше всех 3 дн/);
   assert.match(metricsText(summarize([prMetrics(node())]), { since: "2026-12-01" }), /1 PR, 1 merged/);
+});
+
+test("the rework trend runs from the oldest merged task to the newest and skips unknown ones", () => {
+  const t = reworkTrend([{ rework: 10, mergedAt: "2026-02-01T00:00:00Z" }, { rework: 30, mergedAt: "2026-01-01T00:00:00Z" }, { rework: null, mergedAt: "2026-01-15T00:00:00Z" }, { rework: 5, mergedAt: null }]);
+  assert.deepEqual(t, { tasks: 2, median: 20, last: [30, 10] });
 });

@@ -2,7 +2,7 @@
 
 An independent review of your own diff before the PR opens. Reviewers read the code cold, in fresh
 agents, and a second fresh agent tries to disprove what they report. You fix what survives. The
-operator sees none of this: it is quality work, not a question to them. A genuine product ambiguity
+operator is asked nothing here, but hears how it goes (asking.md, "Saying how it goes"). A genuine product ambiguity
 found here goes to the operator in product terms, as in phase 3 of the `task` skill.
 
 Files next to this one: [lenses.md](lenses.md) (one brief per lens), [agent-brief.md](agent-brief.md)
@@ -10,6 +10,10 @@ Files next to this one: [lenses.md](lenses.md) (one brief per lens), [agent-brie
 
 Steps 1 to 8 describe a vc-frontend change. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a
 Draft pull request instead: "A `vc-module-*` change" at the end of this file.
+
+**Each round** starts with a line to the operator: the round, what the last one found and how much of it is fixed, what
+is left. It ends with a journal line (SKILL.md, "The journal"): `journal.mjs review <round> <found> <fixed> <dropped>`,
+where found is what the reviewers reported after merging duplicates and dropped is what the refuter or you rejected.
 
 ## 1. Prepare a scratch directory
 
@@ -108,7 +112,7 @@ what survives with a concrete trigger, and set the severity yourself by the scal
 ## 5. Fix
 
 - Fix every surviving `high` and `medium`.
-- Fix `low` when the fix is cheap; otherwise leave it. Nothing is shown to the operator.
+- Fix `low` when the fix is cheap; otherwise leave it.
 - Fix every surviving `ui-kit` and `consumers` finding (kit files changed), whatever its severity, by the
   backward-compatible form: add, never rename, remove, retype or change a default.
 - Fix every surviving `styles` finding, whatever its severity, by the repository's own way: the
