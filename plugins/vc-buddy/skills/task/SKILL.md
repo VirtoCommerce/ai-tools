@@ -200,15 +200,15 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
   form); the PR's Description says what passed.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
   open) once, say in one line what to look at and what to try by hand (hover the card, open the menu; for the mobile
-  look, switch the pane to the mobile size yourself with `resize_window`), and ask: does it look right? For a small visual change, show the before and after screenshots side
-  by side first. "Change this" goes back to phase 4. A staged feature does this after every stage. The last "yes"
+  look, switch the pane to the mobile size yourself with `resize_window`), and ask the closing question below. For a small visual change, show the before and after screenshots side
+  by side first. "Change this" goes back to phase 4 and is shown again. A staged feature does this after every stage. The last "yes"
   brings pull-request.md's questions 1 and 3 ("After it opens"), one at a time.
+- **The closing question** (review.md, "Before it starts"): the code review never starts without its yes.
 - Remember what was checked (designs, presets, dark, pages) in the notes for the PR description.
 
 ### 6 · Review
 
-Follow [review.md](review.md). The operator hears its result in the PR summary (phase 7). Re-showing after review
-fixes: review.md, step 4.
+Follow [review.md](review.md).
 
 ### 7 · Open the pull request
 

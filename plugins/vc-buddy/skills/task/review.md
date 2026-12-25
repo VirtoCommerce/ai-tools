@@ -5,6 +5,19 @@ storefront change (also under a module's `StorefrontApp/`), `review-pr-virto` fo
 how the code is read, how deep, and how findings are checked; this file holds what you give it and what you do with
 the result. Never review from memory instead of the skill.
 
+## Before it starts
+
+The product is settled first, so that nothing is reviewed and then redone. With the page open, and its empty, error and
+mobile states named when the change has them, ask your own open product questions, then the closing one: "Всё работает и
+выглядит так, как ты хотел? Если да, запускаю проверку кода." Buttons: yes / I want changes. A change with nothing to see
+needs no question.
+
+When they want something changed later, do it:
+
+- **while the review runs:** stop it, build the change, show it, ask the closing question again, start the review anew;
+- **after the review:** build, show, ask, commit, and review only what is new: `--base <the commit reviewed last>`
+  instead of `origin/dev`. Keep that commit in the task notes.
+
 ## What the operator hears
 
 A review skill speaks to developers. **Its output is for you: never pass it on**, not as a table, a list of findings or a
