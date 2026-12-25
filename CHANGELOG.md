@@ -16,6 +16,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **An environment per task:** one task's builds no longer land on another task's environment.
 - **Self-review looks further:** repeated code, where each amount comes from, lost focus, data meaning; for modules, values, data size, cache and extension points.
 - **Self-review evals:** 36 pieces of real pull requests with 115 defects people found.
+## `code-review`: a review as deep as the change is risky — `vc-frontend` `0.5.0` — 2026-12-25
+
+### Added
+
+- `/vc-frontend:code-review`: a script sets how far a mistake reaches (tier) and how much there is to get wrong (depth),
+  plans the reviewers, checks literal rules, translations and the plugin contract; a refuter drops findings only with proof.
+
+---
 
 ## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
 
