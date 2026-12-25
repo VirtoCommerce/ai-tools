@@ -45,7 +45,8 @@ Two questions decide it: what a user meets, and how many users or consumers meet
     extension point, so that its consumers break.
 - `medium`: one widget or one page shows wrong or missing data, loses input or blocks an action in
   normal use, even if only under fast clicks or slow responses; an accessibility break in a component
-  used across the app.
+  used across the app. Also a hand-built copy of a kit component that covers the case, by its props or slots: designs,
+  dark mode, accessibility and later kit fixes never reach the copy.
 - `low`: only after a failed request when a reload recovers; only with a misconfiguration an admin
   must enter; analytics or tracking only; only in the designer frame; polish, a convention, a test
   that cannot fail.
