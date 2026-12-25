@@ -138,7 +138,9 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    >   an administrator who skips the authorization handler? A client mistake returns a validation error.
    > - **"First" and "last".** Every `First`, `[0]` and "latest" has an order that cannot tie.
    > - **Data size.** What is loaded before paging and filtering? Name what grows with the customer's data. A new
-   >   filter on a large table has an index, also when the table belongs to another module.
+   >   filter on a large table has an index, also when the table belongs to another module. A `Contains` over a list with no
+   >   upper bound is read in batches: SQL Server takes at most 2,100 parameters in one command, and tests on SQLite or
+   >   PostgreSQL do not show it.
    > - **Cache.** What is in one entry, how many entries exist, which event drops them and how often. Cached objects
    >   are not changed after they are read.
    > - **New extension points.** Write the likely override of each new `protected virtual` member: does it get the

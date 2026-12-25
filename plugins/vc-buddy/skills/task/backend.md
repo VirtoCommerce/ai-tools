@@ -72,7 +72,8 @@ office. Never ask the operator about types, endpoints, migrations or names.
 6. **Security and performance, planned in:** a permission check on every new endpoint, query and mutation (the
    module's permission constants, not a bare `[Authorize]`); no secrets in code, settings defaults or logs; input
    validated the way the module validates the same kind of input; no query per item in a loop where a batch load
-   exists; paging on every list; caching where the platform caches the same kind of data, with its invalidation.
+   exists; a list of values that grows with the data (`ids.Contains(x.Id)`) read in batches (`Chunk`), because EF 10 sends each
+   value as its own parameter and SQL Server takes at most 2,100 in one command; paging on every list; caching where the platform caches the same kind of data, with its invalidation.
 7. **The questions before the work** ([asking.md](asking.md), "Before the work"), then the promise. A module-only
    task asks no sign-in, prototype or criteria questions, and the promise runs until the pull request.
 

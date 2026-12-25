@@ -74,7 +74,7 @@ refused (the limit is reached, no rights): one line, "Отдельную сре�
 | Name | suggest the ticket key in lower case without the dash: `VCST-1234` → `vcst1234`; the operator may change it (below). Taken and not in `task-env`: ask whether to use the existing one for this task; on a no, the same name with `b` at the end |
 | Service plan, image, frontend version | its defaults; pass no `taskCode`, the key names the work and not a build |
 | Cluster, when it lists several | the first one listed |
-| Base | an existing `vcptcore-*` branch whose `infra/environments.yml` has one `FE:` theme line and one storefront host, `front-<branch>`; the most recently changed of them. The plan refuses a file without that theme line |
+| Base | an existing `vcptcore-*` branch whose `infra/environments.yml` has one `FE:` theme line and one storefront host, `front-<branch>`: the most recently changed of those with a `DistributedLock__KeyPrefix` line, which the plan renames (without it the search index may never be built). None has one: the most recently changed, and new-environment.md, step 1, before it is filled. The plan refuses a file without that theme line |
 | `modulesFrom` | the shared environment this task would otherwise use; when the plan refuses its modules, plan once more without it |
 
 **Two short questions, in two places.** In the task, right after reading it (SKILL.md phase 2), once its size is clear, not saved for

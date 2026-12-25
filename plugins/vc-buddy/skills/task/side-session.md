@@ -28,8 +28,8 @@ The brief:
   in it: products, prices, a signed-in buyer); the shared environment it would otherwise use; the clone's path;
 - it reads nothing in the task's worktree and changes nothing there;
 - it asks the operator its one question itself: the yes to a paid environment is given where it is created;
-- done means: the environment is bound to the task (`state.mjs task-env-use`), `store-check.mjs` says `ok`, and the operator has
-  the links there.
+- done means: the environment is bound to the task (`state.mjs task-env-use`), `env-fill.mjs` ended with
+  `ok: true`, and the operator has the links and the logins file there.
 
 The result: `state.mjs task-env <KEY>` prints it and `store-check.mjs <platform url>` says `ok`. Then `.env.local` gets its platform
 address at the next pause in the work, never in the middle of a check, and `Env:` goes into the notes. Until then the dev

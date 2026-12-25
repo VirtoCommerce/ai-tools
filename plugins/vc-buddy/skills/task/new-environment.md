@@ -18,13 +18,26 @@ hundred products with pictures and prices. With it steps 2 to 6, 8 and 10 are no
 that nobody has filled: `<url>/api/platform/sampledata/state` answers `"Undefined"` (no sign-in needed) and
 `store-check.mjs` says `no-store`. It is imported once and never over data somebody uses.
 
-1. Step 1 below first, of its lines only the lock prefix: without it the search index may never be built.
-2. One message to the operator: "Открой <url> и войди: <the platform's documented first account>. Сразу придумай свой пароль, мне его
-   не присылай. Когда предложат демо-данные, выбери B2B Sample Store, и скажи мне." The offer comes once, at the first sign-in.
-3. Look at the state address until it answers `"Completed"`. An error, or no end after 20 minutes: say so, and go the
-   long way below for what is missing.
-4. The person builds the index (step 8, "The catalog has products, the index none") when the storefront lists no products.
-5. Check (step 7), and that products show prices. Then a buyer (step 11).
+The yes to creating the environment covers all of this; for an environment that was there already, one question first:
+"Наполнить <name> демо-магазином и завести входы для админа и покупателя?" Then, when `<url>/health` and `<storefront>` answer:
+
+```
+node "<plugin folder>/bin/env-fill.mjs" <url> <storefront>
+```
+
+A minute or two on a fast platform, so give it a long timeout. It sets a password of its own for the admin, imports the demo store, replaces the demo
+buyers' known passwords, writes the storefront's address into the store, builds the search index and checks the result. It refuses
+an environment somebody has already signed in to or filled, and changes nothing there.
+
+- **`ok: true`:** hand it over ("The logins" below).
+- **`reason` or `ok: false`:** run it once more, it goes on from where it stopped. The same again: "somebody has already set an admin
+  password" or "already has a store" is not a new environment, so the long way below for what is missing; `indexErrors` with "already in
+  progress" is step 9; `storefrontAnswers: false` is a storefront still being deployed: look again in ten minutes.
+
+**The logins.** `credentials` is a file on the operator's computer with the two addresses, logins and passwords. Never open it, never
+put its content into the chat, a ticket, a pull request or the notes: give its path, and open it for them when the app has a tool that
+shows a file on this computer. "Среда готова: витрина <storefront>, админка <url>. Логины и пароли админа и покупателя в файле <path>, он только на твоём
+компьютере." Whoever else needs in gets an account of their own from the operator.
 
 Everything else in this file is the long way: the demo store was refused or failed, the environment is partly filled, or
 the task needs particular products. Those are added on top of the demo store with steps 2, 4 and 8.
@@ -45,7 +58,7 @@ was named: a new question. Say what is ready now and what comes next at each sto
 
 For every step a person does, give the address and the values from this file, one line each, then wait for
 "done". The addresses here are checked against the modules' code; a screen name taken from a tool's message is not,
-so say where it came from. The agent never types a password and never creates an account.
+so say where it came from. The agent never types a password and never creates an account; the script above makes the first two by itself.
 
 Configuration changes go by pull request, the same way as a deployment (deploy.md, steps 2 to 4: the plugin's
 clone of vc-deploy-dev, a `<KEY>-<env>-deployment` branch, the operator's yes, merged by the operator
@@ -84,7 +97,7 @@ claude mcp add --transport http --scope local vc-admin-<name> <url>/admin/mcp
 A server added during a session cannot be signed in to from it. Write the task notes, then ask the operator to
 restart Claude (or open a new session in the same folder; intake.md resumes the task there), type `/mcp`, choose
 `vc-admin-<name>`, sign in with an admin account of this environment, and say when done. An environment nobody signed in to yet: they
-first open `<url>`, sign in with the platform's documented first account and set their own password; the demo
+first open `<url>`, sign in (with the logins file, or with the platform's documented first account, setting their own password); the demo
 data they are offered there is the first choice above. The password is theirs: never ask for it, and one sent in the chat is not used. No admin account: "Ask
 the team".
 

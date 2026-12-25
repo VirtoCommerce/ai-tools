@@ -101,7 +101,8 @@ Ask the team for these before the first task:
 - Open environment files other than `.env.local` and `.env.example`: the guard denies reads, edits and searches that
   name one by path or glob.
 - Write what looks like a secret into a commit or pull request text.
-- Type a password, token or sign-in code. The operator does those parts.
+- Type a password, token or sign-in code. The operator does those parts. The one exception is a new, empty test environment: a
+  script gives its admin and buyer random passwords and keeps them in a file on the operator's computer, never in the chat.
 - Work around a missing access, permission or platform-core change: a fork, mock data, a copied component or a skipped
   check. It asks, and gives a message for the developers.
 - Mark the pull request as made by an operator or add text outside the repository's template.
@@ -128,7 +129,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 |---|---|
 | `bin/review.mjs`, `lib/review.mjs` | A review round on a pull request: lists its open threads, answers in a thread and resolves it once fixed, and asks the people whose threads were answered (and who asked for changes) for a new look |
 | `skills/task/deploy.md`, `bin/deploy.mjs`, `lib/deploy.mjs` | Putting the PR builds on a test environment: `plan` picks the task's builds (the top of each stack, its module PRs) and says whether it is time, suggesting the last environment the operator chose while they pick; `prepare` writes a `<KEY>-<env>-deployment` PR into the environment's vc-deploy-dev branch, raising the environment's modules to what the storefront needs; `plan` also says when the FE part's types lag a module PR's schema; `packages` lists a module's release in the storefront's backend-packages.json once it is out; checked after the merge; never merged by the agent |
-| `skills/task/new-environment.md` | The one-time setup of a new environment: what the agent does through the platform's admin MCP tools, what a person does in the back office, and what goes into the environment's configuration by pull request |
+| `skills/task/new-environment.md` | The one-time setup of a new environment: what the agent does through the platform's admin MCP tools, what a person does in the back office when the demo store is not enough, and what goes into the environment's configuration by pull request |
 | `skills/task/task-status.md`, `bin/task-status.mjs`, `lib/task-status.mjs` | Where a task stands, as a few chat lines: whose move it is; each open pull request named by what it changes (FE, BE with its module, tests) with a lamp, its status, its checks and comments as numbers and what it needs in plain words; merged ones in one line; the test environments; what the agent does itself (fixing checks, answering comments, sending a ready draft for review) and the suggestions that are the operator's to decide |
 | `skills/task/digest.md`, `bin/digest.mjs` | All the operator's tasks at a glance: each by its full name with its Jira status and a few lines of facts, no next step |
 | `skills/factory/SKILL.md`, `bin/metrics.mjs`, `lib/metrics.mjs`, `bin/lessons.mjs` | For leads: the factory's numbers for the pull requests labelled `ai-factory` (ticket to PR, wait for the first review, PR to merge, review rounds, how often CI fails and which checks, how much code was redone after the first review), and recurring review remarks turned into rule changes proposed as a Draft pull request |
@@ -143,6 +144,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/review.md` | The self-review: which skill reviews, what it is given, what happens with the result |
 | `skills/environment/SKILL.md` | A test environment asked for on its own: create, set up, fill, hand over |
 | `bin/demo-data.mjs`, `lib/demo-data.mjs` | Demo products with pictures and prices, or prices alone, read from another test storefront for the catalog tools |
+| `bin/env-fill.mjs`, `lib/env-fill.mjs` | Fills a new, empty environment: the platform's demo store, an admin and a buyer with random passwords saved in the plugin's data folder, the store's address, the search index, a check |
 | `hooks/file-hook.mjs` | Sends those files with `save_products` and `upload_product_image`, so the agent never retypes them; no other file, no other server |
 | `lib/gates.mjs`, `hooks/merge-request.mjs` | What hooks hold in the flow: the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, the operator is asked to merge only deployments. Each stop is a `blocked` event in the journal |
 | `lib/code-review.mjs` | Where the `code-review` skill's script is, for the guard |

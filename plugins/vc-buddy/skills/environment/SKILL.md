@@ -28,13 +28,13 @@ through it with [environment-keys.md](../setup/environment-keys.md); anything el
 
 ## 3. Set it up and fill it
 
-[new-environment.md](../task/new-environment.md): the platform's demo store first, the rest only for what it does not give.
+[new-environment.md](../task/new-environment.md): `env-fill.mjs` with the platform's demo store first, the rest only for what it does not give.
 Whoever asks for an environment on its own wants to use it, so
 products, prices and a buyer are part of the job here.
 
 ## 4. Hand it over
 
-Open the storefront in the browser pane on a category with products, then, short: the storefront and the admin links,
+Open the storefront in the browser pane on a category with products, then, short: the storefront and the admin links, where the file with the logins is,
 what is inside (how many products, in which categories, which currency), what is not there, and that it uses the
 project's paid capacity until deleted. Ask whether to use it in the next tasks too; only on a yes
 `node "<plugin folder>/bin/state.mjs" env-use <url>`.
