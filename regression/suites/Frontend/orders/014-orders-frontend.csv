@@ -25,13 +25,13 @@ CHK-012,Order - Pickup Details Display,Orders > Detail > Pickup,High,BL-ORD-001,
 [STATE] No delivery shipping address section shown for pickup order","[API] GET /account/orders/{orderId} returns fulfillmentType = pickup
 [CONSOLE] No rendering errors for pickup order type",Pickup location details missing; delivery address shown instead of pickup info,none,VCST-4499,Draft
 CHK-013,Order - Delivery Details Display,Orders > Detail > Delivery,High,BL-ORD-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-@td(SHIPPED_ORDER.number) env var set; user logged in as {{USER_EMAIL}}","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, shipped_order=@td(SHIPPED_ORDER.number)","[NAV] Navigate to {{FRONT_URL}}/account/orders
-[ACT] Locate the order identified by @td(SHIPPED_ORDER.number) and click to view detail
+@td(SHIPPED_ORDER.number) env var set; user logged in as {{USER_EMAIL}}","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, shipped_order=@td(SHIPPED_ORDER.number)","[NOTE] order @td(SHIPPED_ORDER.number) is opened by its id because the list search may not find it
+[NAV] {{FRONT_URL}}/account/orders/@td(SHIPPED_ORDER.id)
 [WAIT] Wait for the order detail page to load
-[COND: order has tracking] Verify tracking number shown
-[COND: order has tracking] Verify tracking link is a clickable anchor","[DOM] Shipping address rendered correctly
-[DOM] Carrier name shown if shipment populated","[API] GET /account/orders/{orderId} returns shipmentDetails with carrier and tracking
-[CONSOLE] No errors rendering tracking info",Shipping address not shown; tracking link absent when tracking number is populated,none,"VCST-4499; Dropped 2 tracking assertions — the storefront renders no tracking number/link at all (order-details.vue, verified 2026-07-25); they were hedged 'if present' and so unfalsifiable. Shipping-address + carrier assertions retained.",Draft
+[API] read order { shipments { shipmentMethodCode shipmentMethodOption deliveryAddress { line1 city postalCode countryName } } } for the same order (API_SHIPMENT)","[REL] Shipping address on the page equals API_SHIPMENT.deliveryAddress (street, city, ZIP, country) {OBSERVED}
+[REL] Delivery method shown names the shipment method and option of API_SHIPMENT {OBSERVED}
+[DOM] no tracking number or tracking link is rendered, and no empty tracking label or broken link {OBSERVED}","[API] order query returns errors[] empty
+[CONSOLE] No errors on the order detail page",Shipping address missing or different from the order; delivery method missing; an empty tracking row or broken link,none,"VCST-4499; Dropped 2 tracking assertions — the storefront renders no tracking number/link at all (order-details.vue, verified 2026-07-25); they were hedged 'if present' and so unfalsifiable. Shipping-address + carrier assertions retained. | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Storefront order detail shows status, method and address but never a tracking number (KB-1205B62A); the tracking steps are removed. Catches: wrong or missing shipping address or delivery method on the order detail. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 CHK-022,Order Status - New,Orders > Status,Critical,BL-ORD-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in, order just placed through storefront","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Complete checkout and place order via storefront
@@ -53,18 +53,15 @@ Order in New status exists (place via CHK-022 or use fresh New order); admin acc
 [COND: timeline present] Order history shows New → Processing transition","[API] GET /account/orders/{orderId} returns status = Processing after admin update
 [ADMIN] Admin order detail confirms status = Processing
 [CONSOLE] No JS errors on status refresh in storefront",Storefront still shows 'New' after admin sets Processing; admin save throws error,Revert order to New via admin if needed for other tests,Coverage Gap Analysis,Draft
-CHK-024,Order Status - Shipped with Tracking Number,Orders > Status,High,BL-ORD-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Order in New or Processing status exists (fresh order or @td(PROCESSING_ORDER.number) env var); admin access available","url={{FRONT_URL}}, admin={{ADMIN_URL}}, admin_user={{ADMIN_EMAIL}}, admin_pass={{ADMIN_PASSWORD}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, tracking_number=@td(SAMPLE_TRACKING_NUMBER.value)","[NAV] Navigate to {{ADMIN_URL}}/orders and find a Processing or New order; note order number
-[ACT] Update order status to 'Shipped' in admin
-[ACT] Enter @td(SAMPLE_TRACKING_NUMBER.value) (any non-empty alphanumeric string) as tracking number; enter carrier name
-[WAIT] Wait for admin save to confirm with no error
-[NAV] Navigate to {{FRONT_URL}}/account/orders in storefront
-[ACT] Open the same order detail","[DOM] Status = 'Shipped' on order detail
-[DOM] Tracking number matches value entered in admin
-[DOM] Carrier name visible
-[DOM] Tracking number rendered as anchor (href present)","[API] GET /account/orders/{orderId} returns status = Shipped with shipmentDetails.trackingNumber populated
-[ADMIN] Shipment details saved correctly in admin
-[CONSOLE] No errors rendering tracking section",Tracking number not shown in storefront after admin update; tracking displayed as plain text not a link,none — intentional test action; leave order in Shipped state,"Coverage Gap Analysis; PARKED — storefront has no shipment-tracking UI: order-details.vue renders no tracking number/link and locales/en.json has no tracking string, while trackingNumber+trackingUrl DO exist in the xAPI schema (verified 2026-07-25 vs vc-frontend@dev). Kept as the acceptance test for a future ""surface tracking on order detail"" story. Left at Draft deliberately (Draft is not regression-eligible) — do NOT promote or run until that story ships.",Draft
+CHK-024,Order Status - Shipped State Reflected on Order Detail and List,Orders > Status,High,BL-ORD-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+An AGENT-TEST order of {{USER_EMAIL}} in New or Processing exists (create it in the case; never a shared fixture).
+Set up: the buyer's order is moved to status Shipped with a shipment in status Sent through PUT {{BACK_URL}}/api/order/customerOrders (the Admin SPA status picker offers no Shipped, KB-1205B62A).","url={{FRONT_URL}}, admin={{ADMIN_EMAIL}} / {{ADMIN_PASSWORD}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/account/orders; record the order's status (STATUS_BEFORE)
+[SETUP] move the order to Shipped with a Sent shipment via REST; record the delivery method and address (API_ORDER)
+[NAV] reload {{FRONT_URL}}/account/orders
+[ACT] open the same order detail","[STATE] Status on the order detail is 'Shipped' and differs from STATUS_BEFORE {OBSERVED}
+[STATE] the list row of the same order also shows 'Shipped' {OBSERVED}
+[REL] delivery method and shipping address on the detail equal API_ORDER {OBSERVED}","[API] order query returns status = Shipped
+[CONSOLE] No errors on the order pages",status still shows the previous value in list or detail; method or address differ from the order,none - leave the AGENT-TEST order in Shipped state,"Coverage Gap Analysis | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Retargeted from tracking (not surfaced by the storefront, KB-1205B62A) to the shipment-driven Shipped state. Catches: a Shipped order whose status, method or address is not reflected on the storefront. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 CHK-025,Order Status - Completed,Orders > Status,High,BL-ORD-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 @td(COMPLETED_ORDER.number) env var set OR admin access available to promote a Shipped order to Completed; user logged in as {{USER_EMAIL}}","url={{FRONT_URL}}, admin={{ADMIN_URL}}, admin_user={{ADMIN_EMAIL}}, admin_pass={{ADMIN_PASSWORD}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, completed_order=@td(COMPLETED_ORDER.number)","[NAV] If @td(COMPLETED_ORDER.number) is set: navigate directly to that order detail. Otherwise: navigate to {{ADMIN_URL}}/orders, find a Shipped order, update to Completed and save
 [NAV] Navigate to {{FRONT_URL}}/account/orders in storefront
@@ -208,24 +205,17 @@ Buyer logged in as {{USER_EMAIL}}; able to complete checkout and place a new ord
 [DOM] order detail page shows all items, quantities, shipping, and payment summary
 [DOM] order number on detail matches confirmation page
 [STATE] all order details complete (items, quantities, prices, shipping address)",[API] GET orders list includes new order with status New; [CONSOLE] no errors loading order history after placement,newly placed order absent from /account/orders list; status shows incorrect value (e.g. Processing before admin action); order date missing or incorrect; order detail missing line items,none — order is read-only after placement,Coverage Gap Analysis,Draft
-ORD-005,Order Status - Admin Ships Order With Tracking,Orders > Status,High,BL-ORD-003,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Order exists in 'New' status placed by {{USER_EMAIL}}; admin credentials {{ADMIN_EMAIL}} / {{ADMIN_PASSWORD}} available; admin can access {{ADMIN_URL}}",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};admin_url={{ADMIN_URL}};admin_email={{ADMIN_EMAIL}};admin_password={{ADMIN_PASSWORD}};sample_tracking_number=@td(SAMPLE_TRACKING_NUMBER.value),"[ADMIN] Log in to Admin SPA at {{ADMIN_URL}}
-[NAV] navigate to Orders
-[ACT] find the target New status order placed by {{USER_EMAIL}}
-[ACT] update order status to 'Shipped'
-[ACT] enter @td(SAMPLE_TRACKING_NUMBER.value) (or any non-empty alphanumeric string) in tracking field
-[ACT] save changes
-[WAIT] Wait for the resulting view to settle
-[ASSERT] verify admin save succeeded with no error messages
-[NAV] return to storefront at {{FRONT_URL}} and log in as {{USER_EMAIL}}
-[NAV] navigate to /account/orders
-[ASSERT] find order in list showing 'Shipped' status
+ORD-005,Order Status - Order Shipped in Back Office Shows Shipped to the Buyer,Orders > Status,High,BL-ORD-003,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
+An AGENT-TEST order in status New placed by {{USER_EMAIL}} (create it in the case); admin credentials {{ADMIN_EMAIL}} / {{ADMIN_PASSWORD}} available.
+Set up: the buyer's order is moved to status Shipped with a shipment in status Sent through PUT {{BACK_URL}}/api/order/customerOrders (the Admin SPA status picker offers no Shipped, KB-1205B62A).",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};admin_email={{ADMIN_EMAIL}};admin_password={{ADMIN_PASSWORD}};sample_tracking_number=@td(SAMPLE_TRACKING_NUMBER.value),"[NAV] {{FRONT_URL}}/account/orders; confirm the order shows 'New'
+[SETUP] via PUT {{BACK_URL}}/api/order/customerOrders set status 'Shipped', shipment status 'Sent' and trackingNumber @td(SAMPLE_TRACKING_NUMBER.value)
+[ASSERT] GET the order: status = Shipped, shipment trackingNumber stored
+[NAV] reload {{FRONT_URL}}/account/orders
 [ACT] click order to view detail
-[WAIT] Wait for the order detail page to load","[ADMIN] admin save completes without error
-[STATE] order status = 'Shipped' in storefront list and detail after admin update
-[DOM] tracking number displayed on order detail matches @td(SAMPLE_TRACKING_NUMBER.value) value entered in admin
-[DOM] tracking number rendered as clickable anchor link
-[COND: timeline present] status history shows New → Shipped transition",[ADMIN] verify admin Orders list shows Shipped status; [API] GET order detail returns status=Shipped and tracking_number field; [CONSOLE] no errors on storefront order detail after admin update,admin save fails silently; storefront still shows 'New' after admin ships; tracking number absent; tracking displayed as plain text not a link,none — status update is intentional test action,"Coverage Gap Analysis; PARKED — storefront has no shipment-tracking UI: order-details.vue renders no tracking number/link and locales/en.json has no tracking string, while trackingNumber+trackingUrl DO exist in the xAPI schema (verified 2026-07-25 vs vc-frontend@dev). Kept as the acceptance test for a future ""surface tracking on order detail"" story. Left at Draft deliberately (Draft is not regression-eligible) — do NOT promote or run until that story ships.; NOTE: the [ADMIN] half (admin can save a shipment + tracking number) is valid and belongs in a Backend/orders suite (017-019), not this Frontend suite — split it out when the story lands.",Draft
+[WAIT] Wait for the order detail page to load","[API] the saved order has status 'Shipped' and the tracking number {OBSERVED}
+[STATE] order status = 'Shipped' in the storefront list and on the detail after the update, not 'New' {OBSERVED}
+[DOM] no tracking number or link is rendered on the detail, and no broken tracking row {OBSERVED}","[API] order detail returns status=Shipped
+[CONSOLE] no errors on storefront order detail",the save fails; storefront still shows 'New' after shipping,none - status update is intentional test action,"Coverage Gap Analysis | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Tracking number/link assertions removed (not surfaced by the storefront, KB-1205B62A); status is set through REST because the Admin SPA picker has no Shipped. Catches: an order shipped in the back office still showing as not shipped to the buyer. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-006,Order Status Filter - Filter by Processing,Orders > Status,High,BL-ORD-003,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 @td(SHIPPED_ORDER.number) env var set; buyer logged in as {{USER_EMAIL}}; account has orders in at least 2 different statuses including Shipped",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};processing_order=@td(PROCESSING_ORDER.number),"[NAV] Navigate to /account/orders
 [ASSERT] verify status filter dropdown or control visible
@@ -267,22 +257,29 @@ ORD-008,Reorder into Cart with Items from Same Org - Merge Behavior Verified,Ord
 [STATE] Product Y still present with qty 1 unchanged
 [STATE] total line count = number of distinct SKUs only",[API] cart query after reorder returns distinct line items per SKU; [CONSOLE] no merge errors; [NETWORK] no 4xx on cart update; [API] mutation response errors[] is empty,Product X duplicated as two rows; Product Y quantity altered by reorder; pre-existing cart items lost,clear cart after test,Coverage Gap Analysis,Draft
 ORD-009,Return Request - Submit with Reason,Orders > Returns,High,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-@td(COMPLETED_ORDER.number) env var set; buyer logged in as {{USER_EMAIL}}; return/RMA feature enabled (RETURNS_FEATURE_ENABLED=true)",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};completed_order=@td(COMPLETED_ORDER.number),"[NAV] Navigate to /account/orders
-[ACT] locate order @td(COMPLETED_ORDER.number) and click to open detail
-[WAIT] Wait for the order detail page to load
-[COND: returns feature enabled] verify 'Return' or 'Request Return' button visible on order detail
-[COND: returns feature enabled] [ACT] click 'Return'
-[WAIT] wait for return form or modal
-[ASSERT] verify return form lists order line items with selection mechanism
-[ACT] select all items
-[ACT] select or enter return reason
-[ACT] submit return request
-[WAIT] wait for confirmation","[COND: returns feature enabled] 'Return' button present on completed order detail
-[DOM] return form lists all line items
-[DOM] return reason field present and required
-[STATE] confirmation shown after submission
-[STATE] return request status visible on order detail
-[STATE] confirmation message shown",[API] return mutation response errors[] is empty; [CONSOLE] no JS errors on return form submission; [NETWORK] 2xx on return endpoint,'Return' button absent when feature is enabled; return form missing line items; no confirmation shown after submission,none — return request is intentional test action,ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis),Draft
+Return module enabled for the store. The case creates its own AGENT-TEST order with at least 2 lines, sets it Completed and its shipment delivered today with items (REST), so that lines are returnable.",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};admin={{ADMIN_EMAIL}} / {{ADMIN_PASSWORD}};order=create-on-fly,"[SETUP] create and deliver the order
+[NAV] Navigate to /account/orders
+[ACT] open the order detail
+[ACT] click 'Request return'
+[WAIT] the return wizard loads
+[ASSERT] the wizard lists the order's lines with a selection control
+[ACT] select all eligible lines
+[ACT] click 'Continue'
+[WAIT] the reason step opens
+[ASSERT] 'Submit return' is disabled until every selected line has a reason and any required comment
+[ACT] pick a reason for every selected line (or use 'Apply one reason to all')
+[WAIT] comment fields required by the chosen reasons are marked
+[ACT] fill the comment where it is marked required (some reasons require one)
+[WAIT] 'Submit return' becomes enabled
+[ACT] click 'Submit return'
+[WAIT] the return page opens; record its number (RET)
+[NAV] /account/returns","[DOM] 'Request return' present on the delivered order detail {OBSERVED}
+[REL] wizard lines equal the order's returnable lines {OBSERVED}
+[STATE] 'Submit return' disabled while a selected line lacks a reason or a required comment, enabled after {OBSERVED}
+[STATE] /account/returns/{id} shows RET with status 'Requested' and the returned lines and quantities {OBSERVED}
+[REL] /account/returns lists RET with status 'Requested' {OBSERVED}","[API] return mutation response errors[] is empty
+[CONSOLE] no JS errors on return submission
+[NETWORK] no 4xx/5xx on /graphql",'Request return' absent on a delivered order; submit allowed without a reason; return missing from /account/returns or with wrong lines,cancel the return and leave the AGENT-TEST order for teardown,"ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Return status lives on /account/returns/{id}, not on the order detail (KB-67D0AB31). The case creates its own delivered order so returnable quantity is not used up by other runs. Catches: a submitted return not visible to the buyer in Returns. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-010,Return Request - Partial Return,Orders > Returns,High,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 @td(COMPLETED_ORDER.number) env var set (order must have 2+ line items); buyer logged in as {{USER_EMAIL}}; return/RMA feature enabled",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};completed_order=@td(COMPLETED_ORDER.number),"[NAV] Navigate to /account/orders
 [ACT] locate order @td(COMPLETED_ORDER.number) with 2+ line items and click detail
@@ -492,33 +489,38 @@ Buyer logged in as {{USER_EMAIL}}; account has 5+ orders; at least one filter (s
 [DOM] search field clear (X) button functional
 [STATE] no residual filter or search state after clearing
 [DOM] filter indicators removed after clear",[API] unfiltered orders query returns full result set after clear; [CONSOLE] no errors on filter clear interaction; [NETWORK] 2xx on reset request,clear/reset button absent when filters are active; clearing does not restore full list; residual filter state persists after clear; order count incorrect after reset,none,"Coverage Gap Analysis — GAP-F01; Re-scoped filter from 'Shipped' to 'Processing' — verified 2026-07-25 vs vc-frontend@dev: ""Shipped"" is absent from $cfg.orders_statuses (New/Processing/Pending/Cancelled/Completed/Payment required/Ready for pickup), so it is not a stylable or filterable storefront status (order-status.vue)",Draft
-ORD-023,Order List - Sort by Status Column,Orders > Filtering,Medium,BL-ORD-003,ECL-3.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Buyer logged in as {{USER_EMAIL}}; account has orders in at least 3 different statuses",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
-[ASSERT] verify status column header is clickable for sorting (if supported)
-[ACT] click status column header to sort
-[WAIT] wait for list to re-sort
-[ASSERT] verify orders grouped by status (alphabetical or logical order)
-[ACT] click again to reverse sort
-[WAIT] wait for re-sort","[STATE] orders grouped or sorted by status value after clicking status header
-[STATE] reverse click reverses the grouping
-[DOM] sort indicator on status column reflects direction
-[STATE] total order count unchanged after sort
-[DOM] no page error or blank state after status sort
-[STATE] no orders lost or duplicated during sort",[API] orders query with sort=status returns grouped results; [CONSOLE] no JS errors on status sort; [NETWORK] 2xx on sorted request,status column not sortable; clicking header causes page error; orders duplicated or missing after sort,none,Coverage Gap Analysis — GAP-F01,Draft
-ORD-024,Order List - Empty State When No Orders Match Filter,Orders > Filtering,Medium,BL-ORD-003,ECL-3.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Buyer logged in as {{USER_EMAIL}}; account has orders but none in 'Cancelled' status (or another uncommon status)",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
-[ACT] apply status filter for a status with zero matching orders (e.g. 'Cancelled')
-[WAIT] wait for filtered results
-[ASSERT] verify empty state message displayed (e.g. 'No orders found' or 'No results')
-[ASSERT] verify empty state is not a blank page but has meaningful text
-[ASSERT] verify clear filter option is accessible from empty state
-[ACT] clear the filter
-[WAIT] wait for full list","[DOM] empty state message displayed when filter yields zero results
-[DOM] message text is user-friendly (not a technical error)
-[DOM] clear filter or reset option accessible from empty state
-[STATE] clearing filter from empty state restores full list
-[DOM] no blank white page or missing content area
-[STATE] all orders restored",[API] filtered orders query returns empty result set with 200 status; [CONSOLE] no JS errors on empty filter results; [NETWORK] no 4xx/5xx on empty result query,blank page shown instead of empty state message; no way to clear filter from empty state; clearing filter does not restore orders; error message shown instead of friendly empty state,none,Coverage Gap Analysis — GAP-F01,Draft
+ORD-023,Order List - Header Sort by Order Number; Status Is Not a Sortable Column,Orders > Filtering,Medium,BL-ORD-003,ECL-3.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Buyer has at least 3 orders.",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] /account/orders
+[ASSERT] record which column headers are sortable (SORTABLE) and where each row's status is shown
+[ACT] click the 'Order' header
+[WAIT] list re-sorted
+[KEY] record the order numbers in row order (ASC)
+[ACT] click the 'Order' header again
+[WAIT] list re-sorted
+[KEY] record the order numbers in row order (DESC)","[DOM] sortable headers are exactly Order, Date and Total; there is no status column or status sort control {SPEC} (VCST-7322)
+[DOM] each row shows its status under the date in the Date cell {OBSERVED}
+[REL] ASC is in ascending and DESC in descending order number order {SPEC} (VCST-7322)
+[REL] both sorts report the same total order count, with no duplicate row on a page {OBSERVED}
+[DOM] a sort indicator shows the current direction {OBSERVED}","[API] orders query sends a sort argument on the Order header click; errors[] empty
+[CONSOLE] no JS errors on sort
+[NETWORK] 2xx on sorted request",order numbers not reordered; rows lost or duplicated; a status sort offered but not working,none,"Coverage Gap Analysis — GAP-F01 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Theme 2.66 Orders area has no status column (VCST-7322 AC-2: header sort Order / Date / Total). Catches: header sort by order number not reordering, or losing rows. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
+ORD-024,Order List - Status Chips Offer Only Present Statuses; Zero-Match Search Shows Empty State With Reset,Orders > Filtering,Medium,BL-ORD-003,ECL-3.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Buyer has orders in at least 2 statuses (check on the page; create AGENT-TEST orders if not).",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] /account/orders
+[ASSERT] record every status chip label and count (CHIPS) and the total order count (TOTAL)
+[ACT] click each chip in turn, then clear it
+[WAIT] the list refreshes after each click
+[KEY] record the number of orders listed per chip
+[ACT] type a term that matches no order (random-data) in the search box
+[ACT] press Enter
+[WAIT] result area updated
+[ACT] click 'Reset search'
+[WAIT] the full list is shown","[COUNT] no chip has a count of 0 {SPEC} (VCST-7362)
+[REL] for every chip, the number of orders listed when it alone is selected equals its count {SPEC} (VCST-7362)
+[MATH] sum(chip counts) = TOTAL {OBSERVED}
+[DOM] the zero-match search shows 'You haven't ordered ""<term>"" yet' with 'Reset search' and 'Find it in the catalog' {SPEC} (VCST-7322)
+[STATE] after 'Reset search' the full list returns with TOTAL orders {SPEC} (VCST-7322)","[API] the status facet counts from the orders response equal the chip counts; errors[] empty
+[CONSOLE] no JS errors
+[NETWORK] no 4xx/5xx",a chip with count 0; chip count differs from listed rows; blank page or spinner instead of the empty state; reset does not restore the list,none,"Coverage Gap Analysis — GAP-F01 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Status filtering moved to chips that list only statuses present in the current result (VCST-7362 AC-1), so a zero-match status cannot be picked; the empty state for zero matches is reached by search (ORD-025). Catches: a chip for a status with no orders, a count that differs from the rows it yields, or no way back from a zero-match search. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-025,Order List - Search with No Results Shows Empty State,Orders > Filtering,Medium,BL-ORD-003,ECL-3.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; account has orders",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] enter a nonexistent order number in search field (e.g. 'XXXXINVALID99999')
@@ -608,7 +610,7 @@ ORD-030,Order Detail - Shipment Tracking Link Display,Orders > Detail,High,"BL-O
 [DOM] carrier name displayed
 [DOM] shipment status label visible
 [NAV] tracking link opens carrier URL in new tab (target=_blank)
-[DOM] tracking section absent or hidden for orders without tracking",[API] GET order detail returns shipment with trackingNumber and trackingUrl; [CONSOLE] no errors loading tracking section; [NETWORK] tracking URL returns valid response (no 404),tracking section absent on shipped order; tracking number displayed as plain text (not clickable); carrier name missing; clicking tracking link returns 404,none,"Coverage Gap Analysis — GAP-F03; PARKED — storefront has no shipment-tracking UI: order-details.vue renders no tracking number/link and locales/en.json has no tracking string, while trackingNumber+trackingUrl DO exist in the xAPI schema (verified 2026-07-25 vs vc-frontend@dev). Kept as the acceptance test for a future ""surface tracking on order detail"" story. Left at Draft deliberately (Draft is not regression-eligible) — do NOT promote or run until that story ships.",Draft
+[DOM] tracking section absent or hidden for orders without tracking",[API] GET order detail returns shipment with trackingNumber and trackingUrl; [CONSOLE] no errors loading tracking section; [NETWORK] tracking URL returns valid response (no 404),tracking section absent on shipped order; tracking number displayed as plain text (not clickable); carrier name missing; clicking tracking link returns 404,none,"Coverage Gap Analysis — GAP-F03; PARKED — storefront has no shipment-tracking UI: order-details.vue renders no tracking number/link and locales/en.json has no tracking string, while trackingNumber+trackingUrl DO exist in the xAPI schema (verified 2026-07-25 vs vc-frontend@dev). Kept as the acceptance test for a future ""surface tracking on order detail"" story. Left at Draft deliberately (Draft is not regression-eligible) — do NOT promote or run until that story ships. | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} PARKED (Manual): the storefront has no shipment-tracking UI (KB-1205B62A), so the whole case (tracking link) has no feature to test. The shipped-state checks it would reduce to are covered by CHK-013, CHK-024 and ORD-005. Re-open when a story surfaces tracking. Catches: tracking link absent or broken once that story ships.",Manual
 ORD-031,Order Detail - Payment Method Display,Orders > Detail,High,BL-ORD-001,ECL-1.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; order exists with a payment that has been authorized/captured",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on an order to open detail

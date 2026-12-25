@@ -40,7 +40,7 @@
 [NETWORK] no API call required for copy (client-side clipboard operation)","No notification appears after click, notification text incorrect, console clipboard permission error, spinner visible >3s after click","none","VCST-4590","Automated"
 "CPN-005","Copied Coupon Code — Apply to Cart via Coupons Sidebar Yields Correct Discount (E2E)","Coupons & Promotions > End-to-End Flow","Critical","BL-PRICE-001, BL-CART-003","ECL-1.3, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User is authenticated. Cart has at least one item ({{TEST_SKU}}). Coupon '@td(COUPON_10PCT.code)' (promotion: '@td(COUPON_10PCT.promo_name)', 10% off) is active, eligible for the cart contents, and appears in the user's pre-listed available coupons sidebar. Coupon endDate is within the regression window. Theme 2.48.0-pr-2269-cd06 or later deployed.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, coupon_code=@td(COUPON_10PCT.code), test_sku={{TEST_SKU}}","[NAV] {{FRONT_URL}}/account/coupons
+User is authenticated. Cart has at least one item ({{TEST_SKU}}). Coupon '@td(COUPON_10PCT.code)' (promotion: '@td(COUPON_10PCT.promo_name)', 10% off the cart subtotal) is active and eligible for the cart contents. It may or may not be one of the preset cards in the cart's coupon widget: the widget lists only the first 4 promotion coupons by end date. Coupon endDate is within the regression window. Theme 2.48.0-pr-2269-cd06 or later deployed.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, coupon_code=@td(COUPON_10PCT.code), test_sku={{TEST_SKU}}","[NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
 [ACT] click '@td(COUPON_10PCT.code) Click to copy' button
 [WAIT] 'Coupon copied successfully' notification appears
@@ -48,22 +48,24 @@ User is authenticated. Cart has at least one item ({{TEST_SKU}}). Coupon '@td(CO
 [WAIT] cart page loaded with at least 1 item
 [SCROLL] scroll down past OrderSummary widget to locate 'Discount & coupons' widget (.coupons-section)
 [ASSERT] 'Discount & coupons' widget heading visible
-[ASSERT] '@td(COUPON_10PCT.promo_name)' preset coupon card is visible in the widget
+[KEY] record SUBTOTAL, DISCOUNT_BEFORE and TOTAL_BEFORE from OrderSummary (and cart.subTotal / cart.discountTotal from the cart query response)
 [WAIT] locate 'Custom code' card at the bottom of the widget
 [ACT] click into the 'Enter custom code' input inside the 'Custom code' card
+[WAIT] the input has focus
 [KEY] Ctrl+V (paste copied code '@td(COUPON_10PCT.code)')
 [WAIT] code appears in input
 [ACT] click the arrow-right apply button on the 'Custom code' card
-[WAIT] card transitions to applied state (green/success border, round-check icon, trash icon visible)
-[WAIT] discount reflected in OrderSummary","[DOM] 'Custom code' card shows applied state: success-green border, round-check icon, trash icon
-[DOM] Discount line item appears in OrderSummary showing a non-zero amount (e.g., '- $29.80')
-[STATE] coupon '@td(COUPON_10PCT.code)' card is in applied state within .coupons-section
-[MATH] new cart total = subtotal - coupon_discount + shipping + tax
-[FORMAT] discount amount displays with currency symbol and 2 decimal places","[API] POST /graphql (addCoupon mutation) returns HTTP 200
+[WAIT] the card shows the applied code with a remove control
+[WAIT] discount reflected in OrderSummary","[DOM] the 'Custom code' card holds '@td(COUPON_10PCT.code)' and shows a remove-coupon control {OBSERVED}
+[MATH] DISCOUNT_AFTER - DISCOUNT_BEFORE == 10% of (SUBTOTAL - DISCOUNT_BEFORE), rounded to the currency's decimals {OBSERVED}
+[COUNT] preset coupon cards in the widget <= 4, plus the one 'Custom code' card {OBSERVED}
+[STATE] coupon '@td(COUPON_10PCT.code)' is applied within .coupons-section (not offered for Apply any more) {OBSERVED}
+[MATH] TOTAL_AFTER = SUBTOTAL - DISCOUNT_AFTER + shipping + tax {OBSERVED}
+[FORMAT] discount amount displays with currency symbol and 2 decimal places {OBSERVED}","[API] POST /graphql (addCoupon mutation) returns HTTP 200
 [API] addCoupon response errors[] is empty
 [API] cart.coupons contains code '@td(COUPON_10PCT.code)' with isAppliedSuccessfully=true after apply
 [CONSOLE] no TypeError during coupon apply
-[NETWORK] no 4xx/5xx on /graphql during coupon apply","'Discount & coupons' widget not found on /cart, custom code card absent, applied state not reached (green border missing), trash icon not visible after apply, spinner >5s, errors[] non-empty, discount amount is zero after successful apply","Click trash icon on applied coupon card to remove @td(COUPON_10PCT.code) after test","VCST-4590, Synced: VCST-4896 PR#2269 (2026-04-27)","synced"
+[NETWORK] no 4xx/5xx on /graphql during coupon apply","'Discount & coupons' widget not found on /cart, custom code card absent, applied state not reached, remove control not visible after apply, spinner >5s, errors[] non-empty, discount amount is zero after successful apply","Click trash icon on applied coupon card to remove @td(COUPON_10PCT.code) after test","VCST-4590, Synced: VCST-4896 PR#2269 (2026-04-27) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} Preset cards are promotionCoupons first:4 ordered by endDate, so other coupons can take every slot; the case no longer asserts a specific preset and applies the copied code through the Custom code card. Catches: a copied code that does not apply, or applies without changing the discount and total. | Promoted: REG-2026-12-25-0345-RECHK (2026-12-25)",Automated
 "CPN-006","Multiple Coupons Listed — Each Card Has Functional Copy Button","Coupons & Promotions > Display","High","BL-PRICE-001","ECL-1.3","User is authenticated. At least these active public coupons exist per live GraphQL query (the store may list more, including seeded AGENT-TEST coupons — never pin the total): @td(COUPON_20PCT.code), @td(COUPON_FIXED5.code), @td(COUPON_FREESHIP.code), @td(COUPON_WINE.code), @td(COUPON_WELCOME.code), @td(COUPON_SHIPPING.code), @td(COUPON_THRESH50.code), @td(COUPON_E2E.code), @td(COUPON_SPECIAL_CHARS.code), @td(COUPON_10PCT.code), @td(COUPON_EXCLUSIVE.code), @td(COUPON_TOP20.code), super, wine.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
 [WAIT] multiple coupon cards visible
@@ -400,18 +402,19 @@ User is authenticated. Cart has at least 1 item ({{TEST_SKU}}). '@td(COUPON_10PC
 [DOM] 'VirtoCommerce.MarketingExperienceApi' is listed as installed with version >= 3.1000.0
 [STATE] both modules are in 'Installed' status (not 'Error', not 'Missing Dependency')","[API] GET {{ADMIN_URL}}/api/platform/modules/installed — response contains both module IDs
 [ADMIN] no module error badges or warning icons in the Marketing module entries","Module listed as 'Error', dependency mismatch alert, module version lower than expected, API returns 404 on modules endpoint","none","VCST-4590","Automated"
-"CPN-032","DynamicContentItemType Regression — dynamicProperties Query Unaffected by PR #14","Coupons & Promotions > Regression","High","BL-PRICE-001","ECL-14.1","GraphQL endpoint accessible. At least one dynamic content item with dynamic properties exists in Admin. PR #14 introduced cultureName parameter to DynamicContentItemType — must not break existing queries.","front_url={{FRONT_URL}}, store_id={{STORE_ID}}, culture_name={{CULTURE_NAME}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{BACK_URL}}/ui/graphiql
-[WAIT] GraphiQL loads
-[GQL] execute query for dynamic content with explicit cultureName: { contentItems(storeId: ""{{STORE_ID}}"", placeholderName: ""test-placeholder"", cultureName: ""en-US"") { items { dynamicProperties(cultureName: ""en-US"") { name value } } } }
-[WAIT] response
-[ASSERT] no error in the response (errors[] is empty)
-[GQL] execute same query without cultureName on dynamicProperties (regression check): { contentItems(storeId: ""{{STORE_ID}}"", placeholderName: ""test-placeholder"", cultureName: ""en-US"") { items { dynamicProperties { name value } } } }
-[WAIT] response","[ERRORS] errors[] is empty in both query variants (with and without cultureName on dynamicProperties)
-[DATA] both queries return non-null data in data.contentItems
-[DATA] dynamicProperties values are consistent between the two query forms
-[DATA] no breaking change introduced by adding optional cultureName parameter to dynamicProperties","[API] HTTP 200 on both query variants
-[API] errors[] empty on both
-[CONSOLE] no errors in GraphiQL","errors[] non-empty on dynamicProperties query (regression), HTTP 400 or 500, cultureName parameter causes query to break, null data on previously working query","none","VCST-4590","Automated"
+"CPN-032","Dynamic Content Regression — evaluateDynamicContent with dynamicProperties Returns No Errors","Coupons & Promotions > Regression","High","BL-PRICE-001","ECL-14.1","GraphQL endpoint accessible. Anonymous call. A published dynamic content item is not required: without one the items comparison is empty-to-empty and only the contract assertions discriminate.","store_id={{STORE_ID}}; placeName=test-placeholder; cultureName=en-US","[GQL-OP with_culture]
+query { evaluateDynamicContent(storeId: ""{{STORE_ID}}"", placeName: ""test-placeholder"", cultureName: ""en-US"") { totalCount items { id name dynamicProperties { name value } } } }
+[GQL-EXEC with_culture]
+[GQL-OP without_culture]
+query { evaluateDynamicContent(storeId: ""{{STORE_ID}}"", placeName: ""test-placeholder"") { totalCount items { id name dynamicProperties { name value } } } }
+[GQL-EXEC without_culture]
+[GQL-OP item_type]
+query { __type(name: ""DynamicContentItemType"") { fields { name args { name } } } }
+[GQL-EXEC item_type]","[ERRORS label=with_culture] errors[] empty {BL} (BL-GQL-001)
+[ERRORS label=without_culture] errors[] empty {BL} (BL-GQL-001)
+[STATE] both responses carry data.evaluateDynamicContent with a totalCount and an items array {OBSERVED}
+[STATE] totalCount is equal in the two responses, and for every item present in both the dynamicProperties name/value pairs are equal {OBSERVED}
+[STATE] DynamicContentItemType has a field dynamicProperties with an empty args list {OBSERVED}","[API] HTTP 200 on all three calls","errors[] non-empty, HTTP 400 or 500, the field or query renamed or removed, a required argument added to dynamicProperties","none",VCST-4590 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} Query.contentItems no longer exists; the live operation is evaluateDynamicContent and DynamicContentItemType.dynamicProperties takes no arguments (schema introspection 2026-12-25). Catches: the dynamic-content query or its dynamicProperties field breaking (400 or errors[]). | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25),Automated
 "CPN-033","E2E Cross-Layer: Admin Creates Public Promotion → Storefront Shows Coupon → User Applies in Cart","Coupons & Promotions > End-to-End Integration","Critical","BL-PRICE-001, BL-CART-003","ECL-14.1, ECL-1.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Admin is logged in. Storefront is accessible. User account available for storefront testing. This is the full happy-path E2E scenario across all three layers.","admin_url={{ADMIN_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}, test_sku={{TEST_SKU}}, timestamp={{TIMESTAMP}} (generated at runtime as Date.now() or YYYYMMDD-HHmmss)","[NAV] {{ADMIN_URL}}
@@ -606,9 +609,9 @@ User is authenticated. Cart has at least one item. Coupon @td(COUPON_10PCT.code)
 [CONSOLE] no unhandled exception — validation is graceful","Non-alphanumeric code accepted silently (validation bug), validation error crashes blade, VALIDCODE123 save fails","DELETE the VALIDCODE123 coupon after test","VCST-4590","Automated"
 "CPN-042","Admin — Promotion Exclusivity: Globally Exclusive Prevents Other Promotions","Coupons & Promotions > Admin Backend","High","BL-PRICE-001, BL-CART-003","ECL-1.3, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Admin user is logged in. Two promotions exist: one with Exclusivity='Globally exclusive' (high priority), one with Exclusivity='Valid with other offers' (lower priority). Both have active coupon codes and are IsPublic=true. UI exploration confirmed dropdown options: 'Valid with other offers' and 'Globally exclusive'.","admin_url={{ADMIN_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{ADMIN_URL}}
+Admin user is logged in. Two active public promotions with coupon codes exist: the COUPON_10PCT promotion (Admin name '@td(promotions/promotions, promo_id=P01, promo_name)'), made exclusive by the case, and '@td(COUPON_20PCT.promo_name)' (stays 'Valid with other offers'). Runs under either combination policy (record the value read); SUPER (20%) is larger than the 10% coupon, so without exclusivity it replaces it (BestReward) or stacks (CombineStackable). UI exploration confirmed dropdown options: 'Valid with other offers' and 'Globally exclusive'.","admin_url={{ADMIN_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{ADMIN_URL}}
 [WAIT] Admin SPA loads
-[ACT] navigate to Marketing > Promotions and open 'QA Coupon English Name'
+[ACT] in Marketing > Promotions open the COUPON_10PCT promotion (Admin name '@td(promotions/promotions, promo_id=P01, promo_name)')
 [BLADE] Promotion detail blade opens
 [ASSERT] Exclusivity dropdown is visible showing 'Valid with other offers'
 [ASSERT] dropdown options are exactly: 'Valid with other offers' and 'Globally exclusive'
@@ -617,19 +620,28 @@ Admin user is logged in. Two promotions exist: one with Exclusivity='Globally ex
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart loads with at least 1 item
 [SCROLL] scroll past OrderSummary to 'Discount & coupons' widget (.coupons-section)
-[ASSERT] '@td(COUPON_10PCT.promo_name)' preset card visible in widget
-[ACT] click apply button on '@td(COUPON_10PCT.promo_name)' preset card
-[WAIT] @td(COUPON_10PCT.code) applied (card shows applied state: green border, check icon; discount visible in OrderSummary)
-[SCROLL] to 'Custom code' card at bottom of widget
-[ACT] click into 'Enter custom code' input
-[ACT] type '@td(COUPON_20PCT.code)' (second coupon code)
-[ACT] click the arrow-right apply button on the Custom code card
-[WAIT] response to second coupon apply attempt","[DOM] Admin: Exclusivity saved as 'Globally exclusive' persists after blade reopen
-[DOM] Cart: After @td(COUPON_10PCT.code) (globally exclusive) is applied, Custom code card transitions to error state (dashed border, red icon, error text) for the second coupon — second coupon NOT applied
-[STATE] '@td(COUPON_10PCT.promo_name)' preset card remains in applied state; only one discount in OrderSummary breakdown
-[MATH] discount = 10% × subtotal only (no additional discount stacked)","[API] addCoupon mutation for second coupon: cart.coupons[].isAppliedSuccessfully=false for the second code OR errors[] indicates exclusive promotion conflict; radio-button behavior fires: removeCoupon for first then addCoupon for second — but second should fail (globally exclusive first coupon must remain)
-[API] GET promotion: exclusivity field = 'Globally exclusive'
-[CONSOLE] no TypeError on second coupon attempt","Globally exclusive promotion allows stacking with other coupons (revenue leakage bug), Exclusivity dropdown missing from Admin blade, second coupon silently applies (BL-CART-009 violation)","Restore Exclusivity to 'Valid with other offers' on @td(COUPON_10PCT.code) after test; click trash icon on applied coupon card to remove from cart","VCST-4590, Synced: VCST-4896 PR#2269 (2026-04-27)","synced"
+[ACT] type '@td(COUPON_10PCT.code)' into the 'Enter custom code' input
+[WAIT] the input holds the code
+[ACT] click the arrow-right apply button
+[WAIT] the discount appears in OrderSummary
+[KEY] record the state of the coupon widget (WIDGET_APPLIED): every input, whether it is enabled, the remove control
+[API] with the same session (the storefront user's own token; cartId and userId from the cart page), send addCoupon for '@td(COUPON_20PCT.code)' to the current cart, then query cart { coupons { code isAppliedSuccessfully } discounts { promotionId amount } discountTotal { amount } }
+[NAV] reload {{FRONT_URL}}/cart
+[NAV] {{ADMIN_URL}}
+[ACT] open the same promotion in Marketing > Promotions for the control step
+[WAIT] Promotion detail blade opens
+[ACT] set Exclusivity to 'Valid with other offers'
+[SAVE] click 'Save' and wait for save confirmation
+[API] send removeCoupon for '@td(COUPON_20PCT.code)'
+[API] send addCoupon for '@td(COUPON_20PCT.code)'
+[API] query cart { coupons { code isAppliedSuccessfully } }","[DOM] Admin: Exclusivity saved as 'Globally exclusive' persists after blade reopen {SPEC}
+[DOM] after the first code applies, the single Custom code box holds '@td(COUPON_10PCT.code)', is read-only and has a remove (trash) control; no second editable code box exists {OBSERVED}
+[REL] every entry of cart.discounts has the promotionId of the COUPON_10PCT promotion - none comes from '@td(COUPON_20PCT.promo_name)' or any other promotion {DOC}
+[STATE] cart.coupons entry for '@td(COUPON_20PCT.code)' has isAppliedSuccessfully == false {DOC}
+[MATH] discount after reload = discount before the second addCoupon (no stacking) {DOC}
+[STATE] control: after exclusivity is restored and SUPER is re-added, the cart.coupons entry for '@td(COUPON_20PCT.code)' has isAppliedSuccessfully == true {OBSERVED}","[API] addCoupon errors[] is empty (the code is accepted onto the cart but not applied)
+[API] GET promotion: isExclusive = true
+[CONSOLE] no TypeError on the cart page","a discount from another promotion present while the exclusive one is applied (revenue leak); second coupon isAppliedSuccessfully true; Exclusivity dropdown missing from Admin blade","Restore Exclusivity to 'Valid with other offers' on the COUPON_10PCT promotion (verify isExclusive=false through REST); remove both coupons from the cart","VCST-4590, Synced: VCST-4896 PR#2269 (2026-04-27) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} The cart has one coupon slot (KB-8264632C), so a second code cannot be typed beside the first; the second coupon is added through xAPI. Exclusive-promotion behaviour: CombineStackablePromotionPolicy keeps only the exclusive promotion's rewards {DOC} (vc-module-marketing source via VirtoOZ). Catches: a globally exclusive promotion stacking with another promotion (revenue leak). VERIFY: confirm on the stand the promotion combination policy and that the cart query returns discounts[].promotionId. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 "CPN-043","Coupons Page — Automatic Promotion Without Coupon Code Does Not Appear","Coupons & Promotions > Business Logic","High","BL-PRICE-001","ECL-1.3","An automatic promotion exists (IsPublic=true, IsActive=true, zero coupon codes). UI exploration confirmed 'Snack as a gift' has 0 coupons but 686 usage history entries. These automatic promotions must not appear on the storefront coupons page.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, admin_url={{ADMIN_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] {{ADMIN_URL}}
 [WAIT] Admin SPA loads
 [ACT] navigate to Marketing > Promotions and locate 'Snack as a gift'
@@ -764,15 +776,18 @@ User is authenticated. Cart has at least one item. Coupon @td(COUPON_10PCT.code)
 [API] errors[] empty
 [ADMIN] label value persists after blade close and reopen
 [CONSOLE] no JS errors on storefront after label is set","Label field absent from Admin promotion blade (feature not deployed), label value not returned in GraphQL response, label visible on storefront as empty string/element when null, console error during render","Restore label/displayName to empty/null on 'QA Coupon English Name' promotion after test","VCST-4590","Automated"
-"CPN-053","Coupon Card — Label Field Null Does Not Render Empty Element","Coupons & Promotions > Display","Medium","BL-PRICE-001","ECL-1.3","User is authenticated. The cards under test are chosen from the page's own promotionCoupons response: the first-page items whose label is null in that response. At least one such card is on the first page; when none is, record BLOCKED:CONDITION_NOT_MET (the store then has no null-label coupon to test).","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[SETUP] start recording every network request of the tab into REQ_LOG
+"CPN-053","Coupon Card — Label Field Null Does Not Render Empty Element","Coupons & Promotions > Display","Medium","BL-PRICE-001","ECL-1.3","User is authenticated. The case creates its own unlabelled promotion and coupon through the Platform REST API (admin), names prefixed AGENT-TEST-, and deletes both in Cleanup. The promotion ends tomorrow, so it sorts before all other dated promotions and lands on page 1.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, store_id={{STORE_ID}}, admin={{ADMIN_EMAIL}} / {{ADMIN_PASSWORD}}, code=random-data (AGENT-TEST-NOLABEL-<suffix>)","[SETUP] POST {{BACK_URL}}/api/marketing/promotions with { type: 'DynamicPromotion', name: 'AGENT-TEST-NOLABEL-<suffix>', isActive: true, isPublic: true, priority: 1, isExclusive: false, storeIds: ['{{STORE_ID}}'], endDate: tomorrow } and no localizedLabel; keep PROMO_ID
+[SETUP] POST {{BACK_URL}}/api/marketing/promotions/coupons/add with [{ promotionId: PROMO_ID, code: CODE, maxUsesNumber: 0 }]
+[SETUP] start recording every network request of the tab into REQ_LOG
 [NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
 [WAIT] all visible coupon cards rendered
-[KEY] from the promotionCoupons response in REQ_LOG record the codes of the first-page items whose label is null (NULL_LABEL_CODES); if there are none record BLOCKED:CONDITION_NOT_MET and stop
-[SCROLL] scroll to each card whose code is in NULL_LABEL_CODES","[DOM] none of the cards in NULL_LABEL_CODES has an empty label element visible (no blank line, empty badge, or empty div where the label would appear)
-[DOM] each card in NULL_LABEL_CODES shows its name directly above its description and its 'Click to copy' button with the code, with no empty element (label, badge or div) between them
-[FORMAT] the height and spacing of each card in NULL_LABEL_CODES equal those of a card with a non-null label and the same description length, or differ only through its description length","[API] the promotionCoupons response lists, for every code in NULL_LABEL_CODES, label = null (the selection rule itself)
-[CONSOLE] no 'undefined' or null reference errors in console related to the label field","Empty badge or element visible on any card where label=null, card height varies only due to label null (not description length), console null reference error for label","none","VCST-4590","Automated"
+[KEY] from the promotionCoupons response in REQ_LOG record the codes of the first-page items whose label is null (NULL_LABEL_CODES)
+[SCROLL] scroll to each card whose code is in NULL_LABEL_CODES","[STATE] NULL_LABEL_CODES contains CODE {OBSERVED}
+[DOM] none of the cards in NULL_LABEL_CODES shows a visible empty label element (no blank line, empty badge or bordered box; a zero-size label paragraph is allowed) {OBSERVED}
+[DOM] in each NULL_LABEL_CODES card the label column shows no text, badge or border (it stays blank, same width as in other cards), and the name, 'Expires' date and 'Click to copy' code button stay in the same columns as in labelled cards {OBSERVED}
+[FORMAT] the name, description, expiry and button columns of a NULL_LABEL_CODES card start at the same x position as in a labelled card {OBSERVED}","[API] the promotionCoupons response lists, for every code in NULL_LABEL_CODES, label = null (the selection rule itself)
+[CONSOLE] no 'undefined' or null reference errors in console related to the label field","Empty badge or element visible on any card where label=null, card columns shift when label is null, console null reference error for label","DELETE {{BACK_URL}}/api/marketing/promotions/coupons/delete?ids=<coupon id>, then DELETE {{BACK_URL}}/api/marketing/promotions?ids=PROMO_ID; verify the promotion is gone by search","VCST-4590 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} No seeded coupon has a null label, so the case creates its own unlabelled promotion and coupon and deletes them. Catches: an empty label element or a console null error on a card whose label is null. VERIFY: that a promotion created by REST with no localizedLabel returns label = null from promotionCoupons, and that it appears on the first page of /account/coupons. | Promoted: REG-2026-12-25-0345-RECHK (2026-12-25)",Automated
 "CPN-L01","Coupon With Special Characters in Code — Card Renders and Copy Works","Coupons & Promotions > Display","Medium","BL-PRICE-001","ECL-1.3","User is authenticated. Coupon '@td(COUPON_SPECIAL_CHARS.code)' (promotion: '@td(COUPON_SPECIAL_CHARS.promo_name)') exists in live env with special characters in the code.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, coupon_code=@td(COUPON_SPECIAL_CHARS.code)","[NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
 [WAIT] coupon cards visible

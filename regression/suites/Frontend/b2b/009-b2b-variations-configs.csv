@@ -290,7 +290,7 @@ Logged in user, configurable product","url={{FRONT_URL}},user={{USER_EMAIL}},pas
 9. [ASSERT] Verify all previously selected options are pre-populated","[DOM] Save Configuration button available
 [DOM] Saved configuration stored with given name: 'My Custom PC'
 [STATE] Loading saved config restores all option selections correctly
-[DOM] Configuration visible in user account or product page","[CONSOLE] no uncaught JS errors","Save Configuration button missing; saved config not restoring all options; config not persisting after navigation","none","VCST-4547 | NOT-IMPLEMENTED-2026-05-29: Save Configuration button absent on vcst-qa CFG PDP — feature not surfaced","Draft"
+[DOM] Configuration visible in user account or product page","[CONSOLE] no uncaught JS errors","Save Configuration button missing; saved config not restoring all options; config not persisting after navigation","none","VCST-4547 | NOT-IMPLEMENTED-2026-05-29: Save Configuration button absent on vcst-qa CFG PDP — feature not surfaced | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: the configurator has no Save/Load configuration control (never implemented; theme 2.66 configurator, KB-0C163966 disputed). Re-open if a saved-configuration story ships.","Deprecated"
 "B2C-CONFIG-010","Product Configuration - Reset Configuration","B2C Features > Configurations","Medium","BL-B2B-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Product configured with multiple options selected","url={{FRONT_URL}},sku={{TEST_SKU}}","1. [ACT] Configure product by selecting 5+ options
 2. [ACT] Click 'Reset' or 'Clear All' button
@@ -300,7 +300,7 @@ Product configured with multiple options selected","url={{FRONT_URL}},sku={{TEST
 6. [ASSERT] Verify price returns to base price","[DOM] Reset or Clear All button visible
 [STATE] All options reset to default or unselected state after confirm
 [FORMAT] Price reverts to base price
-[DOM] No confirmation prompt references unsaved changes (config not persistent until cart)","[CONSOLE] no uncaught JS errors","Reset button missing; some options remain selected after reset; price not reverting to base price","none","VCST-4547 | NOT-IMPLEMENTED-2026-05-29: Reset/Clear All button absent on vcst-qa CFG PDP — feature not surfaced","Draft"
+[DOM] No confirmation prompt references unsaved changes (config not persistent until cart)","[CONSOLE] no uncaught JS errors","Reset button missing; some options remain selected after reset; price not reverting to base price","none","VCST-4547 | NOT-IMPLEMENTED-2026-05-29: Reset/Clear All button absent on vcst-qa CFG PDP — feature not surfaced | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: the configurator has no Reset / Clear all control (never implemented; theme 2.66 sections are required radio groups). Re-open if a reset control ships.","Deprecated"
 "B2C-CONFIG-011","Product Configuration - Mobile Configuration UI","B2C Features > Configurations","High","BL-B2B-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Mobile device (375x667), configurable product","url={{FRONT_URL}},viewport=375x667,sku={{TEST_SKU}}","1. [NAV] Open configurable product on mobile viewport (375x667)

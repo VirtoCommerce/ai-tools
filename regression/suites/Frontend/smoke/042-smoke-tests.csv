@@ -126,20 +126,20 @@ Search index healthy; products exist in catalog","front_url={{FRONT_URL}}, searc
 SMK-007,Catalog — Category Browse to PDP,Smoke > Catalog,Critical,"BL-CAT-004, BL-CAT-005, BL-PRICE-003","ECL-3.2, ECL-3.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Catalog accessible with at least 1 category containing products",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/catalog
-[WAIT] catalog page loads with ≥1 category tile visible
-[ACT] click first category tile
+[WAIT] catalog page loads with the category list in the left sidebar
+[ACT] click a category in the sidebar
 [WAIT] product listing loads
 [ASSERT] at least 1 product visible in grid
 [ACT] click first product name or image
-[WAIT] PDP loads","[DOM] catalog page ('.category-products' grid container) loads with ≥1 category tile visible
-[DOM] category listing shows ≥1 product card ('.vc-product-card') with name, price, image
-[DOM] PDP title ('h1.vc-typography--variant--h1') matches the product clicked
-[DOM] price ('.product-price-block .vc-product-price__actual') shows exactly 2 decimal places (BL-PRICE-003)
-[DOM] quantity stepper ('.vc-quantity-stepper') visible and enabled (B2B-store add-to-cart entry point)
-[DOM] breadcrumb visible on PDP","[GQL] products query returns non-empty items[] for selected category
+[WAIT] PDP loads","[DOM] catalog page shows >=1 category link in the left sidebar, beside the '.category-products' product grid {OBSERVED}
+[DOM] category listing shows ≥1 product card ('.vc-product-card') with name, price, image {OBSERVED}
+[DOM] PDP title ('h1.vc-typography--variant--h1') matches the product clicked {OBSERVED}
+[DOM] price ('.product-price-block .price__value') shows exactly 2 decimal places (BL-PRICE-003) {OBSERVED}
+[DOM] quantity stepper ('.vc-quantity-stepper') visible and enabled (B2B-store add-to-cart entry point) {OBSERVED}
+[DOM] breadcrumb visible on PDP {OBSERVED}","[GQL] products query returns non-empty items[] for selected category
 [GQL] product query for clicked PDP returns price non-null
 [CONSOLE] no errors during catalog → category → PDP navigation
-[NETWORK] no 4xx on catalog or product queries",Catalog page loads with 0 category tiles; category loads with 0 products; PDP blank or 404; price missing or wrong decimal places (BL-PRICE-003); quantity stepper absent; breadcrumb missing,none,VCST-4499,Automated
+[NETWORK] no 4xx on catalog or product queries",Catalog page loads with 0 category links; category loads with 0 products; PDP blank or 404; price missing or wrong decimal places (BL-PRICE-003); quantity stepper absent; breadcrumb missing,none,"VCST-4499 | Corrected: 2026-12-24 PDP price selector {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-008,Add to Cart — Single Product from PDP (B2B Stepper),Smoke > Cart,Critical,"BL-CART-001, BL-CART-007","ECL-2.1, ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Product @td(BUYABLE_NO_MIN_QTY.slug) in stock","email={{USER_EMAIL}}, slug=@td(BUYABLE_NO_MIN_QTY.slug), front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/catalog
@@ -214,13 +214,13 @@ Cart starts empty; in-stock product @td(BUYABLE_NO_MIN_QTY.sku) is reachable on 
 [WAIT] cart page loads with the line item at qty=2 visible
 [ACT] note cart subtotal before removal — store as pre_removal_subtotal (= unit price × 2)
 [ACT] click 'Remove' (or trash icon) on the line item
-[WAIT] item removed; cart becomes empty; subtotal recalculates to $0.00","[DOM] removed item absent from cart item list ('.vc-line-item[data-product-sku]' count = 0)
-[DOM] cart subtotal ('[data-test-id=""cart-subtotal-label""]') updates to $0.00 after removal
-[MATH] new subtotal = $0.00 (BL-PRICE-008)
-[DOM] empty cart message visible ('.vc-empty-page')","[GQL] removeCartItem returns 200, errors[] empty
+[WAIT] item removed; cart shows the empty state 'Your cart is empty'","[DOM] removed item absent from cart item list ('.vc-line-item[data-product-sku]' count = 0)
+[DOM] empty state visible with 'Your cart is empty', 'Continue shopping' and 'Add with bulk order'
+[DOM] no cart subtotal ('[data-test-id=""cart-subtotal-label""]') is rendered and pre_removal_subtotal is shown nowhere on the empty cart (BL-PRICE-008)
+[STATE] the cart link in the main menu (data-test-id=""desktop-main-menu-cart-link"") shows no count after removal","[GQL] removeCartItem returns 200, errors[] empty
 [GQL] cart.items no longer contains removed product
 [CONSOLE] no errors during remove
-[NETWORK] no 4xx/5xx on removeCartItem",Item remains visible after remove; subtotal not recalculating; errors[] non-empty on removeCartItem,Cart is left empty (RESET_CART already executed),VCST-4499,Automated
+[NETWORK] no 4xx/5xx on removeCartItem",Item remains visible after remove; empty state absent; the removed line's subtotal still rendered; cart link still shows a count; errors[] non-empty on removeCartItem,Cart is left empty (RESET_CART already executed),"VCST-4499 | Corrected: 2026-12-24 empty-cart state has no subtotal block {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-012,Checkout — Delivery Address and Shipping Method,Smoke > Checkout,Critical,"BL-CHK-001, BL-CHK-005, BL-CHK-006","ECL-1.2, ECL-6.2, ECL-6.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart has at least 1 item","front_url={{FRONT_URL}}, addr_fixture=ADDR_NY","[NAV] {{FRONT_URL}}/cart
@@ -299,25 +299,27 @@ State: at least one order placed during the current test run — user authentica
 [GQL] order detail returns items[] non-empty
 [CONSOLE] no errors on order history or detail page
 [NETWORK] no 4xx on order queries",Order absent from history (BL-CROSS-005); order number mismatch; totals differ from confirmation (BL-ORD-005); order detail 404; order status shows error state,none,VCST-4499,Automated
-SMK-017,Account — Address Management (VCST-4802 Regression),Smoke > Addresses,Critical,"BL-CHK-003, BL-AUTH-004",ECL-6.3,Personal account user logged in as {{USER_EMAIL}} (not org user — 'Addresses' link only shown for personal accounts). Regression check: VCST-4802 (address add/edit was broken).,"email={{USER_EMAIL}}, front_url={{FRONT_URL}}, addr_fixture=ADDR_NY","[NAV] {{FRONT_URL}}/account/dashboard
+SMK-017,Account — Address Management (VCST-4802 Regression),Smoke > Addresses,Critical,"BL-CHK-003, BL-AUTH-004",ECL-6.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Personal account user logged in as @td(USER_DEFAULT.email) (not org user — 'Addresses' link only shown for personal accounts). Regression check: VCST-4802 (address add/edit was broken).","email=@td(USER_DEFAULT.email), front_url={{FRONT_URL}}, addr_fixture=ADDR_NY","[NAV] {{FRONT_URL}}/account/dashboard
 [WAIT] dashboard sidebar visible
 [ASSERT] 'Addresses' link visible in sidebar (personal account only)
 [ACT] click 'Addresses'
 [WAIT] addresses list page loads
 [ACT] click 'Add address' or '+ New address'
 [WAIT] address form opens (regression: form must open without blank page or error — VCST-4802)
-[ACT] fill address fields: @td(ADDR_NY.first_name), @td(ADDR_NY.last_name), @td(ADDR_NY.street), @td(ADDR_NY.city), @td(ADDR_NY.state), @td(ADDR_NY.zip), @td(ADDR_NY.country)
-[NOTE] use the `ADDR_NY` alias fields verbatim — @td(ADDR_NY.first_name), @td(ADDR_NY.last_name), @td(ADDR_NY.street), @td(ADDR_NY.city), @td(ADDR_NY.state), @td(ADDR_NY.zip), @td(ADDR_NY.phone) — never substitute an improvised or run-scoped name; first/last name must be letters only, since the server name pattern rejects digits (VCST-5690)
-[ACT] click 'Save' or 'Add address'
-[WAIT] success toast or address appears in list","[DOM] 'Addresses' link visible in dashboard sidebar
+[SETUP] Generate with random-data: addr_token = 'AGENT-TEST-' + 8 random characters; note the number of rows in the address list as rows_before
+[ACT] fill address fields: @td(ADDR_NY.first_name), @td(ADDR_NY.last_name), @td(ADDR_NY.street) followed by addr_token, @td(ADDR_NY.city), @td(ADDR_NY.state), @td(ADDR_NY.zip), @td(ADDR_NY.country), email @td(USER_DEFAULT.email)
+[NOTE] use the `ADDR_NY` alias fields verbatim — @td(ADDR_NY.first_name), @td(ADDR_NY.last_name), @td(ADDR_NY.street), @td(ADDR_NY.city), @td(ADDR_NY.state), @td(ADDR_NY.zip), @td(ADDR_NY.phone) — never substitute an improvised or run-scoped name; first/last name must be letters only, since the server name pattern rejects digits (VCST-5690). Only the street gets addr_token: an address identical to a saved one is silently dropped by the server (KB-19826CC0)
+[ACT] click 'Create'
+[WAIT] the address form closes and the list shows the new row","[DOM] 'Addresses' link visible in dashboard sidebar
 [DOM] address list page renders visible content (not a blank screen) and no JS error thrown (VCST-4802)
 [DOM] 'Add address' button visible and clickable
 [DOM] address form opens with all standard fields visible (First Name, Last Name, Street, City, State, Zip, Country) (VCST-4802)
-[DOM] success toast/notification visible after save (VCST-4802)
-[DOM] new address visible in list","[GQL] updateContact or addAddress mutation returns 200, errors[] empty
+[DOM] a new row whose address contains addr_token is visible in the list (VCST-4802)
+[MATH] address list rows after save = rows_before + 1","[GQL] updateContact or addAddress mutation returns 200, errors[] empty
 [GQL] me query after add shows new address in addresses[]
 [CONSOLE] no XSS-related console errors (VCST-4803 regression)
-[NETWORK] no 4xx/5xx on address save",'Addresses' link absent for personal user; address form blank/broken (VCST-4802); save returns 4xx/5xx; address not in list after save; XSS in address fields (VCST-4803),Delete test address from addresses list after test,"VCST-4802, VCST-4803, VCST-4499",Automated
+[NETWORK] no 4xx/5xx on address save",'Addresses' link absent for personal user; address form blank/broken (VCST-4802); save returns 4xx/5xx; address not in list after save; XSS in address fields (VCST-4803),Delete only the row containing addr_token from the addresses list; leave other saved addresses in place,"VCST-4802, VCST-4803, VCST-4499 | Corrected: 2026-12-24 personal persona USER_DEFAULT, no success toast, unique street against silent dedup {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-018,Configurable Product — Required Section Blocks Add to Cart,Smoke > Configurable Products,Critical,"BL-CAT-006, BL-CAT-001","ECL-8.2, ECL-7.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Configurable product @td(CFG_LAPTOP.url) with REQUIRED section exists in catalog; 'Add to Cart' disabled until required section filled","front_url={{FRONT_URL}}, variation_url=@td(CFG_LAPTOP.url)","[NAV] {{FRONT_URL}}@td(CFG_LAPTOP.url)
@@ -383,7 +385,7 @@ The account menu panel (opened from the account avatar `account-button`) holds a
 [GQL] me query returns new org in organization.id after switch
 [GQL] addItem (Increase quantity) returns 200, errors[] empty
 [CONSOLE] no errors during org switch
-[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); the cart link in the main menu still reads 'Cart: <n>' with n > 0 after the switch; organization name in the account menu panel head unchanged after switch; listbox 'Organizations' absent from the Organizations panel,Switch back to original org; remove test item from Org A cart,"VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Corrected: 2026-12-09 cart-link selector and persona {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809): the cart link is data-test-id=""desktop-main-menu-cart-link"" in the main menu, not inside <header>, accessible name 'Cart: <n>' (no label = 0 items); the persona tag named USER_DEFAULT while the case needs the multi-org user (>=2 organizations), the run passed only as MULTI_ORG_USER | Synced: Sprint 26-24 W0/W1 triage (2026-12-09)",Automated
+[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); the cart link in the main menu still reads 'Cart: <n>' with n > 0 after the switch; organization name in the account menu panel head unchanged after switch; listbox 'Organizations' absent from the Organizations panel,Switch back to the original organization; on /cart under Org A choose 'Clear cart' > 'Yes',"VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Corrected: 2026-12-09 cart-link selector and persona {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809): the cart link is data-test-id=""desktop-main-menu-cart-link"" in the main menu, not inside <header>, accessible name 'Cart: <n>' (no label = 0 items); the persona tag named USER_DEFAULT while the case needs the multi-org user (>=2 organizations), the run passed only as MULTI_ORG_USER | Synced: Sprint 26-24 W0/W1 triage (2026-12-09)",Automated
 SMK-021,B2B — Company Members Page Accessible,Smoke > B2B,Critical,BL-B2B-005,ECL-14.3,User logged in as {{ORG_USER_EMAIL}} with org admin or member role; organization account active,"email={{ORG_USER_EMAIL}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/company/members
 [WAIT] Company Members page loads
 [ASSERT] page heading references 'Members' or 'Company'
@@ -421,18 +423,18 @@ Cart empty; catalog indexed with products","front_url={{FRONT_URL}}, search_term
 [WAIT] PDP loads
 [ASSERT] price visible with 2 decimal places (BL-PRICE-003)
 [ACT] click 'Increase quantity' (+) once — B2B-store add-to-cart entry point
-[WAIT] cart badge increments
+[WAIT] the cart link in the main menu (data-test-id=""desktop-main-menu-cart-link"") reads 'Cart: <n>' with n > 0
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart page loads","[DOM] search results ('.vc-product-card') show ≥1 product for the resolved term
 [DOM] PDP title ('h1.vc-typography--variant--h1') matches the clicked product's name
 [FORMAT] PDP price has exactly 2 decimal places (BL-PRICE-003)
-[DOM] cart icon badge ('header a[href=""/cart""]') count increases after add
+[DOM] the cart link in the main menu (data-test-id=""desktop-main-menu-cart-link"") goes from no count to accessible name 'Cart: <n>' after add, n = the quantity of the cart line
 [DOM] cart line item ('.vc-line-item') shows matching name and price from the PDP
 [MATH] cart line total = unit price × qty","[GQL] products search query returns non-empty items[]
 [GQL] addItem returns 200, errors[] empty (ECL-7.3)
 [GQL] cart.items contains correct product with matching price
 [CONSOLE] no errors during full flow
-[NETWORK] no 4xx during search, PDP load, or addItem",Zero search results (search index down — ECL-3.3); PDP 404; addItem errors[] non-empty (ECL-7.3); price mismatch between listing and cart; cart badge not updating,Remove product from cart after test,VCST-4499,Automated
+[NETWORK] no 4xx during search, PDP load, or addItem",Zero search results (search index down — ECL-3.3); PDP 404; addItem errors[] non-empty (ECL-7.3); price mismatch between listing and cart; cart badge not updating,Remove product from cart after test,"VCST-4499 | Corrected: 2026-12-24 cart badge is the main-menu cart link {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-024,BOPIS — Pickup Option Available in Cart,Smoke > BOPIS,Critical,"BL-BOPIS-001, BL-BOPIS-002, BL-CHK-006","ECL-2.1, ECL-6.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Items in cart; ≥1 pickup location configured in system",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/cart
@@ -453,20 +455,25 @@ Items in cart; ≥1 pickup location configured in system",front_url={{FRONT_URL}
 [CONSOLE] no errors during pickup selection
 [NETWORK] no 4xx/5xx on BOPIS shipment mutation",Pickup option absent from cart (BOPIS not configured); location modal empty (no FFCs); shipping cost non-zero for pickup (BL-BOPIS-002); location not reflected in shipment API response,Restore cart to Delivery option if testing continues,VCST-4499,Automated
 SMK-025,"XSS Regression — Profile and Shipment Address (VCST-4803, VCST-4804)",Smoke > Security,Critical,BL-AUTH-005,ECL-4.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Personal account user logged in as {{USER_EMAIL}}. Regression checks: VCST-4803 (updateContact XSS), VCST-4804 (shipment address XSS)","email={{USER_EMAIL}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/account/profile
+Personal account user logged in as @td(USER_DEFAULT.email). Regression checks: VCST-4803 (updateContact XSS), VCST-4804 (shipment address XSS)","email=@td(USER_DEFAULT.email), front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/account/profile
 [WAIT] profile page loads
 [ACT] fill 'First name': 'SmokeTest'
 [ACT] fill 'Last name': 'Runner'
 [NOTE] use exactly 'SmokeTest' / 'Runner' — do not append a digit or run id; the server name pattern rejects digits, which fails the save for a non-XSS reason (VCST-5690)
-[ACT] click 'Save'
-[WAIT] success toast or page updates
+[ACT] click 'Update'
+[WAIT] the 'Profile update' dialog reports success; close it
 [ASSERT] saved values show 'SmokeTest Runner' in profile (no XSS execution — VCST-4803)
+[SETUP] add one product to the cart (@td(BUYABLE_NO_MIN_QTY.sku)); the shipping section needs a non-empty cart
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart loaded
 [ACT] select 'Delivery' shipping option
 [WAIT] shipping address section visible
-[ACT] fill address 'First Name': 'SmokeTest', 'Street Address': '123 Test St'
-[ACT] click 'Save' or proceed
+[ACT] click 'Select address'
+[WAIT] the address dialog is shown
+[ACT] click 'Add new'
+[WAIT] the new-address form is shown
+[ACT] fill First name 'SmokeTest', Last name 'Runner', Email @td(USER_DEFAULT.email), Country @td(ADDR_NY.country), ZIP @td(ADDR_NY.zip), City @td(ADDR_NY.city), Address '123 Test St'
+[ACT] click 'Create'
 [WAIT] address saved or checkout proceeds","[DOM] profile save completes with zero alert() dialogs and stays on '/account/profile' (no redirect) (VCST-4803)
 [DOM] saved name 'SmokeTest Runner' displays as plain text — no script tags executed
 [DOM] shipment address save completes with zero alert() dialogs and no JS error visible in console (VCST-4804)
@@ -474,7 +481,7 @@ Personal account user logged in as {{USER_EMAIL}}. Regression checks: VCST-4803 
 [STATE] no XSS payloads visible as unescaped HTML","[CONSOLE] no unexpected alert() or eval() executions
 [CONSOLE] no XSS-related JS errors (VCST-4803, VCST-4804)
 [NETWORK] updateContact mutation returns 200, errors[] empty
-[NETWORK] no 4xx/5xx on profile or address save",alert() dialog appears during save (XSS active — VCST-4803/4804 regression failure); script content rendered in DOM; profile save returns 5xx,Restore profile name to original values,"VCST-4803, VCST-4804, VCST-4499",Automated
+[NETWORK] no 4xx/5xx on profile or address save",alert() dialog appears during save (XSS active — VCST-4803/4804 regression failure); script content rendered in DOM; profile save returns 5xx,Restore profile name to original values; on /cart choose 'Clear cart' > 'Yes',"VCST-4803, VCST-4804, VCST-4499 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-1939-W0 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 SMK-026,Storefront Health — No Critical Console Errors Across Key Pages,Smoke > Health,Critical,BL-CROSS-011,ECL-10.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 All major storefront areas accessible",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/account/dashboard
 [WAIT] dashboard loads
@@ -631,49 +638,47 @@ Ring configurable product @td(CFG_RING.url) accessible at {{FRONT_URL}}; Save fo
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart page loads with 1 Ring line item
 [ACT] expand the Ring line item 'Components list' (collapsed by default on this product)
-[ASSERT] Components list shows '1. Selected text: AGENT-TEST-SMK032' (config detail present, not blank)
+[ASSERT] Components list shows '1. Engraving Text: AGENT-TEST-SMK032' (config detail present, not blank)
 [ACT] click 'Save for later' on the Ring line item
-[WAIT] Ring moves to 'Saved for later' section; active cart = 0 items; cart badge = 0
+[WAIT] Ring moves to 'Saved for later' section; the cart shows the empty state and the cart link has no count badge
 [ASSERT] 'Saved for later' section visible with the Ring item
 [ASSERT] saved card shows product NAME + price only — engraving/config detail is NOT rendered on saved cards by design (getSavedForLater omits configurationItems); do NOT fail on its absence
 [ACT] click 'Move to cart' on the saved Ring item
 [WAIT] Ring restored to active cart; cart badge = 1
-[ACT] expand the restored Ring line item 'Components list' (auto-expanded on restore)","[DOM] 'Add to cart' disabled on PDP load (empty required Text section — BL-CAT-006); enabled after filling the engraving
-[DOM] active-cart Ring 'Components list' (after expand) shows 'Selected text: AGENT-TEST-SMK032' before save
-[DOM] 'Save for later' button present on the cart line item
-[STATE] active cart = 0 items / cart badge = 0 after 'Save for later'
-[DOM] 'Saved for later' section shows the Ring with product name + price (engraving NOT shown on saved card — by design)
-[DOM] after 'Move to cart': Ring restored to active cart, badge = 1
-[DOM] restored Ring 'Components list' shows 'Selected text: AGENT-TEST-SMK032' (config preserved — BL-CART-010)
-[STATE] cart subtotal non-zero after restore (not $0.00)","[GQL] addItem sends configurationSections [{type:Text, customText:'AGENT-TEST-SMK032'}]; returns 200, errors[] empty
+[ACT] expand the restored Ring line item 'Components list'","[DOM] 'Add to cart' disabled on PDP load (empty required Text section — BL-CAT-006); enabled after filling the engraving {OBSERVED}
+[DOM] active-cart Ring 'Components list' (after expand) shows '1. Engraving Text: AGENT-TEST-SMK032' before save {OBSERVED}
+[DOM] 'Save for later' button present on the cart line item {OBSERVED}
+[STATE] after 'Save for later' the active cart shows the empty state and the cart link has no count badge {OBSERVED}
+[DOM] 'Saved for later' section shows the Ring with product name + price (engraving NOT shown on saved card — by design) {OBSERVED}
+[DOM] after 'Move to cart': Ring restored to active cart, badge = 1 {OBSERVED}
+[DOM] restored Ring 'Components list' shows '1. Engraving Text: AGENT-TEST-SMK032' (config preserved — BL-CART-010) {OBSERVED}
+[STATE] cart subtotal non-zero after restore (not $0.00) {OBSERVED}","[GQL] addItem sends configurationSections [{type:Text, customText:'AGENT-TEST-SMK032'}]; returns 200, errors[] empty
 [GQL] moveToSavedForLater returns 200, errors[] empty; getSavedForLater lists the Ring by name/sku (the savedForLaterLineItem fragment does NOT select configurationItems — engraving absent from this payload by design, not data loss)
 [GQL] moveFromSavedForLater returns 200, errors[] empty; restored cart line configurationItems[] = [{name:null, customText:'AGENT-TEST-SMK032', type:'Text'}] (BL-CART-010)
 [CONSOLE] no JS errors during save → restore round-trip
-[NETWORK] no 4xx/5xx on save-for-later mutations","'Add to cart' stays disabled after filling the engraving (BL-CAT-006 gate broken); 'Save for later' button absent (verify the feature is enabled first — if off, mark N/A not FAIL); item stays in active cart instead of moving; 'Saved for later' section absent after save; 'Move to cart' fails or spinner >10s; RESTORED Ring shows blank engraving or restored configurationItems lacks customText (VCST-4205 regression — BL-CART-010 violated)",Remove Ring item from active cart and 'Saved for later' section after test,"VCST-4205, VCST-4499",Automated
+[NETWORK] no 4xx/5xx on save-for-later mutations","'Add to cart' stays disabled after filling the engraving (BL-CAT-006 gate broken); 'Save for later' button absent (verify the feature is enabled first — if off, mark N/A not FAIL); item stays in active cart instead of moving; 'Saved for later' section absent after save; 'Move to cart' fails or spinner >10s; RESTORED Ring shows blank engraving or restored configurationItems lacks customText (VCST-4205 regression — BL-CART-010 violated)",Remove Ring item from active cart and 'Saved for later' section after test,"VCST-4205, VCST-4499 | Corrected: 2026-12-24 components list row label is the section name {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-033,Orders Filters — Status Filter Updates Result Set on /account/orders,Smoke > Orders,Critical,BL-ORD-003,"ECL-3.2, ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
-User logged in as {{USER_EMAIL}}; /account/orders accessible with ≥1 order in any status (at minimum 'New' from the current smoke run); order filter controls visible on the page","front_url={{FRONT_URL}}, email={{USER_EMAIL}}","[NAV] {{FRONT_URL}}/account/orders
+User logged in as {{USER_EMAIL}}; /account/orders accessible with ≥1 order in any status (at minimum 'New' from the current smoke run); the 'Select order status' chip group visible on the page","front_url={{FRONT_URL}}, email={{USER_EMAIL}}","[NAV] {{FRONT_URL}}/account/orders
 [WAIT] order list page loads with ≥1 order visible
-[ASSERT] filter control visible on the page (status filter dropdown, selector, or popover button)
+[ACT] select the 'Orders' radio in 'Orders view'
+[WAIT] the status chips are shown
+[ASSERT] 'Select order status' chip group visible on the page (the Filters dialog holds only 'Created date'; status is not filtered there)
 [ACT] note the total number of orders shown in the unfiltered list — store as N_total
-[ACT] open the status filter (click the filter control, dropdown, or 'Filter' button)
-[WAIT] status filter options panel opens
-[ASSERT] ≥1 status option selectable (e.g., 'New', 'Completed', or equivalent)
-[ACT] select 'New' (or the first available status option)
-[ACT] click 'Apply' button (or equivalent confirm action in the filter panel)
+[ASSERT] ≥1 status chip selectable in the group
+[ACT] click the 'Payment required' chip (if absent, a chip whose status not every listed order has) — store its label as selected_status
 [WAIT] filtered order list reloads
 [ASSERT] orders displayed have the filtered status (all visible rows show the selected status label)
 [ASSERT] total displayed order count ≤ N_total (filter reduced or maintained the list)
-[ACT] click 'Clear filters' or 'Reset' button to reset the order list
-[WAIT] unfiltered order list reloads","[DOM] status filter control ('[data-test-id]' selector or visible 'Filter' button) rendered and visible on /account/orders
-[DOM] filter options panel visible after clicking the filter control (not a no-op)
-[DOM] ≥1 status option visible and selectable within the filter panel
-[DOM] after applying status filter: visible orders reflect the filtered status (no orders with a different status label visible)
+[ACT] click 'Reset filters'
+[WAIT] unfiltered order list reloads","[DOM] 'Select order status' chip group rendered and visible on /account/orders
+[DOM] ≥1 status chip visible and selectable in the group
+[DOM] after clicking the status chip: visible orders reflect the filtered status (no orders with a different status label visible)
 [MATH] filtered order count = count of rows matching the selected status, and that count ≤ N_total
 [STATE] clearing filter restores N_total orders
-[DOM] filter active state indicator visible while filter is applied (e.g., badge count, highlighted control)","[GQL] orders query with status filter returns HTTP 200, errors[] empty
+[DOM] while the filter is applied the clicked chip shows the applied state and 'Reset filters' is visible","[GQL] orders query with status filter returns HTTP 200, errors[] empty
 [GQL] filtered response items[] contain only orders matching the selected status
-[CONSOLE] no JS errors during filter open, apply, or clear
-[NETWORK] no 4xx/5xx on filtered orders request",Filter control absent on /account/orders (BL-ORD-003); filter panel does not open on click; orders with non-matching statuses visible after filter applied; clearing filter does not restore full list; JS error on filter open or apply; filter panel has no 'Apply' button (agent must not skip it — explicit click required per project rule),none,VCST-4499 | Promoted: REG-2026-09-07-1342 (2026-09-07),Automated
+[CONSOLE] no JS errors during filter apply or clear
+[NETWORK] no 4xx/5xx on filtered orders request",'Select order status' chip group absent on /account/orders (BL-ORD-003); clicking a chip does not change the list; orders with non-matching statuses visible after filter applied; 'Reset filters' absent while a chip is applied or does not restore the full list; JS error on applying or clearing the filter,none,"VCST-4499 | Promoted: REG-2026-09-07-1342 (2026-09-07) | Corrected: 2026-12-24 status filtering moved from the Filters dialog to the chip group {OBSERVED} (vcst, theme 2.66.0-alpha.2764, REG-2026-12-23-1939-W0)",Automated
 SMK-034,Payment — Saved Skyflow Card Cart Payment Succeeds (Revenue-Path Guard),Smoke > Payment,Critical,"BL-PAY-003, BL-CHK-002, BL-ORD-001","ECL-1.1, ECL-14.6","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Lean daily GO/NO-GO guard for the saved-Skyflow-card cart-payment revenue path (VCST-5009 / vc-frontend PR#2328). USER_DEFAULT ({{USER_EMAIL}}) must hold the saved canonical Mastercard ending 0015 (SKYFLOW_MC) and a saved shipping address. The card is saved by one /cart Skyflow payment with 'Save card for future payments' ticked (KB-2A76DF9E; PAY-SKY-009 flow). Skyflow configured with AllowCartPayment=true (cart-inline form). Deep vault-PUT / race-guard coverage lives in suite 040a (PAY-SKY-016/017) — this smoke case only confirms a saved-card order completes. No DevTools network capture, no multi-card switching.

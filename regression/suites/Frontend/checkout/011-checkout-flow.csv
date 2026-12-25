@@ -2,14 +2,17 @@
 "CHK-001","Checkout - Delivery Option Selection","Checkout > Shipping","Critical","BL-CHK-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Products in cart","url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/cart
-[ASSERT] Verify shipping options section visible
+[ASSERT] Verify delivery option buttons visible in the Shipping details section
 [ACT] click 'Shipping' delivery-option button
-[WAIT] Wait for address form to render
-[ASSERT] Verify shipping address form appears
-[ASSERT] Verify shipping method list visible","[DOM] 'Shipping' delivery-option button shows active/selected state
-[DOM] Shipping address form fields rendered (Street City State ZIP Country)
-[DOM] At least one shipping method option listed","[API] GET /storefronts/shipping-methods returns non-empty array
-[CONSOLE] No errors on delivery option selection","Delivery option not selectable; address form does not appear after selection","none","VCST-4499","Automated"
+[WAIT] Wait for the shipping address area and the delivery method list to settle
+[KEY] record whether an address is already shown or the 'Please select a shipping address' link is shown
+[ACT] open the address control (the 'Please select a shipping address' link, or the edit icon data-test-id='select-address-button' beside the shown address)
+[WAIT] an address dialog opens
+[ACT] close the dialog without changes","[DOM] 'Shipping' delivery-option button shows active/selected state {OBSERVED}
+[DOM] the address area shows either an address or the 'Please select a shipping address' link; no inline Street/City/ZIP fields are rendered on the cart page {OBSERVED}
+[DOM] the opened dialog is the 'Select address' list when the account has saved addresses, or the new-address form (Country, City, Street, ZIP) when it has none {OBSERVED}
+[COUNT] delivery method options listed >= 1 {OBSERVED}","[API] GraphQL cart availableShippingMethods is non-empty {OBSERVED}
+[CONSOLE] No errors on delivery option selection","Delivery option not selectable; no control to choose an address; dialog does not open; no delivery method listed","none","VCST-4499 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} Single-page checkout takes the address from the address dialog; there is no inline address form. Catches: the delivery option not switching, no way to enter a shipping address, or no shipping method offered.","Automated"
 "CHK-002","Checkout - Enter Shipping Address","Checkout > Shipping","High","BL-CHK-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Products in cart; new shipping address entered via the Add New dialog (runnable regardless of whether the user already has saved addresses)","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/cart
@@ -120,19 +123,17 @@ All checkout info valid and reviewed, user at order review step","url={{FRONT_UR
 [ADMIN] Order appears in {{ADMIN_URL}}/orders with correct status","Confirmation page never loads; order number not displayed; cart not cleared after submission","Cancel order via {{ADMIN_URL}}/orders if order was placed","VCST-4499","Automated"
 "CHK-009","Checkout - Order Confirmation Page","Checkout > Confirmation","High","BL-ORD-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Order just placed successfully, user on confirmation page","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[ASSERT] Verify order number displayed on confirmation page
-[ASSERT] Verify all ordered line items listed on confirmation
-[ASSERT] Verify shipping address shown on confirmation
-[ASSERT] Verify shipping method shown
-[ASSERT] Verify order totals shown (subtotal, shipping, tax, total)
-[ASSERT] Verify confirmation email message or notification shown
-[ASSERT] Verify order status shown as 'New'","[DOM] Order number visible and non-empty
-[DOM] All line items from cart listed
-[DOM] Shipping address matches what was entered
-[MATH] Totals consistent with cart totals
-[DOM] Email confirmation reference visible (e.g. 'A confirmation has been sent to your email')
-[STATE] Order status = New","[API] GET /account/orders/{orderId} returns order with New status
-[CONSOLE] No errors on confirmation page","Order number missing; line items not displayed on confirmation; status not shown","Cancel order via {{ADMIN_URL}}/orders if needed","VCST-4499","Automated"
+Cart has items; check 'Same as shipping' for the billing address if it is unchecked (Place order stays disabled without it); before placing the order record the cart's lines, shipping address, delivery method and totals (CART_SNAPSHOT). Place the order and stay on /checkout/completed.","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[ASSERT] Verify order number displayed on confirmation page
+[ASSERT] Verify the 'You will be notified via email about the order status change' notice and the 'Show order' link
+[KEY] record ORDER_NUMBER
+[ACT] click 'Show order'
+[WAIT] order detail page loads","[DOM] confirmation page shows a non-empty order number, the email notice and a 'Show order' link {OBSERVED}
+[REL] the order detail is the one numbered ORDER_NUMBER {BL} (BL-ORD-001)
+[REL] detail line items (name, quantity) equal CART_SNAPSHOT lines - no extra, none missing {BL}
+[REL] detail shipping address and delivery method equal those selected at checkout {BL}
+[MATH] detail total = subtotal + shipping + tax, and each of the four = its CART_SNAPSHOT value {BL}
+[STATE] order status on the detail page is 'New' {OBSERVED}","[API] GET /account/orders/{orderId} returns order with New status
+[CONSOLE] No errors on confirmation page","Order number missing; Show order leads to a different order; a line, address, method or total differs from the cart; status not shown","Cancel order via {{ADMIN_URL}}/orders if needed","VCST-4499 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} The confirmation page shows the order number, a notice and a Show order link; lines, addresses, method, totals and status are on the order detail page. Catches: order detail differing from the cart that was placed. Overlaps ORD-013 (014).","Automated"
 "CHK-026","Checkout Validation - Empty Required Fields","Checkout > Validation","Critical","BL-CHK-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User at checkout shipping address step, all fields empty","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/cart and proceed to checkout shipping step
@@ -420,22 +421,27 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and proceed to checko
 [STATE] user can proceed to enter a new card for payment","[API] DELETE /payment-methods/{id} or equivalent returns 200/204
 [CONSOLE] no JS errors on card deletion
 [NETWORK] no 4xx/5xx on delete request","deleted card still visible after removal; delete button has no effect; page error on delete; confirmation dialog not dismissible","Verify card removal; complete checkout with new card if needed","Coverage Gap Analysis","Manual"
-"CHK-058","Ship-To Address - Default or Favorite Address Pre-Selected at Checkout","Checkout > Shipping > Address Selector","High","BL-CHK-005","ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
+"CHK-058","Ship-To Address - Favorite Organization Address Listed First at Checkout","Checkout > Shipping > Address Selector","High","BL-CHK-005","ECL-14.1","[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
 [PRE:RESET_CART]
-User logged in; user has at least one saved address marked as default or favorite; cart has items","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and proceed to checkout
-[ACT] click 'Shipping' delivery-option button if not auto-selected
+Organization account with at least 2 saved addresses; the case adds its own product; the cart may already show the user's last used shipping address. The case marks one organization address favorite itself and removes the mark in Cleanup.","url={{FRONT_URL}}; role=TECHFLOW_ADMIN; address=live-discover (from the popup's address list)","[SETUP] add one buyable product to the cart
+[NAV] {{FRONT_URL}}/cart signed in as TECHFLOW_ADMIN
+[KEY] record the address shown in Shipping details, or 'none' (SELECTED_BASELINE)
+[ACT] open the address selection popup
+[WAIT] the list renders
+[KEY] read the organization addresses from the popup's GraphQL response (currentOrganizationAddresses)
+[KEY] choose an address that is not favorite, not first in the list and not SELECTED_BASELINE (FAV); record its street, city, state, ZIP, country and id
+[ACT] close the popup without selecting
+[SETUP] in the signed-in session send mutation addAddressToFavorites(command: { addressId: FAV.id }); errors[] empty
+[SETUP] delete the cart with mutation removeCart(command: { cartId, userId }) and add one buyable product; the new cart has no shipments
+[NAV] reload {{FRONT_URL}}/cart
+[ACT] click 'Shipping' if it is not already selected
 [WAIT] wait for address section to render
-[ASSERT] verify default or favorite address is pre-selected (highlighted or shown as selected)
-[ASSERT] verify selected address displays street, city, state, ZIP, and country
-[ASSERT] verify 'Proceed' or 'Continue' button active with pre-selected address","[DOM] default/favorite address is selected state at checkout load (no manual selection needed)
-[DOM] selected address shows full address fields (street, city, state, ZIP, country)
-[STATE] user does not need to manually select an address to proceed
-[DOM] Continue/Next step button is active with pre-selected address","[API] getCart or checkout query returns pre-selected default address in deliveryAddress field
-[API] currentCustomerAddresses query called on popup open with default sort. Personal account: default sort lastName:asc; pre-selected address = first item unless a different isDefault exists. Org account: default sort isFavorite:desc; pre-selected address = first isFavorite or first item. If isFavorite field is absent/null (not populated by Platform seed), fallback is isDefault=true or first-by-sort. Standard GraphQL errors empty.
+[KEY] record whether the Shipping details block shows an address or the 'Please select a shipping address' link (SELECTED_BEFORE)
+[ACT] open the address selection popup
+[WAIT] the list renders","[DOM] the 'Select address' popup lists FAV first with the favorite star {SPEC} (VCST-4710)
+[REL] SELECTED_BEFORE == SELECTED_BASELINE: marking FAV favorite does not change the address the cart fills in (the user's last used shipping address, or none) {OBSERVED}","[API] the address query returns FAV with isFavorite = true
 [CONSOLE] no JS errors on checkout address load
-[NETWORK] no 4xx/5xx on address section render","no address pre-selected (user must manually pick every time); wrong address pre-selected (not the default/favorite); address form shown blank instead of pre-filled","No cleanup required","Coverage Gap Analysis, Synced: VCST-4710 (2026-04-23) — new pre-selection behavior via composable default sort","Reviewed"
+[NETWORK] no 4xx/5xx on address section render","FAV missing from the popup, not listed first, or shown without the favorite star; address list shown blank","removeAddressFromFavorites(command: { addressId: FAV.id })","Coverage Gap Analysis, Synced: VCST-4710 (2026-04-23) — new pre-selection behavior via composable default sort | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} The persona had no favorite or default address and the UI offers no make-default control, so the case creates its own favorite on an organization address and removes it. Catches: a favorite address not listed first or shown without its star, or a favorite mark that changes the cart's filled-in address. Corrected: 2026-12-25 REG-2026-12-25-0345-RECHK {OBSERVED} a fresh cart fills in the user's last used shipping address, not the favorite.","Automated"
 "CHK-059","Ship-To Address - Search and Select Different Address Updates Shipping Methods","Checkout > Shipping > Address Selector","High","BL-CHK-005","ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 TechFlow org (id @td(TECHFLOW_ORG_ADDRESSES.org_id)) has 22 addresses across 3 countries / 13 US+CA regions / 20 cities seeded per npm run seed:b2b:addresses (fixture test-data/b2b/addresses.csv). Log in as a TechFlow org member. Cart has items.","url={{FRONT_URL}}
@@ -880,17 +886,23 @@ User has 3+ saved addresses; address popup open. Seed data: npm run seed:b2b:add
 [NETWORK] no 4xx/5xx","spinner never resolves; previous results still shown; 500 error displayed; JS TypeError","Clear search; close popup","Promoted from VCST-4710-SF-010 / TLC-2026-04-23-1230 / BA report 2026-04-23","Reviewed"
 "CHK-097","Address Popup — Select Address Updates Checkout Shipping Address","Checkout > Shipping > Address Popup > Selection","Critical","BL-CHK-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User logged in as {{USER_EMAIL}} with 1+ saved addresses; cart has items","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart
+User logged in as {{USER_EMAIL}} with 2+ saved addresses, or the case creates one; cart has items","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart
 [WAIT] cart loaded
+[KEY] record the address currently shown in Shipping details (ADDR_BEFORE)
 [ACT] open address selection popup
 [WAIT] address list renders
-[ACT] click on any address row to select it
-[WAIT] popup closes and shipping address updates in Shipping Details section","[DOM] popup closes after address selection
-[DOM] selected address appears in the 'Shipping Details' section of the cart page
-[STATE] checkout can proceed with the selected address
-[DOM] address details (street, city, country) shown in Shipping Details match the selected row","[API] checkout shipping address update call returns 200; errors[] is empty
+[ACT] click a row whose address differs from ADDR_BEFORE
+[WAIT] the row is marked active
+[KEY] record that row's street, city, country (ROW)
+[ASSERT] the row is marked active and the popup is still open
+[ACT] click 'OK'
+[WAIT] popup closes and the Shipping details section updates","[STATE] before OK the popup is still open and Shipping details still show ADDR_BEFORE {OBSERVED}
+[DOM] after OK the 'Select address' dialog is no longer in the page {OBSERVED}
+[REL] Shipping details street, city and country equal ROW {OBSERVED}
+[REL] the shown address differs from ADDR_BEFORE {OBSERVED}
+[STATE] checkout can proceed with the selected address {OBSERVED}","[API] checkout shipping address update call returns 200; errors[] is empty
 [CONSOLE] no JS errors on address selection
-[NETWORK] no 4xx/5xx","popup stays open after selection; wrong address shown in Shipping Details; Shipping Details unchanged; spinner >5s","No cleanup (address selection persists for session)","Promoted from VCST-4710-SF-011 / TLC-2026-04-23-1230 / BA report 2026-04-23","Reviewed"
+[NETWORK] no 4xx/5xx","popup applies on row click or stays open after OK; wrong address shown in Shipping Details; Shipping Details unchanged; spinner >5s","Delete the address the case created, if any","Promoted from VCST-4710-SF-011 / TLC-2026-04-23-1230 / BA report 2026-04-23 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2133-W2 {OBSERVED} The address dialog needs OK to confirm; clicking a row only marks it active. Catches: OK not applying the chosen address, or the wrong address shown in Shipping details.","Automated"
 "CHK-098","Address Popup — Pagination Loads Next Page of Addresses","Checkout > Shipping > Address Popup > Pagination","High","BL-CHK-001","ECL-3.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 TechFlow org has 22 addresses seeded - run: npm run seed:b2b:addresses (source fixture test-data/b2b/addresses.csv; teardown npm run seed:b2b:addresses:teardown). At the storefront page size of 6 that is ceil(count / 6) = 4 pages with a partial final page. Do NOT assert a literal last-page size: @td(TECHFLOW_ORG_ADDRESSES.count) is 22 but only 21 are shipping-selectable (ADDR-006 is Billing-only), so the final page holds 4 or 3 depending on whether the modal filters to shipping-capable rows. The page COUNT is 4 either way. Address popup open. ADDRESS LEVEL: the popup shows ORGANIZATION addresses for a corporate member and PERSONAL account addresses otherwise - the storefront switches on isCorporateMember (useCheckout.ts:349), which selects both the GraphQL operation (currentOrganizationAddresses vs currentCustomerAddresses) and the column set (4 corporate columns vs 5 personal). This case is the ORG level, so it must run as a TechFlow member; a personal-account login would see that user's own addresses instead and the 22-row fixture would not apply. NOTE: the previously referenced test-data/addresses/techflow-org-addresses-state-20260423.json never existed in the repo - do not look for it.","url={{FRONT_URL}}, org_user={{ORG_USER_EMAIL}}, org_pass={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart logged in as {{ORG_USER_EMAIL}}
