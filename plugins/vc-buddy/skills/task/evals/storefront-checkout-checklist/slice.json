@@ -1,0 +1,18 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2815,
+  "base": "cd479812063d2b9f50507dd63225a900a39305c8",
+  "commit": "b95841bbf7c13977ef8ab658a784793af648b03d",
+  "change": "List what is missing under a disabled place order button",
+  "files": [
+    "client-app/shared/checkout/components/checkout-checklist.vue",
+    "client-app/shared/checkout/components/checkout-checklist.test.ts",
+    "client-app/shared/checkout/composables/useCheckoutChecklist.ts",
+    "client-app/shared/cart/constants/index.ts",
+    "client-app/shared/cart/utils/index.ts"
+  ],
+  "remarks": [
+    5032857917,
+    5032857319
+  ]
+}

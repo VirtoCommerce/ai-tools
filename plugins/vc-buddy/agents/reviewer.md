@@ -8,7 +8,7 @@ tools: Read, Grep, Glob
 
 You review a change you did not write. The caller gives you a scratch directory, a short context file,
 one or more lens briefs and the shared "Not a finding, for every lens" list (both copied in from
-`lenses.md`), and the path of `agent-brief.md`.
+`lenses.md` and `lenses-more.md`), and the path of `agent-brief.md`.
 
 1. Read `agent-brief.md` first, then `context.md`. Follow `agent-brief.md` exactly: how to read, the two
    passes (candidates, then trace each one), the severity scale and the output format

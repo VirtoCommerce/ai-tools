@@ -5,14 +5,14 @@ agents, and a second fresh agent tries to disprove what they report. You fix wha
 operator is asked nothing here, but hears how it goes (asking.md, "Saying how it goes"). A genuine product ambiguity
 found here goes to the operator in product terms, as in phase 3 of the `task` skill.
 
-Files next to this one: [lenses.md](lenses.md) (one brief per lens), [agent-brief.md](agent-brief.md)
+Files next to this one: [lenses.md](lenses.md) (one brief per lens), [lenses-more.md](lenses-more.md) (what to add to some of them), [agent-brief.md](agent-brief.md)
 (how every review agent works, severity scale, output format).
 
 Steps 1 to 8 describe a vc-frontend change. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a
 Draft pull request instead: "A `vc-module-*` change" at the end of this file.
 
 **Each round** starts with a line to the operator: the round, what the last one found and how much of it is fixed, what
-is left. It ends with a journal line (SKILL.md, "The journal"): `journal.mjs review <round> <found> <fixed> <dropped>`,
+is left. It ends with a journal line (journal.md): `journal.mjs review <round> <found> <fixed> <dropped>`,
 where found is what the reviewers reported after merging duplicates and dropped is what the refuter or you rejected.
 
 ## 1. Prepare a scratch directory
@@ -43,17 +43,17 @@ The reviewers have no shell, so everything they need is a file:
 
 ## 2. Choose the lenses
 
-Always `correctness` and `conventions`. Add the rest from the table:
+Always `correctness`, `conventions` and `reuse`. Add the rest from the table:
 
 | Add | When the diff has |
 |---|---|
 | `styles` | any template or style change |
 | `ui` | templates and messages |
 | `ui-kit` | `client-app/ui-kit/**` |
-| `consumers` | anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit |
+| `consumers` | anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit, or a type `core-api` re-exports (`client-app/i18n.ts` too) |
 | `architecture` / `design` | new files or a new pattern |
 | `security` | `v-html`, URLs, auth, permissions |
-| `commerce` | cart, checkout, prices, orders |
+| `commerce` | cart, checkout, orders, or a price, total, currency or quantity shown, computed or sent anywhere |
 | `tests` | changed tests |
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
@@ -66,7 +66,7 @@ A change under a module's `StorefrontApp/` is a frontend change: its lines get t
 ## 3. Start the reviewers
 
 Each reviewer is `vc-buddy:reviewer`. Give it: the scratch directory path, `context.md`, its lens
-section(s) from [lenses.md](lenses.md) copied in verbatim, the section "Not a finding, for every lens" from
+section(s) from [lenses.md](lenses.md) and [lenses-more.md](lenses-more.md) copied in verbatim, the section "Not a finding, for every lens" from
 [lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
 Every reviewer is also told to apply `rules/comments.md` and, when it exists, `rules/observed.md`: behaviour QA saw
 around this change and what the feature's domain map says about it; a change that alters one of those behaviours,
@@ -74,7 +74,7 @@ when `context.md` does not say the task asked for it, is a finding. Copy nothing
 code.
 
 - **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
-  chosen lenses except `styles`, and except `ui-kit` and `consumers` when a kit file changed.
+  chosen lenses except `styles` and `reuse`, and except `ui-kit` and `consumers` when a kit file changed.
 - **Larger change:** one `reviewer` per lens, at most five running at once; start the rest as slots free up.
 - **`styles` always has its own `reviewer`, on the session's model** (no `model` override, no cheaper
   model), whenever a style line changed (defined under the table), and is never folded into a combined pass. It gets the style
@@ -82,6 +82,9 @@ code.
   `designs-and-presets.md`, `client-app/assets/styles/README.md`) and the principle "nothing new without
   need": a new token, modifier scheme, mixin, utility or pattern is a finding when an existing one does the
   job. Its findings are fixed whatever their severity.
+
+- **`reuse` always has its own `reviewer`:** its work is searching the repository, which a reviewer with other
+  lenses skips. Give it `ui-kit.md` from `rules/` too. Its surviving findings are fixed whatever their severity.
 
 Reviewers are static: they read, they never run anything. What they put under `## Needs a run` is
 **yours to run, not to report**: you own the machine. Run each command or visual check they name in this
@@ -119,6 +122,7 @@ what survives with a concrete trigger, and set the severity yourself by the scal
   nearest existing component or the named kit prop, slot or token. Never with `!important`, restyling a
   kit component from outside, or a hand-built copy of one; when the kit cannot do what the design
   shows, that is a product decision for the operator, not a local patch.
+- Fix every surviving `reuse` finding, whatever its severity: use the existing piece, or give both places one.
 - Fix every surviving `comments` finding, whatever its severity: delete the comment, or cut it to the reason.
 - A finding you cannot fix without a product decision goes to the operator, in their terms.
 
@@ -174,13 +178,43 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    - **A missing repository:** clone it next to the module, as the skill offers first.
 4. **Alongside it, one `vc-buddy:reviewer`** over a scratch directory prepared as in section 1 (with the
    module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with
-   `rules/comments.md`, `conventions` from [lenses.md](lenses.md) when the module has written rules of its own, and this
+   `rules/comments.md`, `conventions` from [lenses.md](lenses.md) and [lenses-more.md](lenses-more.md) when the module has written rules of its own, and this
    security brief, copied in verbatim:
 
    > **Security.** Every new endpoint, controller action, xAPI query or mutation checks a permission (the
    > module's permission constants, or the authorization of the xAPI builder base it derives from), not just
    > `[Authorize]`. No secret in code, settings defaults or logs. Input is validated the way the module validates
    > the same kind of input. Every list is paged. Lens `security`.
+
+   and this backend brief, copied in verbatim too:
+
+   > **Backend.** Read each new handler and service whole, and answer each point with a line or "clean".
+   >
+   > - **Values.** For each price, quantity, currency, date and status: which one is it, and is it compared with the
+   >   same kind? Try a volume price, a second currency, an inactive or deleted product, a cancelled order. Find how
+   >   the module already decides the same state, and compare.
+   > - **Omitted arguments.** For each optional argument: what happens when it is null or empty, and when the caller is
+   >   an administrator who skips the authorization handler? A client mistake returns a validation error.
+   > - **"First" and "last".** Every `First`, `[0]` and "latest" has an order that cannot tie.
+   > - **Data size.** What is loaded before paging and filtering? Name what grows with the customer's data. A new
+   >   filter on a large table has an index, also when the table belongs to another module.
+   > - **Cache.** What is in one entry, how many entries exist, which event drops them and how often. Cached objects
+   >   are not changed after they are read.
+   > - **New extension points.** Write the likely override of each new `protected virtual` member: does it get the
+   >   request or criteria, can it reach the helpers it needs, does a partial override fail silently? A GraphQL field of
+   >   an object type uses `ExtendableField`. A signature that cannot change after release is `medium`.
+   > - **Boundaries.** No reference to another business module's `.Data` package. Public constants and contracts are in
+   >   `.Core`. A new public type does not repeat the name of a type in a referenced package.
+   > - **Text is true.** Each schema description, XML doc and comment matches the code, for every query that returns
+   >   the type and every null case. A false one is a finding, also when it is short.
+   > - **Cancellation.** A `CancellationToken` that is accepted is passed on, except into a load shared through a
+   >   cache.
+   >
+   > For a module, these replace the shared "Not a finding" list: a missing test is a finding when you name the line
+   > whose removal no test notices; repeated work is a finding when the caller or the customer's data sets how often it
+   > runs. Lens `backend`.
+
+   A new handler or service of more than about 300 lines gets a second fresh `reviewer` with the backend brief alone.
 
 5. **Refute.** Every finding, from the skill and from the reviewer, goes to `vc-buddy:refuter` with the scratch
    directory, as in section 4 ("Merge and refute"); mark which findings came from `review-pr-virto` and that the

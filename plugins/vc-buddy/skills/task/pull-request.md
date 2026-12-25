@@ -212,7 +212,7 @@ ends, first what keeps it a Draft whatever CI says: a paired pull request waits 
 pull requests"), a module PR for its own review, a later part of a split task for its previous part ("Parts
 stacked on each other"). Otherwise:
 
-- all green, and nothing in phases 4–6 left open: `journal.mjs pr <url>` (SKILL.md, "The journal"), `gh pr ready <number>` and a short message ending in its "➡️ Что
+- all green, and nothing in phases 4–6 left open: `journal.mjs pr <url>` (journal.md), `gh pr ready <number>` and a short message ending in its "➡️ Что
   дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего".
 - a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
   operator what is stuck, per phase 8.
@@ -336,5 +336,5 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
 - After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed. When
   a fix changes what the page looks like, show it first: the page in the browser pane and "Ревьюер попросил <что>,
   теперь так. Нормально?"; push after the yes (a "change this" goes back to the fix). Nothing else is asked.
-- When the PR is merged or closed: SKILL.md, "Finishing". When a part of a split task is
+- When the PR is merged or closed: finishing.md. When a part of a split task is
   merged, the next part follows "Parts stacked on each other", "When the previous part is merged".

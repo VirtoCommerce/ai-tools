@@ -51,7 +51,7 @@ start of every self-review round: what you are doing now, what the step before g
 > Код готов, проверки зелёные. Сейчас самопроверка, круг 1: пять проверяющих читают код.
 > Осталось: исправить, что найдут, и открыть PR. Планирую ещё 2 круга, но может выйти больше.
 
-- **A time needs a basis.** `journal.mjs step` (SKILL.md, "The journal") prints how long the step usually took in past
+- **A time needs a basis.** `journal.mjs step` (journal.md) prints how long the step usually took in past
   tasks: "обычно минут 25". Without that, use what this task has shown ("прошлый круг занял 8 минут"). With neither,
   say so: "сколько займёт, пока не знаю". Never a number out of the air.
 - **A plan is said as a plan:** "планирую ещё 2 круга, но может выйти больше", never "осталось 2 круга".
@@ -115,7 +115,7 @@ one at a time, each with your recommended answer first and a few plain words of 
 
 Then the promise in one line, roughly how long ("Saying how it goes": a time needs a basis) and that nothing more is
 asked until the show: "Дальше работаю сам, около 40 минут. До показа ничего не спрошу." Log the minutes you named
-(SKILL.md, "The journal"). When the module's deployment will need a merge, it says so: "…ничего
+(journal.md). When the module's deployment will need a merge, it says so: "…ничего
 не спрошу, только попрошу влить выкатку серверной части, когда она будет готова", or, when the team merges it,
 "…только дам сообщение для команды, чтобы влили выкатку серверной части". A module-only task has no show: no
 sign-in, prototype or criteria questions, and the promise runs until the pull request.

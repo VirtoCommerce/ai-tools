@@ -1,0 +1,23 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2780,
+  "base": "ed2920eac7487795185122ec6f0705b18c99dd4d",
+  "commit": "8edf4c60253f38fde5dc5635aa8eefe571d6fe76",
+  "change": "New look for the product configurator with long option lists",
+  "files": [
+    "client-app/shared/catalog/components/configuration/configuration-price-breakdown.vue",
+    "client-app/shared/catalog/components/configuration/configuration-details-modal.vue",
+    "client-app/shared/catalog/components/configuration/configuration-mobile-bar.vue",
+    "client-app/shared/catalog/components/configuration/product-configuration-checklist.vue",
+    "client-app/shared/catalog/composables/useConfigurationStatus.ts",
+    "client-app/shared/catalog/components/product-price.vue"
+  ],
+  "remarks": [
+    4928272369,
+    4928272413,
+    4928272427,
+    4928272352,
+    4945702071,
+    4945701953
+  ]
+}

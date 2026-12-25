@@ -25,13 +25,20 @@ For each finding:
   and per-instance state then cannot be seen by the next instance. Does the late result write state the next
   instance sees? If neither, there is no race.
 
-Three kinds of finding are judged differently:
+Some kinds of finding are judged differently:
 
 - **A comment** (lens `comments`, quoting `rules/comments.md`): the comment line is its own trigger. Only **Rule**
   and **Existed before** apply.
 - **A public contract in a `vc-module-*` repository:** a change to a public or `protected virtual` member, the xAPI
   schema, a REST contract, settings, permissions or the database schema of a shipped package has a concrete trigger
   by definition: any downstream project that uses it. Only **Existed before** and **Guard** apply.
+- **Reuse** (lens `reuse`): the second copy, or the code nothing reaches, is its own trigger. Open both places. Drop it
+  only when the existing piece does not fit this case, when the two would change for different reasons, or by
+  **Existed before**.
+- **English text in another locale** (lenses `ui`, `trivial`): a finding here even where the repository's i18n rule
+  accepts it as a fallback. Drop it only when the language keeps the word in English.
+- **A new query, endpoint or caller that uses an old gap** (a permission not checked, a list not paged): **Existed
+  before** does not drop it; say that the old code has it too.
 - **A finding from `review-pr-virto`** already carries `file:line` evidence: do not re-litigate its **Path**; apply
   the other checks.
 

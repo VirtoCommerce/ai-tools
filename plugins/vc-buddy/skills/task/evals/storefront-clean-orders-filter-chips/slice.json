@@ -1,0 +1,18 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2795,
+  "base": "cff2f351cb045402beaeacfedbb43fa4a0cbbdf2",
+  "commit": "0885b5defe3a2a778586560b09c661826a1dfa56",
+  "change": "Order status chips and All/My orders in the account menu",
+  "files": [
+    "client-app/shared/account/components/orders/orders-filter-chips.vue",
+    "client-app/shared/account/components/orders/orders-filter-chips.test.ts",
+    "client-app/shared/account/composables/useOrderScope.ts",
+    "client-app/shared/account/composables/useOrderScope.test.ts",
+    "client-app/shared/account/composables/useUserOrders.ts",
+    "client-app/shared/account/composables/useUserOrders.test.ts",
+    "client-app/shared/account/composables/useUserOrdersFilter.ts",
+    "client-app/shared/account/composables/useUserOrdersFilter.test.ts"
+  ],
+  "remarks": []
+}

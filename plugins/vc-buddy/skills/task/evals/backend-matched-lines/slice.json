@@ -1,0 +1,21 @@
+{
+  "repo": "VirtoCommerce/vc-module-x-order",
+  "pullRequest": 62,
+  "base": "8ca0f11713278f4706a04832a4ffbf4c0eb105e3",
+  "commit": "d8a026593930e7736eb4d7dbdb27fe8cedea41f2",
+  "change": "Return the order lines that match the search keyword",
+  "files": [
+    "src/VirtoCommerce.XOrder.Core/CustomerOrderAggregate.cs",
+    "src/VirtoCommerce.XOrder.Core/Schemas/CustomerOrderType.cs",
+    "src/VirtoCommerce.XOrder.Core/VirtoCommerce.XOrder.Core.csproj",
+    "src/VirtoCommerce.XOrder.Data/Queries/SearchOrderQueryHandler.cs",
+    "src/VirtoCommerce.XOrder.Data/VirtoCommerce.XOrder.Data.csproj",
+    "src/VirtoCommerce.XOrder.Web/module.manifest",
+    "tests/VirtoCommerce.XOrder.Tests/Queries/SearchOrderQueryHandlerTests.cs"
+  ],
+  "remarks": [
+    4950682441,
+    4950682456,
+    4950682485
+  ]
+}

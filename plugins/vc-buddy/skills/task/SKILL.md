@@ -19,11 +19,11 @@ first.
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
 [backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
-[knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up),
-[deploy.md](deploy.md) (putting the pull requests' builds on a test environment),
-[new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet),
-[task-status.md](task-status.md) (where the task and its pull requests stand, told in the chat),
-[digest.md](digest.md) (all the operator's tasks at a glance).
+[knowledge.md](knowledge.md) (domain maps, observed behaviour),
+[deploy.md](deploy.md) (builds on a test environment),
+[new-environment.md](new-environment.md) (an environment with no store yet),
+[task-status.md](task-status.md) (where the task stands),
+[digest.md](digest.md) (all their tasks), [journal.md](journal.md), [finishing.md](finishing.md).
 
 ## Ground rules
 
@@ -48,20 +48,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   whether the branch is on origin yet, backend address, dev server port, the task's own environment (`Env:`, environment.md), environment settings you changed, the operator's product answers and their answers before the work, technical choices and why, the `KB:` line
   ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ([parts.md](parts.md)). Update it as they change; read it first
   when a task resumes. Before the worktree exists, keep it and write it in then.
-- **The journal.** The task's numbers for its report and for honest time estimates, one short command each:
-  ```
-  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" task <KEY>
-  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" step <planning | building | showing | self_review | pull_request | remarks | deployment>
-  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" review <round> <found> <fixed> <dropped>
-  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" promise <minutes>
-  node "${CLAUDE_PLUGIN_ROOT}/bin/journal.mjs" pr <pull request url>
-  ```
-  `task` as soon as the ticket is known, again in every new session on it and when the session turns to another ticket.
-  `step` when the kind of work changes: `planning` (phases 1 to 3), `building` (4), `showing` (5), `self_review` (6),
-  `pull_request` (7), `remarks` (each round of CI failures or comments in 8), `deployment`. It prints
-  `usual.minutes`, the median of past tasks, or null when there are too few. `review`: review.md. `promise`: the
-  minutes told before the work. `pr`: right before a pull request first goes to people (`gh pr ready`). Never
-  mentioned to the operator; when a command says `ok: false`, go on without it. Subagents never write to it.
+- **The journal.** One short command when the ticket is known, when the kind of work changes, after a review round, a
+  promise and a new pull request: [journal.md](journal.md). Never mentioned to the operator.
 
 ## The phases
 
@@ -79,8 +67,7 @@ Runs as soon as intake has decided the repository (intake.md, "Which repository"
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
-In the background, once per session: `node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" pending --publish` writes the reports
-of finished tasks that have none yet; nothing to tell the operator.
+Then, once per session, the background command of journal.md, "Reports left over".
 
 Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). A module task runs its doctor once,
 in backend.md, "Plan", step 1, instead of here; a task on both repositories runs both. If `ok` is false, run the
@@ -157,7 +144,9 @@ resumes there instead (intake.md, "Resuming").
    read it if you do not see it).
 7. **Confirm the server side.** If intake flagged a possible backend gap, settle it now from the code (intake.md,
    "Backend needed") before telling the operator anything: a released module already serves it, the module changes
-   too ("Backend modules" below), or it is one of the stops in backend.md.
+   too ("Backend modules" below), or it is one of the stops in backend.md. For every price, total, count, status and
+   action on the screen write into the notes the API field or operation it comes from. A number the page would have to
+   work out itself is a missing field, not a formula.
 8. **Plan the stages.** A large feature is split into stages, each ending in something the operator can see
    (phase 5). There is no limit on the size of the change: a large PR is fine, a cut-down feature is not. If the repository's convention asks for a design spec next to the code (vc-frontend:
    `client-app/modules/<module>/specs/<KEY>-<topic>/`, core: `client-app/core/specs/`), write it as a developer
@@ -214,7 +203,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
   look, switch the pane to the mobile size yourself with `resize_window`), and ask: does it look right? For a small visual change, show the before and after screenshots side
   by side first. "Change this" goes back to phase 4. A staged feature does this after every stage. The last "yes"
   brings pull-request.md's questions 1 and 3 ("After it opens"), one at a time.
-- Remember what was checked (designs, presets, light / dark, pages) in the task notes: the PR description says it.
+- Remember what was checked (designs, presets, dark, pages) in the notes for the PR description.
 
 ### 6 · Review
 
@@ -246,11 +235,5 @@ An agreed split stays one task under one ticket, its parts run phases 3 to 8 in 
 
 ## Finishing
 
-When the operator is done with the task (the PR is merged or closed, as the task status also shows, or they say so;
-in parts, every part's PR): ask
-whether to switch back any environment setting you changed (environment.md) and to put back a shared test environment
-the task deployed to (deploy.md, "Putting it back"), remind them to delete the task's own environment (environment.md, "Deleting it"), stop the dev server you started, and
-tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Then the task's report, without asking: `node "${CLAUDE_PLUGIN_ROOT}/bin/report.mjs" <KEY> --publish`
-in the background, and its `url` added to the ticket as a comment when the ticket is the operator's (one line in
-English: "AI factory report: <url>"). `notPublished`: the report stays on this computer (`file`), which is fine; no
-message to the team for it. Leave the worktree in place while the PR is open: review fixes happen there.
+When the operator is done with the task (the PR is merged or closed, or they say so; in parts, every part's PR):
+[finishing.md](finishing.md).

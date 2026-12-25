@@ -139,6 +139,9 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
+| `skills/task/journal.md`, `finishing.md` | The task's numbers, and how a task ends |
+| `skills/task/evals/` | The self-review measured on pieces of real pull requests ("The self-review evals") |
+| `skills/task/lenses-more.md` | Buddy's own additions to the lenses, from what people found in its pull requests |
 | `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on the local page before the PR, or on a test environment after a deployment) |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `journal.mjs` (Stop, SessionEnd: the task journal), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created, the environments the operator chose, each task's own test environment, and where they merged a deployment themselves |
@@ -161,6 +164,22 @@ nothing posted to GitHub; the plugin holds no copy of it. For a backend task `sk
 fetches just that skill's folder from ai-tools into the plugin's data folder, updates it at every module task, and
 links it into `~/.claude/skills`; a review-pr-virto the operator already installed there is left alone. A module PR description follows the PR description
 guide of the vc-platform repository, read at run time, also never copied.
+
+## The self-review evals
+
+`skills/task/evals/`: pieces of real AI-written pull requests at the commit a person reviewed. Each case runs review.md
+from the lens choice to the refuter; each grader is one defect that person found and the diff alone shows, weighted by
+severity. The `clean` cases are merged versions with nothing serious in them: a `high` or `medium` finding there is
+read by hand before it counts as a false alarm. The commits come from public GitHub into `~/.cache/vc-buddy-evals`.
+
+```
+claude plugin eval plugins/vc-buddy/skills/task --ablation none --trust-plugin --no-publish --scaffold \
+  --allow-tools Write --runs 1 --max-cost-usd <limit> [--case <name>] [--tag clean] [-j 4]
+```
+
+A run costs real money: start with one case, agree on the rest. The lens additions were written from the same remarks,
+so a better score shows the instructions work on known defects, not on new ones; add a case from each new pull request
+where people found something.
 
 ## Tests
 

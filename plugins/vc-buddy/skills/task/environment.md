@@ -100,7 +100,7 @@ plan that changed or expired (30 minutes) before it was used is planned again an
 confirmation: "среда общая, сборку может заменить другая задача".
 
 **Deleting it.** It uses capacity until it is deleted, and only a person can do that. Once the task's pull requests are
-merged (SKILL.md, "Finishing") or the task is dropped: "Среда vcptcore-vcst1234 больше не нужна. Удали её, пожалуйста,
+merged (finishing.md) or the task is dropped: "Среда vcptcore-vcst1234 больше не нужна. Удали её, пожалуйста,
 на портале, https://portal.virtocommerce.cloud, раздел Environments, и скажи мне." They do not see it there or may not
 delete it: the devops message. A merged module that still has to be checked after its release keeps the environment
 until then. Only when they say it is deleted: `node "<plugin folder>/bin/state.mjs" task-env-release <KEY>`, and take
@@ -147,7 +147,7 @@ clone, by the operator (the `vc-buddy:setup` skill, "Local preview certificate")
 - A failure in its output (a build error, the backend unreachable) is yours to fix or explain; tell the operator only
   what it means for them, in one sentence ("The test store does not answer right now; I'll try again in a few
   minutes.").
-- Stop it when the task is finished (SKILL.md, "Finishing").
+- Stop it when the task is finished (finishing.md).
 
 ## The browser pane
 
@@ -175,7 +175,7 @@ When the feature is invisible without a store or module setting:
 2. Change it **only after a yes**, and change nothing else. Use the platform's tools when they are connected,
    otherwise the platform's admin pages in the browser pane (opened and signed in as above).
 3. Write what you changed and its old value into the task notes.
-4. Switching it back is asked at the end of the task (SKILL.md, "Finishing").
+4. Switching it back is asked at the end of the task (finishing.md).
 
 A setting you are not allowed to change (no rights, or the operator says no) is a missing access, not a reason to
 fake the setting in the code. If the feature depends on a setting, the PR's **Settings** section names it and its

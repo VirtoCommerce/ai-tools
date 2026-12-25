@@ -51,7 +51,7 @@ in the chat. One task: the one they name, else the current one; with none in thi
    - Waits the text promises: a pull request whose checks are running gets the background CI wait (pull-request.md,
      "Open it"), so "напишу, когда закончатся" holds; a deployment waiting for its merge gets `wait-merge`
      (deploy.md, step 4).
-   - Every pull request of the task merged or closed: SKILL.md, "Finishing".
+   - Every pull request of the task merged or closed: finishing.md.
    A move that turns out not to be safe once you look (the fix needs a product decision, a conflict is in someone
    else's change) becomes a question like the suggestions below.
 5. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
