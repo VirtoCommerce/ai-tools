@@ -94,7 +94,8 @@ one at a time, each with your recommended answer first and a few plain words of 
 - **Signing in to the store**, first when the page the "before" look opened asks for it (environment.md,
   "Signing in"); the "before" screenshot is taken after it.
 - **An environment for this task**, when it changes a module and has none yet (environment.md, "An environment for
-  this task"): one question, recommended yes. When it cannot be created, one line and the shared one. On a yes, the
+  this task"): one question, recommended yes, asked earlier than the rest when the module is already known: it is then
+  created in a session of its own meanwhile. When it cannot be created, one line and the shared one. On a yes, the
   deployment question below names this environment and does not call it shared.
 - **A task with a module and a storefront part:** the order in two plain sentences (backend.md, "Paired pull
   requests"), then "Когда серверная часть будет готова, выкатить её на vcst-qa? Это та же среда, она общая: команда

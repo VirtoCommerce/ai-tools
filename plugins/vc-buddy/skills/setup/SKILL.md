@@ -137,9 +137,8 @@ The module clone itself is made by the task skill (backend.md); this section cov
   address into the task notes. It is never required: a failure here does not stop the task.
 
 - **A test environment per task, optional.** The task skill can create one through the `vc-start` plugin. Only when
-  the operator asks for it: with `vc-start:cloud` in the session's skill list, follow that skill's "Setup" (the
-  operator stores the keys in a terminal themselves, never in the chat); without it, say that tasks use a shared
-  environment. Otherwise do not mention it.
+  the operator asks for it or for an environment: lead them through [environment-keys.md](environment-keys.md), step by
+  step. Until it is done tasks use a shared environment. Otherwise do not mention it.
 
 ## 6. Finish
 

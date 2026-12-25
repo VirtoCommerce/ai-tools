@@ -57,7 +57,8 @@ it and ask nothing. A story's subtask uses the story's.
 environments: load it and follow its rules (the plan first, each code used once, never a second create). Needed: that
 skill, its `portal_*` and `deploy_*` tools in this session, and `true` from
 `gh api repos/VirtoCommerce/vc-deploy-dev --jq .permissions.push`: without a branch in vc-deploy-dev nothing can be
-deployed to the environment. Then run its two plans, `portal_plan` and `deploy_new_env_plan`. Anything missing or
+deployed to the environment. The two plans, `portal_plan` and
+`deploy_new_env_plan`, are run in the session that creates it: their codes work only there. Anything missing or
 refused (the limit is reached, no rights): one line, "Отдельную среду сейчас не создать (<why, in a few words>), беру
 общую", and go on with the shared one. Never set up vc-start in the middle of a task, and never let this hold the task.
 
@@ -65,38 +66,42 @@ refused (the limit is reached, no rights): one line, "Отдельную сре�
 
 | Question | Answer |
 |---|---|
-| Name | the ticket key in lower case without the dash: `VCST-1234` → `vcst1234`. Taken and not in `task-env`: ask whether to use the existing one for this task; on a no, the same name with `b` at the end |
+| Name | suggest the ticket key in lower case without the dash: `VCST-1234` → `vcst1234`; the operator may change it (below). Taken and not in `task-env`: ask whether to use the existing one for this task; on a no, the same name with `b` at the end |
 | Service plan, image, frontend version | its defaults; pass no `taskCode`, the key names the work and not a build |
 | Cluster, when it lists several | the first one listed |
 | Base | an existing `vcptcore-*` branch whose `infra/environments.yml` has one `FE:` theme line and one storefront host, `front-<branch>`; the most recently changed of them. The plan refuses a file without that theme line |
 | `modulesFrom` | the shared environment this task would otherwise use; when the plan refuses its modules, plan once more without it |
 
-**The question**, one, among those before the work ([asking.md](asking.md)), recommended yes for a task with a module;
-for any other task not asked unless the operator brings it up. It carries both plans in plain words and says that a
-new environment starts empty: "Сделать для этой задачи отдельную тестовую среду, vcptcore-vcst1234? Там будет только
-наша сборка, никто её не перезапишет. Займёт платную мощность проекта (план B1), пока её не удалят; поднимется минут
-за 30–40. Сначала она пустая: магазин и товары заведу сам, за тобой будет вход в админку и пара настроек, минут десять.
-Рекомендую да." Under it, one line of details: the platform image, the storefront version, the cluster, the base, the
-two addresses. The options: "Yes, create it", "No, use the shared one". That yes covers exactly the two plans shown. A
-plan that changed or expired (30 minutes) before it was used is planned again and needs a new yes.
+**Two short questions, in two places.** In the task, as soon as it is clear that it changes a module, not saved for the end of
+the planning: "Сделать для этой задачи отдельную тестовую среду? Назову vcptcore-vcst1234, можешь написать своё имя. Создам в
+соседней сессии, задачу это не задержит. Рекомендую да." The options: "Yes", "Another name", "No, use the shared one". For a
+task without a module it is not asked unless the operator brings it up. On a yes start the environment's session
+([side-session.md](side-session.md), "The environment") and go on with the task.
 
-**On a yes:**
+**In the environment's session**, the plans and the yes to them: "Создаю vcptcore-vcst1234? Там будет только наша сборка.
+Займёт платную мощность проекта (план B1), пока её не удалят; будет готова минут через 30–40." Under it, one line of details: the
+platform image, the storefront version, the cluster, the base, the two addresses. The options: "Yes, create it", "Another
+name", "No". That yes covers exactly the two plans shown. A plan that changed or expired (30 minutes) before it was used is
+planned again and needs a new yes.
 
-1. `portal_create`, once. Then remember it at once, before it is healthy:
+**The name:** 3 to 32 lower-case Latin letters and digits, starting with a letter; `vcptcore-` is added by itself. Theirs does
+not fit ("Мой тест"): offer the nearest that does (`moytest`). Say that it cannot be changed after the environment is created.
+
+**On a yes, in that session:**
+
+1. `portal_create`, once. Then remember it at once, before it is healthy; the task's session finds it there:
    ```
    node "<plugin folder>/bin/state.mjs" task-env-use <KEY> <branch> <platform url> <storefront url>
    ```
-   and write `Env: <branch> <platform url> <storefront url> created <date>` into the task notes. Do not `env-use` it:
-   that list is offered to other tasks.
-2. Carry on with the work and look at `portal_status` every few minutes. `Healthy` (about 7 minutes): create the
+   Do not `env-use` it: that list is offered to other tasks.
+2. Look at `portal_status` every few minutes. `Healthy` (about 7 minutes): create the
    branch (`deploy_new_env_create`), then `deploy_env_status` until its runs end. The storefront's address starts to
-   answer about 20 minutes after `Healthy`. Not healthy after 40 minutes: say so in one line, go on with the shared
-   one and give the devops message ([asking.md](asking.md), "Who to go to").
+   answer about 20 minutes after `Healthy`. Not healthy after 40 minutes: say so in one line and give the devops
+   message ([asking.md](asking.md), "Who to go to").
    A theme run missing from `deploy_env_status` ten minutes after the branch was created: you may not start it, the
    developers message asks for it ("Cloud theme deployment" on that branch).
 3. Check the store ("Choosing the backend", step 5). On `no-store` follow [new-environment.md](new-environment.md);
-   this yes is its "Set this one up". Until the store is there, the dev server stays on the shared backend; then
-   `.env.local` gets the platform address of the task's environment.
+   this yes is its "Set this one up". A restart it asks for touches this session only.
 
 **On a no**, or when it cannot be created, the shared environment stays, with one line in the deployment's
 confirmation: "среда общая, сборку может заменить другая задача".

@@ -85,7 +85,8 @@ Ask the team for these before the first task:
   never forks the repository instead.
 - **The Atlassian (Jira) connector connected, and a Jira account allowed to create, edit and transition VCST issues.** The agent reads the ticket, files tickets when a task needs one, assigns them and moves them to In Progress. Without write rights it stops, and gives the operator a message for the developers.
 - **The Figma connector**, when the task comes with designs.
-- **Optional: the `vc-start` plugin set up** (a portal key and a read token for vc-deploy-dev), plus write access to
+- **Optional: the `vc-start` plugin set up** ([step by step](skills/setup/environment-keys.md); no developer needed once
+  the rights are given), a Virto Cloud portal account, plus write access to
   `VirtoCommerce/vc-deploy-dev`, to give a task its own test environment. Without it tasks use a shared one.
 - **Optional: write access to `VirtoCommerce/ai-tools`**, to publish the task reports. Without it they stay on the
   operator's computer.

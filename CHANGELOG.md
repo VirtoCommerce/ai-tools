@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ## Self-review as deep as the change needs — `vc-buddy` `0.1.61` — 2026-12-25
 
 - **`/vc-buddy:environment`:** creates a test environment and fills it with demo products, pictures and prices from another test storefront.
+- **Long jobs get their own session:** creating an environment and the code review no longer hold the conversation about the task; the environment's name is offered and can be changed.
+- **Keys for creating environments:** a step-by-step guide Buddy leads a non-developer through, once per computer.
 - **Hooks hold the order of the flow:** the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, only deployments are the operator's to merge.
 - **The storefront review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy keeps no copy of its steps or lenses.
 - **A script picks the depth:** a cheap reader for a translation, one reviewer for a moved button, up to eight agents for a large change.

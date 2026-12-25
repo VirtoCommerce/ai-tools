@@ -19,10 +19,12 @@ filled; one that customers or other people rely on is not.
 ## 2. Create it
 
 [environment.md](../task/environment.md), "An environment for this task": whether it can be created, what you answer for
-the operator, the one question and the order of the steps. Without a ticket: the name comes from their words (ask for it
-only when there is none), leave out `task-env-use`, and keep the addresses in this conversation. When it cannot be created,
-say what is missing in one line: the `vc-start` plugin and its keys are set up with [setup](../setup/SKILL.md),
-"A test environment per task"; anything else is the devops message.
+the operator, the one question and the order of the steps. Without a ticket: suggest a short name from their words
+("среда для демо каталога" → `democatalog`) in the same question, never a separate one; leave out `task-env-use`, and keep the
+addresses in this conversation. This session is the environment's: do it here. When the
+operator is in the middle of a task in this one, start another ([side-session.md](../task/side-session.md)). When it cannot be created,
+say what is missing in one line: the `vc-start` plugin and its keys are set up once per computer, and you lead them
+through it with [environment-keys.md](../setup/environment-keys.md); anything else is the devops message.
 
 ## 3. Set it up and fill it
 

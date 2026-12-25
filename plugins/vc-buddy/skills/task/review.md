@@ -5,11 +5,15 @@ storefront change (also under a module's `StorefrontApp/`), `review-pr-virto` fo
 how the code is read, how deep, and how findings are checked; this file holds what you give it and what you do with
 the result. Never review from memory instead of the skill.
 
+**It runs in a session of its own** ([side-session.md](side-session.md), "The code review"). Here: the questions before it, the
+Draft, the context file, and everything the operator hears. There: from the step that runs the review skill to the last
+commit. The closing question's yes starts it.
+
 ## Before it starts
 
 The product is settled first, so that nothing is reviewed and then redone. With the page open, and its empty, error and
 mobile states named when the change has them, ask your own open product questions, then the closing one, always with
-the reason in one sentence: "Всё работает и выглядит так, как ты хотел? Дальше проверка кода. Если хочешь что-то
+the reason in one sentence: "Всё работает и выглядит так, как ты хотел? Дальше проверка кода, она пойдёт в соседней сессии. Если хочешь что-то
 поменять, лучше сейчас: после правок её придётся запускать ещё раз, а это долго и дорого." Buttons: yes, check the code /
 I want changes. A change with nothing to see
 needs no question. After the yes, or at once without a question: `cd <worktree> && node "<plugin folder>/bin/state.mjs" shown`
@@ -17,7 +21,7 @@ needs no question. After the yes, or at once without a question: `cd <worktree> 
 
 When they want something changed later, do it:
 
-- **while the review runs:** stop it, build the change, show it, ask the closing question again, start the review anew;
+- **while the review runs:** stop its session, build the change, show it, ask the closing question again, start the review anew;
 - **after the review:** build, show, ask, commit, and review again: the skill's `own-change.md`, "A change after the review", says
   from which base and what to add to the context, because new code can change how the reviewed code behaves. Keep the
   commit the review ended on, and what it fixed, in the task notes.
@@ -56,7 +60,7 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
 ## A storefront change
 
 1. **Checks green and committed** (phase 4): the skill reads commits. Then open the pull request as a **Draft**
-   (pull-request.md, "Open it"), so CI and its build run while you review; one line to the operator with the link. Its
+   (pull-request.md, "Open it"), so CI and its build run during the review; one line to the operator with the link. Its
    summary ("After it opens") waits for the end of the review.
 2. **Write what you know** into `<worktree>/.claude/tmp/review/context.md`:
    - two or three sentences on what the change does and why; the task in the operator's words, marked as context, not a
@@ -65,7 +69,7 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
      a question, not a fix";
    - what the task notes' `KB:` line relied on, one sentence each (an entry with its id and trust, a domain map section
      with the map's name), and: "a change that alters one of these, when the task did not ask for it, is a finding".
-3. **Run `code-review`** (the Skill tool; the name as the session lists it, `vc-frontend:code-review`) with
+3. **Start the review's session. It runs `code-review`** (the Skill tool; the name as the session lists it, `vc-frontend:code-review`) with
    `--own --base origin/dev --context <that file>`. The base of a later part of a task in parts: pull-request.md, "Parts
    stacked on each other", "Comparing with the base". When the session does not list the skill, run
    `claude plugin install vc-frontend@ai-tools` and ask the operator to open a new session in the same folder.
@@ -87,7 +91,7 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
 
 1. **Checks green** (backend.md, phase 4: `dotnet build`, `dotnet test`).
 2. **Open the PR as Draft** (pull-request.md, "Open it", with the module's base and title).
-3. **Run `review-pr-virto` on that PR** (the Skill tool; the name as the session lists it, possibly
+3. **Start the review's session. It runs `review-pr-virto` on that PR** (the Skill tool; the name as the session lists it, possibly
    `review-pr-virto:review-pr-virto`), with its three inputs written out: the repository name, the PR number and
    the module clone's path, for example "Review PR 123 in vc-module-catalog; the local clone is at <path>. Deliver
    the review here; post nothing." Its findings come back to you; never ask it to post, and post nothing it drafts.
@@ -167,7 +171,7 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    fixes call for: is each finding gone, did the fixes break something. Two looks at most; with a `high` or `medium`
    still open the PR stays Draft and the Description says so. Run `review-pr-virto` again only when the fixes touched a
    public contract or a migration (it reads the pull request, so push first).
-8. **Push.** CI green is the gate: no local `dotnet build` and `dotnet test` repeat.
+8. **Push**, back in the task's session. CI green is the gate: no local `dotnet build` and `dotnet test` repeat.
 9. **Ready.** Check the PR description once against all the fix commits (pull-request.md, "Keeping it alive", "After
    every push"). When everything above is clean and CI is green, mark the PR ready (`gh pr ready <number>`; a paired
    PR waits for its partner, and its "After it opens" waits for the storefront PR: backend.md) and continue with
