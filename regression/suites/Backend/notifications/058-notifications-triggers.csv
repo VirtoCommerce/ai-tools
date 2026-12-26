@@ -475,33 +475,30 @@ Content assertions read the DELIVERED mail from a test mailbox the stand's SMTP 
 [EMAIL] the delivered message body (read from the mailbox) carries the edited override content and the shipped default content is absent {DOC}","[NETWORK] the send request returns 2xx with no 4xx/5xx
 [EMAIL] exactly one message to {{ADMIN_EMAIL}} is delivered after mailAfter: the read step returns it (exit 0) and a second read with --exclude <its id> --timeout 20 finds none (exit 1); no test mailbox = BLOCKED, never FAIL
 [CONSOLE] no JS errors during the send",'Send test email' disabled on a predefined-sourced template; shipped default content delivered instead of the override; 4xx/5xx on send; no message within 60s,"Close the Template and Details blades without saving, leaving the override exactly as NOTIF-046 left it",C255758 VCST-5557 VCST-5606 Synced: VCST-5557 / PR #202 (2026-07-29) | Lane: playwright-edge or playwright-chrome (NOT firefox - Phase 5 2026-07-29) | Synced: VCST-7087 (2026-12-02),""
-"NOTIF-053","Notification Attachment — No Attachment","Notification Attachments","High","BL-NOTIF-002","ECL-8.1","Admin signed in at {{BACK_URL}} with notification management permissions; VirtoCommerce.Notifications module installed and active; a notification type exists with a template and NO attachments configured
-Content assertions read the DELIVERED mail from a test mailbox the stand's SMTP sends to (EMAIL_SOURCE=mailbox, .claude/knowledge/execution/reading-email.md): from Notifications 3.1022.0 / 3.1018.3 the Notification log and the feed hold no body, only the [REDACTED] marker (VCST-7087, BL-NOTIF-008)","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] {{BACK_URL}}/#!/workspace/notifications
+"NOTIF-053","Notification Test Send — No Attachment","Notification Attachments","High","BL-NOTIF-002","ECL-8.1","Admin signed in at {{BACK_URL}} with notification management permissions; VirtoCommerce.Notifications module installed and active; a notification type exists with a template and NO attachments configured. 'Send test email' is on the TEMPLATE blade of the notification (Notifications > Notification list > the notification type > its template), not on the Details blade. The recipient is an AGENT-TEST address; its mailbox is a public inbox that needs no stand access but may sit behind a CAPTCHA, so the delivered-mail assertion is BLOCKED (never FAIL) when no test mailbox can be read (EMAIL_SOURCE=mailbox, .claude/knowledge/execution/reading-email.md)","back_url={{BACK_URL}}; recipient=agent-test-7307-notif-{{TIMESTAMP}}@yopmail.com; timestamp={{TIMESTAMP}}","[NAV] {{BACK_URL}}/#!/workspace/notifications
 [WAIT] Notifications list blade loaded
 [GRID] search the list for the notification type that has no attachments configured
 [ACT] click the matching notification row
+[CAPTURE] NOTIF_TYPE = the notification type name shown in the Details blade (for example OrderCreateEmailNotification)
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP read_type]
+GET {{BACK_URL}}/api/notifications/{{NOTIF_TYPE}}
+[REST-EXEC read_type]
 [WAIT] the '...: Details' blade opens
-[ACT] open the attachments section of the notification
-[WAIT] the attachments section is shown
+[ACT] open the notification's template from the Details blade (template row or 'Templates' widget)
+[WAIT] the template blade opens with its toolbar
 [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before 'Send test email' is clicked
-[ACT] click 'Send test email' in the blade toolbar
+[ACT] click 'Send test email' in the template blade toolbar
 [WAIT] the recipient prompt is shown
-[ACT] fill 'Email': {{ADMIN_EMAIL}}
+[ACT] fill 'Email': {{recipient}}
 [ACT] click 'Send'
-[WAIT] a notification about the send result appears
-[NAV] {{BACK_URL}}
-[WAIT] the Admin workspace loads
-[ACT] open 'Notifications' in the Admin main menu
-[WAIT] the Notifications blade is shown
-[ACT] click 'Notification log' in the Notifications blade
-[WAIT] the Notification log blade loaded with its entries listed
-[ACT] read the delivered test message (npm run email -- body --to {{ADMIN_EMAIL}} --after mailAfter - no --type, a test send is not known to be journaled)
-[NOTE] no mail in 90 s (exit 1) or a redacting stand with no test mailbox (exit 3) = the content assertions are BLOCKED with the CLI JSON, never FAIL","[DOM] the attachments section is visible and its list of attachments is empty, with an explicit empty state rather than a blank area {DOC}
-[DOM] a Notification log entry for the send is present {DOC}
-[DOM] the log entry lists no attachment for this notification - its attachment list is empty or absent {DOC}
-[EMAIL] the delivered message body resolves its tokens - no raw token placeholder text is present {BL} (VCST-7087: the Notification log keeps no body)","[API] GET /api/notifications/{type} returns an empty attachment collection for this notification
-[NETWORK] the send request returns 2xx with no 4xx/5xx
-[EMAIL] the content of the message is read from the DELIVERED mail in the test mailbox (the read step above), never from the Notification log: from Notifications 3.1022.0 / 3.1018.3 the log keeps only the [REDACTED] marker (VCST-7087, BL-NOTIF-008); the Notification log entry asserted above is the oracle for type, recipient and status only. No test mailbox (exit 3) or no mail in 90 s (exit 1) = the content assertions are BLOCKED, never FAIL",Attachments section missing entirely; blank area with no empty state; log entry recording an attachment where none is configured; no new Notification log entry within 60s of the trigger; log entry present with an error status and no retry; unresolved token text in the delivered message body; 4xx/5xx while the log or feed blade loads,"Close the Details blade without saving; no attachment configuration changed","C342062 smoke-baseline | Docs: https://docs.virtocommerce.org/platform/user-guide/notifications/notification-log | PlatformUserGuide > Notifications > Notification list | Reviewed: /qa-test-lifecycle review 057,058 (2026-07-29) | Lane: playwright-edge or playwright-chrome (NOT firefox - Phase 5 2026-07-29) | Fixed a data-validity defect in this case: its steps used the non-standard token form dollar-brace BACK_URL, which the {{VAR}} resolver does not substitute; now {{BACK_URL}}. | Synced: VCST-7087 (2026-12-02)",""
+[WAIT] the send request completes and a success dialog or notification is shown
+[ACT] read the delivered test message (npm run email -- body --to {{recipient}} --after mailAfter)
+[NOTE] no mail in 90 s (exit 1) or a mailbox that cannot be read (exit 3) = the delivered-mail assertion is BLOCKED with the CLI JSON, never FAIL","[NETWORK] the send request (sharepreview) returns 2xx with no 4xx/5xx {OBSERVED}
+[DOM] a success dialog or notification is shown after 'Send' {OBSERVED}
+[COUNT label=read_type] body.attachments.length = 0 {OBSERVED} (mailbox-independent: the notification type holds no attachment, so the test send has none to carry)
+[EMAIL] the delivered message carries no attachment {BL}
+[EMAIL] the delivered message body resolves its tokens - no raw token placeholder text is present {BL} (VCST-7087: the Notification log keeps no body)","[EMAIL] the content of the message is read from the DELIVERED mail in the test mailbox, never from the Notification log (it keeps only the [REDACTED] marker from Notifications 3.1022.0 / 3.1018.3, VCST-7087, BL-NOTIF-008). No test mailbox (exit 3) or no mail in 90 s (exit 1) = the email assertions are BLOCKED, never FAIL. Whether a test send is journaled is not asserted here","4xx/5xx on the send request; no success dialog after 'Send'; an attachment in the delivered message where none is configured; GET /api/notifications/{type} returns a non-empty attachments array for the chosen type; unresolved token text in the delivered message body","Close the template and Details blades without saving; no template or attachment configuration changed","C342062 smoke-baseline | Docs: https://docs.virtocommerce.org/platform/user-guide/notifications/notification-log | PlatformUserGuide > Notifications > Notification list | Reviewed: /qa-test-lifecycle review 057,058 (2026-07-29) | Lane: playwright-edge or playwright-chrome (NOT firefox - Phase 5 2026-07-29) | Fixed a data-validity defect in this case: its steps used the non-standard token form dollar-brace BACK_URL, which the {{VAR}} resolver does not substitute; now {{BACK_URL}}. | Synced: VCST-7087 (2026-12-02) | Audited: VCST-7307 2026-12-16 | Synced: VCST-7307 (2026-12-16) | Synced: VCST-7307 (2026-12-18) (empty Automation_Status set to Draft) | Promoted: REG-2026-12-18-2354 (2026-12-21)",Automated
 "NOTIF-075","Restore confirm dialog - an invalid confirmation phrase blocks the delete, 'yes' removes the override (disposable override only)","Predefined Notifications","Medium","BL-NOTIF-005","ECL-10.2","Admin signed in at {{BACK_URL}} with notification management permissions; a notification type that ships a predefined template and currently has NO override for the target language - its Templates grid shows no row badged 'Edited' for it (for example 'AbandonedCartEmailNotification' in the reference environment). The case CREATES its own disposable override and then removes it, so the end state equals the start state. NEVER run this against a real override - that is what NOTIF-046 covers with the non-destructive Cancel path; module version is the PR #202 build or later","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] {{BACK_URL}}/#!/workspace/notifications?type=AbandonedCartEmailNotification
 [WAIT] the '...: Template' blade opens on the predefined template from the cold load
 [ACT] append a distinct disposable marker to 'Subject'

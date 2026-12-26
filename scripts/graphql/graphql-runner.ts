@@ -409,6 +409,7 @@ interface OpEvidence {
 type CleanupResult =
   | { kind: "AUTH"; role: string; org?: string; ok: true }
   | { kind: "REST"; method: string; path: string; status: number; ok: boolean }
+  | { kind: string; label: string; status: number; ok: boolean }
   | { kind: string; ok: false; error: string };
 
 interface RestResult {
@@ -464,6 +465,8 @@ interface ParsedRestOp {
   fileMimeType?: string;
   fileName?: string;
   jsonBody?: string;
+  /** Per-op `Authorization:` header; overrides the case's [AUTH] token. */
+  authorization?: string;
 }
 
 export interface McpOpResponse {
@@ -623,8 +626,14 @@ function parseRestOp(body: string): ParsedRestOp {
   let fileMimeType: string | undefined;
   let fileName: string | undefined;
   let jsonBody: string | undefined;
+  let authorization: string | undefined;
 
   for (const line of lines) {
+    const authMatch = line.match(/^Authorization:\s*(.*)$/i);
+    if (authMatch) {
+      authorization = authMatch[1].trim();
+      continue;
+    }
     const requestMatch = line.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.+)$/i);
     if (requestMatch) {
       method = requestMatch[1].toUpperCase();
@@ -662,6 +671,7 @@ function parseRestOp(body: string): ParsedRestOp {
     fileMimeType,
     fileName,
     jsonBody,
+    authorization,
   };
 }
 
@@ -686,12 +696,22 @@ async function executeRestOp(
   const resolvedBody = resolver.resolve(substituteIntoRestOp(block.body, variables));
   const parsed = parseRestOp(resolvedBody);
 
+  // `{{BACK_URL}}/api/…` with a BACK_URL that ends in "/" gives "host//api" (404 on vcptcore).
   const url = parsed.url.startsWith("http")
-    ? parsed.url
-    : `${backUrl.replace(/\/$/, "")}${parsed.url.startsWith("/") ? parsed.url : `/${parsed.url}`}`;
+    ? parsed.url.replace(/^(https?:\/\/[^/]+)\/{2,}/, "$1/")
+    :`${backUrl.replace(/\/$/, "")}${parsed.url.startsWith("/") ? parsed.url : `/${parsed.url}`}`;
 
   const headers: Record<string, string> = {};
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  // A per-op Authorization line acts as another user; silently falling back to the
+  // case token ran "deny-user" ops as admin, so an unresolved one fails loudly.
+  if (parsed.authorization !== undefined) {
+    // An empty value is a capture that came back empty; never echo the header (it may hold a token).
+    if (/\{\{|^(Bearer\s*)?$/i.test(parsed.authorization)) {
+      const names = parsed.authorization.match(/\{\{\w+\}\}/g)?.join(", ") || "an empty value";
+      throw new Error(`[REST-OP ${block.label}] Authorization header did not resolve: ${names}`);
+    }
+    headers["Authorization"] = parsed.authorization;
+  } else if (token) headers["Authorization"] = `Bearer ${token}`;
 
   let bodyInit: BodyInit | undefined;
   if (parsed.filePath) {
@@ -828,31 +848,33 @@ async function runCase(
   // step reads it. Measured 2026-09-22 — the UCP-audience token acquired at [AUTH] vanished exactly
   // this way, and [MCP-EXEC] silently fell back to the xAPI token and got a bare 401.
   const authState: { ucpToken?: string } = {};
+  const runBlock = (block: StepBlock) =>
+    executeBlock(
+      block,
+      {
+        args,
+        backUrl,
+        endpointPath,
+        schemaCachePath,
+        schemaRef,
+        tokenCache,
+        variables,
+        operations,
+        responses,
+        restOpBodies,
+        restResponses,
+        resolver,
+        evidenceOps,
+        nullCaptures,
+        authState,
+      },
+      (token) => (currentToken = token),
+      () => currentToken
+    );
 
   for (const block of blocks) {
     try {
-      await executeBlock(
-        block,
-        {
-          args,
-          backUrl,
-          endpointPath,
-          schemaCachePath,
-          schemaRef,
-          tokenCache,
-          variables,
-          operations,
-          responses,
-          restOpBodies,
-          restResponses,
-          resolver,
-          evidenceOps,
-          nullCaptures,
-          authState,
-        },
-        (token) => (currentToken = token),
-        () => currentToken
-      );
+      await runBlock(block);
     } catch (err) {
       const cause = `[${block.kind}] — ${(err as Error).message}`;
       console.log(`\n❌ Step failed: ${cause}`);
@@ -862,7 +884,7 @@ async function runCase(
       // variables captured so far. It is best-effort and must never mask the step's error or
       // turn exit 3 into anything else, so even a throw from the cleanup pass itself is swallowed.
       try {
-        await runCleanup(row, resolver, variables, tokenCache, backUrl);
+        await runCleanup(row, resolver, variables, tokenCache, backUrl, runBlock);
       } catch (cleanupErr) {
         console.log(`  • cleanup pass failed (suppressed): ${(cleanupErr as Error).message}`);
       }
@@ -954,7 +976,8 @@ async function runCase(
     resolver,
     variables,
     tokenCache,
-    backUrl
+    backUrl,
+    runBlock
   );
 
   // 8. Write evidence
@@ -1001,7 +1024,8 @@ async function runCase(
 }
 
 /**
- * Run a case's Cleanup column: [AUTH] and [REST] blocks only, each best-effort — a failed block
+ * Run a case's Cleanup column: [AUTH], [REST], [REST-OP]+[REST-EXEC] and (through the case's executor)
+ * GQL-* / REST-CAPTURE blocks, each best-effort — a failed block
  * is recorded and the next one still runs. Called after the verdict on a completed case and
  * after the thrown step on an aborted one, so `variables` holds only what was captured so far.
  */
@@ -1010,7 +1034,9 @@ async function runCleanup(
   resolver: TestDataResolver,
   variables: Record<string, string>,
   tokenCache: TokenCache,
-  backUrl: string
+  backUrl: string,
+  /** The case's own step executor: GQL-* and REST-CAPTURE blocks in Cleanup run through it. */
+  runBlock?: (block: StepBlock) => Promise<void>
 ): Promise<{ cleanupRaw: string; cleanupResults: CleanupResult[] }> {
   // `?? ""` because a CSV without the optional Cleanup column must not abort a run that has
   // already produced its verdict — the crash lands AFTER the result is printed, so it reads as a
@@ -1025,6 +1051,7 @@ async function runCleanup(
   if (cleanupBlocks.length > 0) {
     console.log(`\nCleanup (${cleanupBlocks.length} block(s), best-effort):`);
     let cleanupToken: string | undefined;
+    const cleanupRestOps = new Map<string, string>();
     for (const block of cleanupBlocks) {
       try {
         if (block.kind === "AUTH") {
@@ -1034,6 +1061,8 @@ async function runCleanup(
           cleanupToken = /^anonymous$/i.test(block.role)
             ? undefined
             : await tokenCache.getToken(block.role, block.org);
+          // GQL-* cleanup blocks run through the step executor, which reads its own token.
+          if (runBlock) await runBlock(block);
           cleanupResults.push({
             kind: "AUTH",
             role: block.role,
@@ -1061,6 +1090,36 @@ async function runCleanup(
           console.log(
             `  • [REST ${block.method} ${block.path}] → ${result.status} ${result.ok ? "OK" : "ERR"}`
           );
+        } else if (block.kind === "REST-OP") {
+          cleanupRestOps.set(block.label, block.body);
+        } else if (block.kind === "REST-EXEC") {
+          // A restore written as REST-OP + REST-EXEC (a JSON body, a captured value) must run too,
+          // or the setting the case changed stays changed on a shared stand.
+          const body = cleanupRestOps.get(block.label);
+          if (body === undefined) throw new Error(`[REST-EXEC ${block.label}] has no matching [REST-OP]`);
+          const unresolved = substituteVars(body, variables).match(/\{\{\w+\}\}/);
+          if (unresolved) throw new Error(`${unresolved[0]} was never captured — block skipped`);
+          const result = await executeRestOp(
+            { kind: "REST-OP", label: block.label, body, raw: "" },
+            backUrl,
+            cleanupToken,
+            resolver,
+            variables
+          );
+          cleanupResults.push({ kind: "REST-EXEC", label: block.label, status: result.status, ok: result.ok });
+          console.log(`  • [REST-EXEC ${block.label}] → ${result.status} ${result.ok ? "OK" : "ERR"}`);
+        } else if (
+          runBlock &&
+          (block.kind === "GQL-OP" || block.kind === "GQL-VARS" || block.kind === "GQL-EXEC" ||
+            block.kind === "GQL-CAPTURE" || block.kind === "REST-CAPTURE")
+        ) {
+          // A GraphQL delete keyed by ids the case captured (xProfile addresses) has no REST twin.
+          const raw = block.kind === "GQL-OP" ? block.query : block.kind === "GQL-VARS" ? block.variablesJson : "";
+          const unresolved = substituteVars(raw, variables).match(/\{\{\w+\}\}/);
+          if (unresolved) throw new Error(`${unresolved[0]} was never captured — block skipped`);
+          await runBlock(block);
+          cleanupResults.push({ kind: block.kind, label: "label" in block ? block.label : "", status: 0, ok: true });
+          console.log(`  • [${block.kind}${"label" in block ? ` ${block.label}` : ""}] done`);
         } else {
           // Skip GQL-* / UNKNOWN inside Cleanup — out of scope for best-effort cleanup
           console.log(`  • (skipped non-cleanup block: [${block.kind}])`);
@@ -1486,7 +1545,11 @@ async function executeBlock(
       // write either "body.[0].url" or "[0].url" — getByPath operates on body.
       // Also substitute {{VAR}} placeholders so chained captures work.
       const resolvedRestPath = substituteEnv(substituteVars(block.path, ctx.variables));
-      const stripped = resolvedRestPath.startsWith("body.") ? resolvedRestPath.slice(5) : resolvedRestPath;
+      const stripped = resolvedRestPath.startsWith("body.")
+        ? resolvedRestPath.slice(5)
+        : resolvedRestPath.startsWith("body[")
+          ? resolvedRestPath.slice(4)
+          : resolvedRestPath;
       const value = getByPath(restResp.body, stripped);
       const isMissing = value === null || value === undefined;
       // Non-scalar captures (arrays/objects) are JSON-serialized so they can be

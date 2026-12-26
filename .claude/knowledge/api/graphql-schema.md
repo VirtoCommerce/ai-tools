@@ -1,6 +1,6 @@
 # GraphQL xAPI Schema Reference
 
-> **Source**: Live introspection of `{{BACK_URL}}/graphql` (2026-11-19)
+> **Source**: Live introspection of `{{BACK_URL}}/graphql` (2026-12-16)
 > **Purpose**: Agents MUST consult this file before writing or reviewing GraphQL queries/mutations.
 > **Refresh**: `npm run schema:refresh` — run when the schema may have changed.
 > **SCOPE — read this before concluding a field does not exist.** The query and mutation
@@ -26,16 +26,16 @@
 12. **Pass the ambient context — `cultureName`, `storeId`, `userId`, `organizationId` — on almost every query and mutation.**
     Most xAPI operations resolve against an implied context, and **omitting a context arg is not an error**:
     the server substitutes a default and returns `200` with data that is wrong, empty, or `null`. There is no
-    message to notice. Measured on this schema (130 queries, derived at refresh):
+    message to notice. Measured on this schema (126 queries, derived at refresh):
 
     | Context arg | Queries accepting it | Required | Optional |
     |---|---|---|---|
-    | `cultureName` | 71 (55%) | 3 | 68 |
-    | `storeId` | 79 (61%) | 40 | 39 |
-    | `userId` | 31 (24%) | 2 | 29 |
+    | `cultureName` | 71 (56%) | 3 | 68 |
+    | `storeId` | 79 (63%) | 41 | 38 |
+    | `userId` | 32 (25%) | 3 | 29 |
     | `organizationId` | 19 (15%) | 4 | 15 |
 
-    **99 of 130 queries (76%) accept at least one; 86 (66%) accept one OPTIONALLY** —
+    **99 of 126 queries (79%) accept at least one; 86 (68%) accept one OPTIONALLY** —
     that last figure is the exposure, because those are the calls that can quietly answer for a context you
     never chose. Mutations take the same fields inside the `command:` wrapper (see Rule 1), so the same rule applies.
 
@@ -176,7 +176,6 @@ newsArticleTags(languageCode: String!)
 fcmSettings()
 pushMessages(after: String, first: Int, keyword: String, sort: String, unreadOnly: Boolean, withHidden: Boolean, cultureName: String)
 tasks(after: String, first: Int, keyword: String, sort: String, responsibleId: String, storeId: String, startDueDate: DateTime, endDueDate: DateTime, isActive: Boolean, completed: Boolean)
-themeSnapshot(domain: String, storeId: String, cultureName: String, permalink: String)
 skyflowCards(storeId: String)
 evaluateDynamicContent(storeId: String, placeName: String, categoryId: String, productId: String, cultureName: String, toDate: DateTime, tags: [String], userGroups: [String])
 backInStockSubscriptions(after: String, first: Int, keyword: String, sort: String, storeId: String, productIds: [String], isActive: Boolean)
@@ -197,10 +196,12 @@ returns(after: String, first: Int, keyword: String, sort: String, storeId: Strin
 returnStatuses(cultureName: String)
 canLeaveFeedback(storeId: String!, entityId: String!, entityType: String!)
 customerReviews(after: String, first: Int, keyword: String, sort: String, storeId: String!, entityId: String!, entityType: String!, filter: String)
+punchoutMockQuery()
 signInMethods()
 layout(scope: String!, storeId: String)
 passkeyCreationOptions()
 passkeyRequestOptions()
+compareList(storeId: String!, userId: String!, cultureName: String, currencyCode: String)
 customerSalesReps(after: String, first: Int, keyword: String, sort: String, storeId: String)
 salesRepActivities(organizationId: String, storeId: String, categories: [String!], period: SalesRepStatisticsPeriodInput, take: Int, skip: Int, cultureName: String)
 salesRepCustomerActivitySummary(organizationId: String!, storeId: String, period: SalesRepStatisticsPeriodInput, cultureName: String)
@@ -228,13 +229,8 @@ me(userId: String)
 organization(id: String!, userId: String)
 contact(id: String!, userId: String)
 vendor(id: String!, userId: String)
-organizations(after: String, first: Int, searchPhrase: String, sort: String)
-contacts(after: String, first: Int, searchPhrase: String, sort: String)
-checkUsernameUniqueness(username: String!)
 checkEmailUniqueness(email: String!)
 validatePassword(password: String!)
-user(id: String, userName: String, email: String, loginProvider: String, providerKey: String)
-role(roleName: String!)
 currentOrganizationAddresses(after: String, first: Int, keyword: String, sort: String, countryCodes: [String], regionIds: [String], cities: [String], ids: [String])
 organizationReturns(after: String, first: Int, keyword: String, sort: String, storeId: String!, statuses: [String], startDate: DateTime, endDate: DateTime, organizationId: String!)
 ```
@@ -339,6 +335,8 @@ wishlists(after: String, first: Int, storeId: String, userId: String, currencyCo
 | `removeQuoteItem` | `RemoveQuoteItemCommandType` |
 | `initializePayment` | `InputInitializePaymentType` |
 | `authorizePayment` | `InputAuthorizePaymentType` |
+| `moveCompareListItem` | `InputMoveCompareListItemType` |
+| `removeCompareListItems` | `InputRemoveCompareListItemsType` |
 
 ### Files
 
@@ -391,10 +389,15 @@ wishlists(after: String, first: Int, storeId: String, userId: String, currencyCo
 | `createReturn` | `CreateReturnCommandType` |
 | `submitReturn` | `SubmitReturnCommandType` |
 | `updateReturn` | `UpdateReturnCommandType` |
+| `createPunchoutRequisition` | `CreatePunchoutRequisitionCommandType` |
 | `saveLayout` | `InputLayout` |
 | `deleteSignInKey` | `InputDeleteSignInKeyType` |
 | `renameSignInKey` | `InputRenameSignInKeyType` |
 | `createPasskey` | `InputCreatePasskeyType` |
+| `clearCompareListCategory` | `InputClearCompareListCategoryType` |
+| `clearCompareList` | `InputClearCompareListType` |
+| `mergeCompareList` | `InputMergeCompareListType` |
+| `saveProductsToCompareList` | `InputSaveProductsToCompareListType` |
 | `sendCustomerCommunication` | `InputSendCustomerCommunicationType` |
 
 ### Payment
@@ -413,12 +416,9 @@ wishlists(after: String, first: Int, storeId: String, userId: String, currencyCo
 | `updateMemberAddresses` | `InputUpdateMemberAddressType` |
 | `deleteMemberAddresses` | `InputDeleteMemberAddressType` |
 | `updateOrganization` | `InputUpdateOrganizationType` |
-| `createOrganization` | `InputCreateOrganizationType` |
 | `removeMemberFromOrganization` | `InputRemoveMemberFromOrganizationType` |
 | `requestRegistration` | `InputRequestRegistrationType` |
-| `createContact` | `InputCreateContactType` |
 | `updateContact` | `InputUpdateContactType` |
-| `deleteContact` | `InputDeleteContactType` |
 | `updatePersonalData` | `InputUpdatePersonalDataType` |
 | `updateMemberDynamicProperties` | `InputUpdateMemberDynamicPropertiesType` |
 | `sendVerifyEmail` | `InputSendVerifyEmailType` |
@@ -432,11 +432,7 @@ wishlists(after: String, first: Int, storeId: String, userId: String, currencyCo
 | `rejectOrganizationInvite` | `InputAcceptRejectOrganizationInviteType` |
 | `revokeOrganizationInvite` | `InputRevokeOrganizationInviteType` |
 | `resendOrganizationInvite` | `InputResendOrganizationInviteType` |
-| `createUser` | `InputCreateUserType` |
-| `updateUser` | `InputUpdateUserType` |
 | `changeOrganizationContactRole` | `InputChangeOrganizationContactRoleType` |
-| `deleteUsers` | `InputDeleteUserType` |
-| `updateRole` | `InputUpdateRoleType` |
 | `addAddressToFavorites` | `AddAddressToFavoritesCommandType` |
 | `removeAddressFromFavorites` | `RemoveAddressFromFavoritesCommandType` |
 | `sendPasswordResetEmail` | `SendPasswordResetEmailCommandType` |
