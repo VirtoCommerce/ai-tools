@@ -39,8 +39,6 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 | WS | ORD-075 | Filters popover keeps typed but unapplied dates after closing | no |  |
 | WS | ORD-081 | Applied date filter is lost after opening an order and going Back | unknown | (search Jira first) |
 | WS | ORD-102 | One focus ring per date segment (pass); ring colour about 1.8:1 on white, below 3:1 | no |  |
-| W1 | AUTH-015 | Unverified user on a store with EmailVerificationRequired=true + Enabled=true: /connect/token 400 user_is_locked_out and /sign-in shows the… | no |  |
-| W1 | AUTH-019 | Same symptom as AUTH-015 | no |  |
 | W1 | IMP-049 | Impersonating a locked target: grant 400 user_is_temporary_locked_out (correct), but the storefront shows the generic server-is-experiencin… | unknown |  |
 | W2 | CPN-062 | A coupon stored in lowercase (agenttestlc062) is shown as AGENTTESTLC062 on /account/coupons and the copy button copies the uppercased code | no |  |
 | W2 | CPN-015 | superA is shown and copied as SUPERA | no | same defect as CPN-062, file once |

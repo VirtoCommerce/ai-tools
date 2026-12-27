@@ -16,11 +16,11 @@ for new company users (VCST-7225). The one product finding in 111 is cosmetic: t
 
 ## FAILs and BLOCKEDs by verdict
 
-- **REAL_BUG, DRAFT (2 defects, not filed):**
+- **REAL_BUG (2 defects; one filed, one DRAFT):**
   - **MFASF-003 (Low):** after Resend the countdown starts at "31 s" while the API returns 30 (2 of 2).
-  - **AUTH-015, AUTH-019 (W1 ledger):** an unverified user on a store that requires verification gets
+  - **AUTH-015, AUTH-019 (W1 ledger)** → [VCST-7473](https://virtocommerce.atlassian.net/browse/VCST-7473) (filed 2026-12-27): an unverified user on a store that requires verification gets
     `user_is_locked_out` and the generic "You have been blocked" page, never the storefront's verification message
-    or a resend option. The same symptom has been seen since Platform 3.1109.0 (sprint-26-24 WX), so it is not new. No tracker issue exists yet.
+    or a resend option. The same symptom has been seen since Platform 3.1109.0 (sprint-26-24 WX), so it is not new.
 - **TEST_DEFECT (5):**
   - **MFASF-008:** asserts the desktop impersonation banner, which vc-frontend PR #2701 removed on purpose (same ruling as 082 in W1).
   - **MFASF-024, 025, 026, 028:** they fake the `GetMfaSettings` response with `page.route`, which the real-user hook refuses. They need a real lockout-disabled fixture instead.
