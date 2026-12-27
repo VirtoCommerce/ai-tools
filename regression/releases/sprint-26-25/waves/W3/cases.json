@@ -243,8 +243,8 @@
    "run": "REG-2026-12-24-0143-W3"
   },
   "002|CAT-AURL-001": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "002|CAT-COMP-009": {
    "status": "FAIL",
@@ -555,44 +555,44 @@
    "run": "REG-2026-12-24-0143-W3"
   },
   "004|SRCH-014": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-015": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-016": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-017": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-018": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-019": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-020": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-021": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-022": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-023": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-24-0143-W3"
+   "status": "PASS",
+   "run": "REG-2026-12-24-2216-WX"
   },
   "004|SRCH-024": {
    "status": "FAIL",
