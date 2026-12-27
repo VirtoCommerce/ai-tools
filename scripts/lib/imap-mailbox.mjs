@@ -177,6 +177,8 @@ export function imapSession({ url, user, password }) {
       // TO on the server narrows the fetch when it can be sent; the recipient is matched exactly below either way.
       const crit = to && isAscii(to) ? `TO ${quote(to)}` : 'ALL';
       const want = to ? String(to).trim().toLowerCase() : null;
+      // Re-select first: on a long-lived session the server's snapshot does not grow, so a poll never saw a new message.
+      await run(`EXAMINE ${quote(folder)}`, 'EXAMINE');
       const found = await run(`UID SEARCH ${crit}`, 'SEARCH');
       const uids = found.flatMap((r) => (/^\* SEARCH\b(.*)$/i.exec(String(r[0]))?.[1] || '').trim().split(/\s+/).filter(Boolean)).map(Number);
       const pick = uids.sort((a, b) => a - b).slice(-last);
