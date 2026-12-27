@@ -250,21 +250,25 @@ Persistent token validation is active on the stand (Authorization__EnablePersist
 "AUTH-064","Session Invalidation After Password Change — Other-Device Token Invalidated (xAPI)","Session > Session Management > Password Change","Critical","BL-AUTH-003","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
 - Authorization__EnablePersistentStorageTokenValidation=true configured
 - BACK_URL and STORE_ID accessible
-- TECHFLOW_BUYER has known current password; two independent tokens can be obtained","back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password)","[HTTP] POST {{BACK_URL}}/connect/token for @td(TECHFLOW_BUYER.email) — obtain Token-A (Device A simulation)
+- TECHFLOW_BUYER has known current password; two independent tokens can be obtained","back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password)","[HTTP] POST {{BACK_URL}}/connect/token (grant_type=password, scope=offline_access) for @td(TECHFLOW_BUYER.email) — obtain Token-A (Device A simulation)
 [WAIT] Receive Token-A
-[HTTP] POST {{BACK_URL}}/connect/token for same user again — obtain Token-B (Device B simulation)
+[HTTP] POST {{BACK_URL}}/connect/token (grant_type=password, scope=offline_access) for same user again — obtain Token-B (Device B simulation)
 [WAIT] Receive Token-B
 [HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id email } }""} — baseline verification Token-B works
 [WAIT] Confirm Token-B active (HTTP 200 + me.email matches)
 [HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body changePassword mutation: mutation { changePassword(command: {userId: ""..."", oldPassword: ""@td(TECHFLOW_BUYER.password)"", newPassword: ""AGENT-TEST-TempPw1!""}) { succeeded errors { code description } } }
 [WAIT] Password change returns HTTP 200 with succeeded=true
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id } }""} — expect 401 after password change
-[WAIT] Response","[STATUS] changePassword mutation returns HTTP 200
-[BODY] changePassword.succeeded = true; errors[] is empty
-[STATUS] POST /graphql with Token-B returns HTTP 401 after password change — Device B session invalidated (VCST-4531 AC: other sessions terminated on password change)
-[BODY] Token-B 401 response does not contain user data","[API] Token-B (other-device simulation) invalidated after password change
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id userName email } }""} — the revoked token answers HTTP 200 as Anonymous after the password change
+[WAIT] Response
+[WAIT] Response received
+[HTTP] POST {{BACK_URL}}/connect/token grant_type=refresh_token with the Token-B refresh_token
+[WAIT] Response","[STATUS] changePassword mutation returns HTTP 200 {SPEC} (VCST-4531)
+[BODY] changePassword.succeeded = true; errors[] is empty {SPEC} (VCST-4531)
+[BODY] POST /graphql with Token-B after the password change resolves me.userName = Anonymous (HTTP 200): the other-device session is invalidated {SPEC} (VCST-4531) {OBSERVED} (REG-2026-12-23-2311-W1)
+[BODY] me.email and me.id of the signed-in user are NOT returned for Token-B {SPEC} (VCST-4531)
+[STATUS] POST /connect/token refresh_token grant with Token-B's refresh token returns HTTP 400 invalid_grant {OBSERVED} (REG-2026-12-23-2311-W1)","[API] Token-B (other-device simulation) invalidated after password change
 [API] changePassword mutation errors[] is empty
-[NETWORK] No 5xx on any step","changePassword mutation returns errors[]; succeeded=false; Token-B still returns 200 after password change (VCST-4531 regression — OpenIddict revocation not applied on changePassword); 500 errors","[TEARDOWN] Restore original password via admin API: PUT/PATCH {{BACK_URL}}/api/platform/security/users with new password or via admin panel","VCST-4531; Synced: VCST-5281 (2026-08-04) — renamed the command field currentPassword to oldPassword; InputChangePasswordType is userId: String!, oldPassword: String!, newPassword: String! (live introspection 2026-08-04). The live schema rejected the mutation as previously written | Behavior:auth.session.establish.password-change","Draft"
+[NETWORK] No 5xx on any step","changePassword mutation returns errors[]; succeeded=false; Token-B still resolves the signed-in user (email or id) after the password change (VCST-4531 regression: OpenIddict revocation not applied on changePassword); Token-B refresh still issues a new token; 500 errors","[TEARDOWN] with an admin token POST {{BACK_URL}}/api/platform/security/users/@td(TECHFLOW_BUYER.email)/resetpassword {""newPassword"": ""@td(TECHFLOW_BUYER.password)"", ""forcePasswordChangeOnNextSignIn"": false}, then sign in with the original password to confirm","VCST-4531; Synced: VCST-5281 (2026-08-04) — renamed the command field currentPassword to oldPassword; InputChangePasswordType is userId: String!, oldPassword: String!, newPassword: String! (live introspection 2026-08-04). The live schema rejected the mutation as previously written | Behavior:auth.session.establish.password-change | Purpose:FUNC Catches:VCST-4531 | xAPI never answers 401 for a revoked token, it answers 200 Anonymous (KB-10CA57B4) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-23-2311-W1 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 "AUTH-065","[VCST-5028] Org-Scoped Lock — Blocked in Org B Can Still Login to Org A (AC3)","Auth > Session > Org-Scoped Access","Critical","BL-AUTH-003; BL-B2B-001","ECL-2.1; ECL-3.1","[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): two organizations - orgLocked (the one this case locks) and orgUsable (stays usable) - and ONE buyer whose contact is an active member of each, with REAL OrganizationMembership rows in BOTH (userName == email, password {{DEFAULT_TEST_PASSWORD}}), because the organization lock operates on a membership row. The reserved shared fixture MULTI_ORG_TF_BR (and MULTI_ORG_TF_BR_ALT, MULTI_ORG_USER_*) is never touched: a lock left behind there breaks every later suite that signs in as it. The contact read-back order of its organizations is not relied on.
 The buyer's membership in orgLocked is locked through the REST membership lock endpoint (the admin-side equivalent of lockOrganizationContact, which needs an organization administrator the case does not create); setup performed in Steps.

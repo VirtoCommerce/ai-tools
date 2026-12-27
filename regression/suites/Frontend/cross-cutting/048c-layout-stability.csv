@@ -212,10 +212,10 @@ Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL o
 [WAIT] networkidle
 [CLICK] #main-content .vc-product-card a[href]
 [WAIT] networkidle
-[WAIT] #main-content [class*=price__actual]:has-text(""€"")
+[WAIT] #main-content [class*=price__value]:has-text(""€"")
 [PROBE:CONTENT] #main-content","[CONTENT] midWrap == 0
 [CONTENT] placeholders == 0","auto-captured","The price drawn as 189, / 00 € on two lines; NaN € or undefined in the price block","none: currency and theme live in the case's own fresh browser context","Archetype:MONEY · Technique:PW · Purpose:VISUAL
-Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, price CSS that lets a price break inside the number (word-break: break-all on a 1ch price box), served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-CNT (2026-10-27) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)",Automated
+Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, price CSS that lets a price break inside the number (word-break: break-all on a 1ch price box), served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-CNT (2026-10-27) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0043-W6 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 "LAYOUT-CNT-005","Catalog in a points currency keeps each price on one line and shows no placeholder (pt, PTS, 375)","Content > Currency","P2",,"ECL-12.1","PTS is a points currency with a price list on vcst; its prices render as 12 PTS (a suffix code, no symbol). The price guard waits for a PTS price, so the case ends BLOCKED when PTS did not carry over the navigation.","{{FRONT_URL}}","[VIEWPORT] 1280x900
 [NAV] {{FRONT_URL}}/
 [WAIT] networkidle
@@ -256,11 +256,11 @@ Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL o
 [VIEWPORT] 1280x900
 [NAV] {{FRONT_URL}}/de/account/orders
 [WAIT] networkidle
-[WAIT] #main-content .orders-table
+[WAIT] #main-content .orders-list-row
 [PROBE:CONTENT] #main-content","[CONTENT] rawKeys == 0
 [CONTENT] guids == 0
 [CONTENT] placeholders == 0","auto-captured","A status shown as a dotted key; an order or customer GUID in a cell or filter chip","none: currency and theme live in the case's own fresh browser context","Archetype:FALLBACK · Technique:EG · Purpose:VISUAL
-Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, a GUID appended to the page's main content, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-CNT (2026-10-27)",Automated
+Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, a GUID appended to the page's main content, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-CNT (2026-10-27) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0043-W6 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 "LAYOUT-CNT-008","Catalog empty state in a currency with no price list shows translated copy only (de, CZK, 320)","Content > Currency","P3",,"ECL-12.1","CZK is offered in the header but has no product price list on vcst, so the catalog is empty: the documented behaviour for an uncovered currency (ECL-12.1). This row checks the empty state's copy, not that it is empty, so it waits for the catalog's empty view first: the case ends BLOCKED when the catalog is populated (CZK gained a price list, or the currency did not carry over the navigation) instead of passing on a page that has no empty state.","{{FRONT_URL}}","[VIEWPORT] 1280x900
 [NAV] {{FRONT_URL}}/
 [WAIT] networkidle
@@ -289,10 +289,10 @@ Fails on vcst 2026-10-27 on a real defect: the catalog's results count is white-
 [WAIT] networkidle
 [CLICK] #main-content .vc-product-card a[href]
 [WAIT] networkidle
-[WAIT] #main-content [class*=price__actual]
+[WAIT] #main-content [class*=price__value]
 [STRESS:TEXT] x2 body
 [PROBE:OVERFLOW]","[OVERFLOW] documentScrolls == false","auto-captured","A label, button or title that does not wrap and pushes the page wider than the viewport","none: currency and theme live in the case's own fresh browser context","Archetype:RENDER · Technique:PW · Purpose:VISUAL
-Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, headings, links, buttons, labels and text set to white-space: nowrap, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-STR (2026-10-27)",Automated
+Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, headings, links, buttons, labels and text set to white-space: nowrap, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-STR (2026-10-27) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0043-W6 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 "LAYOUT-STR-003","Cart and checkout with ×2 German text have no horizontal page scroll (de, ×2, signed in, 768)","Overflow > Stress matrix","P1","BL-UI-004","ECL-1.6; ECL-12.1","[STRESS:TEXT] x2 repeats every visible text to twice its length after the page settles: a translation twice as long as English, the way de and pt run long. BL-UI-004: long content wraps, truncates with an ellipsis or scrolls inside its own container; the document never scrolls sideways (a data table that scrolls by itself is allowed). Signed in as USER. The case puts its own line in the cart first (the first catalog product that has no variations, picked live from /catalog and added with its quantity stepper) because USER's cart can be emptied by another suite or run, and removes it in Cleanup.","{{FRONT_URL}}; USER","[AUTH] USER
 [VIEWPORT] 768x1024
 [NAV] {{FRONT_URL}}/catalog
@@ -349,7 +349,7 @@ Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL o
 [VIEWPORT] 375x812
 [NAV] {{FRONT_URL}}/pt/account/orders
 [WAIT] networkidle
-[WAIT] #main-content .orders-table
+[WAIT] #main-content .orders-list-row
 [STRESS:TEXT] x2 body
 [PROBE:OVERFLOW]","[OVERFLOW] documentScrolls == false","auto-captured","A label, button or title that does not wrap and pushes the page wider than the viewport","none: currency and theme live in the case's own fresh browser context","Archetype:RENDER · Technique:PW · Purpose:VISUAL
-Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, headings, links, buttons, labels and text set to white-space: nowrap, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-STR (2026-10-27)",Automated
+Proof (cases-that-catch-bugs.md §6), vcst 2026-10-27: PASS on the stand; FAIL on a planted mutant, headings, links, buttons, labels and text set to white-space: nowrap, served through a local proxy that injects it into every HTML page, PASS through the same proxy without it. | Promoted: P5B-FINAL-LAYOUT-STR (2026-10-27) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0043-W6 {OBSERVED} | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated

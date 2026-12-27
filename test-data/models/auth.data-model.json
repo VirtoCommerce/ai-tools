@@ -867,7 +867,7 @@
         "via": "a seed:otp-signin extension with teardown (AGENT-TEST-OTP prefix sweep)"
       },
       "discriminates": "The only difference from the run persona is lockoutEnabled false, so a refusal is the lockout rule and not the store rule.",
-      "limits": "SEEDER GAP: seed:otp-signin creates every account with lockoutEnabled true on purpose; no Customer account with it false exists. vcptcore_qa1 admin has it false but is a back-office account (out of scope for a public-inbox fixture).",
+      "limits": "PLATFORM GAP (no supported API): POST users/create passes lockoutEnabled false but Identity's CreateAsync re-enables it (Lockout.AllowedForNewUsers, default true), and PUT users restores it unless the server option AllowUpdateProtectedUserFields is on; xAPI createUser/updateUser are not supported. The MFA creator's lockout-disabled kind therefore reports a FIXTURE-GAP on default stands (vcst 2026-12-25, run tde1225c). vcptcore_qa1 admin has it false but is a back-office account (out of scope for a public-inbox fixture).",
       "evidence": [
         {
           "class": "OBSERVED",
@@ -2283,9 +2283,9 @@
     {
       "id": "data.auth.role.org-mfa-manage",
       "entity": "Role",
-      "purpose": "An organization maintainer whose organization role carries xapi:my_organization:mfa:manage, and a member of the same organization without it.",
+      "purpose": "An organization member who holds xapi:my_organization:mfa:manage, and a member of the same organization without it.",
       "required_state": {
-        "maintainer": "kind org-mfa-maintainer: run role roleNameFor(runId, \"OrgMfa\") = org-employee permissions read live + xapi:my_organization:mfa:manage",
+        "maintainer": "kind org-mfa-maintainer: org-employee membership + account-level run role roleNameFor(runId, \"OrgMfa\") = [xapi:my_organization:mfa:manage] (a saved Customer.MembershipRolesWhitelist refuses a run role on the membership)",
         "member": "kind org-mfa-member (org-employee), created by the maintainer kind in the same run organization",
         "store": "the run's own CustomerChoice store"
       },
@@ -2335,6 +2335,12 @@
           "ref": "td:mfa run p6597a (vcst)",
           "note": "run role OrgMfa = storefront:organization:view, storefront:user:view + xapi:my_organization:mfa:manage; maintainer membership read back with it, member with org-employee, same organization",
           "date": "2026-11-04"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "td:mfa run tde1225c (vcst, Customer 3.1041.0, MFA 3.1012.0)",
+          "note": "POST organization-memberships now refuses the run role (400, Customer.MembershipRolesWhitelist saved = Organization maintainer, Organization employee). Account-level OrgMfa role + org-employee membership: the maintainer's token carries the permission, the member's does not; on a CustomerChoice store mfaSettings.canChangeOrganizationMode true vs false",
+          "date": "2026-12-25"
         }
       ],
       "status": "CONFIRMED",

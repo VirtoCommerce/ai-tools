@@ -61,7 +61,7 @@ import { findUserByEmail, searchMemberships } from '../../lib/user-provision.mjs
 import { createEmailReader } from '../../lib/email-inbox.mjs';
 import {
   KINDS, KIND_NAMES, PASSWORD_VAR, STORE_MODE_SETTING, MFA_NOTIFICATION_TYPE, MEMBERSHIP_STATUSES,
-  ORG_ROLE_MEMBER, ORG_ROLE_MFA_MANAGER, ORG_MFA_PERMISSION, RUN_ROLES, RUN_ROLE_STORE_SCOPE, PREFIX, assertRunId, newRunId, storeIdFor,
+  ORG_ROLE_MEMBER, RUN_ROLES, RUN_ROLE_STORE_SCOPE, PREFIX, assertRunId, newRunId, storeIdFor,
   roleNameFor, roleIdsFor, orgNameFor, assertStoreMode,
   runMarker, emailFor, isRunEmail, isRunName, storeBody, storeModeOf, contactBody, accountBody, accountProblems,
   jwtClaims, hostOf, issHostOf, parseRefreshFile, refreshFileBody,
@@ -347,16 +347,10 @@ async function permissionNames() {
   return _permissionNames;
 }
 
-/** The permissions of a run role: declared in RUN_ROLES, or (OrgMfa) the member org role's own read live + the company MFA permission. */
-async function runRolePermissions(tag) {
-  if (RUN_ROLES[tag]) return [...RUN_ROLES[tag]];
-  // GET /roles/{x} looks a role up by NAME, and the search omits permissions: find the name by id, then GET it.
-  // The search keyword matches names, not ids — so list every role and match the id.
-  const found = ((await api('POST', '/api/platform/security/roles/search', { take: 1000 }))?.results || [])
-    .find((r) => r.id === ORG_ROLE_MEMBER);
-  const member = found?.name && await api('GET', `/api/platform/security/roles/${encodeURIComponent(found.name)}`, null, { expectStatus: [200, 204, 404] });
-  if (member?.id !== ORG_ROLE_MEMBER) throw new Error(`org role ${ORG_ROLE_MEMBER} not found — the ${tag} run role copies its permissions`);
-  return [...new Set([...(member.permissions || []).map((p) => p.name || p.id).filter(Boolean), ORG_MFA_PERMISSION])];
+/** The permissions of a run role, as RUN_ROLES declares them (fail loud on an unknown tag). */
+function runRolePermissions(tag) {
+  if (!RUN_ROLES[tag]) throw new Error(`unknown run role tag ${tag}`);
+  return [...RUN_ROLES[tag]];
 }
 
 /**
@@ -367,7 +361,7 @@ async function runRolePermissions(tag) {
  */
 async function ensureRunRole(runId, tag, { storeId = null } = {}) {
   const id = roleNameFor(runId, tag);
-  const permissions = await runRolePermissions(tag);
+  const permissions = runRolePermissions(tag);
   if (RUN_ROLE_STORE_SCOPE[tag]) {
     if (!storeId) throw new Error(`run role ${id} is store-scoped (${RUN_ROLE_STORE_SCOPE[tag]}) — no store id to scope it to`);
     if (!DRY_RUN) {
@@ -382,10 +376,8 @@ async function ensureRunRole(runId, tag, { storeId = null } = {}) {
     return { id, name: id };
   }
   if (!DRY_RUN) {
-    // Only the names we declare are checked: permissions copied from an existing role are the stand's own,
-    // and storefront:* ones are not in GET /permissions at all (measured on vcst 2026-11-04).
     const known = await permissionNames();
-    const unknown = (RUN_ROLES[tag] ?? [ORG_MFA_PERMISSION]).filter((p) => !known.has(p));
+    const unknown = permissions.filter((p) => !known.has(p));
     if (unknown.length) throw new Error(`run role ${id}: the stand registers no permission ${unknown.join(', ')} — is the module that declares it installed?`);
   }
   await api('PUT', '/api/platform/security/roles', { id, name: id, permissions: permissions.map((name) => ({ name })) }, { expectStatus: [200, 201, 204] });
@@ -490,8 +482,8 @@ export async function createMfaAccount({ runId, store, kind, n = 0 }) {
   const roles = k.backofficeRole ? [await ensureRunRole(runId, k.backofficeRoleTag)] : [];
   // VCST-6608: the operator's loginOnBehalf comes from a run role scoped to the store it (and its target) is bound to.
   if (k.impersonateRoleTag) roles.push(await ensureRunRole(runId, k.impersonateRoleTag, { storeId }));
-  // The run org role is created on demand; a stock org role id is used as-is.
-  const orgRoleId = k.orgRole === ORG_ROLE_MFA_MANAGER ? (await ensureRunRole(runId, 'OrgMfa')).id : (k.orgRole || ORG_ROLE_MEMBER);
+  // A stock org role only: a saved Customer.MembershipRolesWhitelist refuses a run role on a membership.
+  const orgRoleId = k.orgRole || ORG_ROLE_MEMBER;
   const orgs = [];
   if (k.orgs >= 1) orgs.push(await ensureOrg(runId, `${kind}${n ? `-${n}` : ''}-A`));
   if (k.orgs >= 2) orgs.push(await ensureOrg(runId, `${kind}${n ? `-${n}` : ''}-B`));
@@ -862,7 +854,10 @@ async function prove(runId, handlePath) {
   const cc = await createMfaAccount({ runId, store, kind: 'customer-confirmed' });
   handle.accounts.push(cc); save();
 
-  handle.proof = await proveSignIn(store.id, cc.email); save();
+  // A sign-in proof that cannot read the code (redacted journal, no mailbox) must not stop the kinds below.
+  try { handle.proof = await proveSignIn(store.id, cc.email); }
+  catch (e) { handle.proof = { error: e.message.slice(0, 400) }; log(`✗ sign-in proof: ${e.message.slice(0, 300)}`); }
+  save();
 
   // ── one of every other kind; a target kind is created BY its operator kind (targetKind), never alone ──
   const targetKinds = new Set(KIND_NAMES.map((k) => KINDS[k].targetKind).filter(Boolean));

@@ -318,7 +318,8 @@ product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@
 [ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
 [ACT] submit the back-office sign-in form
 [WAIT] the back-office home page is shown (allow up to 15s)
-[ACT] record the product's current price in the price list as P_orig
+[NAV] in the back office open the price list 'Scraped catalog' (USD) > Prices > @td(BUYABLE_NO_MIN_QTY.sku)
+[CAPTURE] P_orig = the list price shown for that product
 [ACT] decrease the product price in the price list to a lower value (record the new value)
 [ACT] click 'Save'
 [WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
@@ -326,11 +327,11 @@ product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@
 [ACT] refresh page","[DOM] cart line unit price shows the NEW (lower) recorded price, not the previously recorded one (visible)
 [MATH] cart subtotal recalculates at the new unit price = sum of (unit price × quantity) for all included line items (2 decimal places)
 [STATE] the price refresh is silent — no price-change indicator, badge, toast, or old-price strikethrough is expected (none exists in the storefront; verified 2026-07-27)
-[STATE] the customer is charged the new lower price; the previous price is not presented as the payable amount","[ADMIN] verify price saved as $18.00 in admin
+[STATE] the customer is charged the new lower price; the previous price is not presented as the payable amount","[ADMIN] verify the price list holds the new lower value recorded in Steps
 [API] getCart query returns lower price
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",previously recorded price still shown after refresh; subtotal not recalculated at the new price; checkout charges the stale price,Restore original price P_orig in admin (assert it); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-2196 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[API] addItem mutation response errors[] is empty",previously recorded price still shown after refresh; subtotal not recalculated at the new price; checkout charges the stale price,Restore original price P_orig in admin (assert it); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-2196 | Synced: lifecycle suite 030/028/029 (2026-12-09) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-2216-WX {OBSERVED} | Promoted: REG-2026-12-25-0324-EXCL (2026-12-25),Automated
 CART-046,Checkout Blocked by Out-of-Stock Item,Cart > Validation,Critical,BL-CART-001,"ECL-7.3, ECL-14.1","[EXCLUSIVE:stock of a shared product]
 [PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
@@ -604,22 +605,29 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[NAV] navigate to {{FRONT_URL}}/seed-tes
 CART-097,Price Change During Session - Admin Sets Price to Zero Blocks or Flags the Line (Negative),Cart > Price Changes,High,"PROPOSED-BL-PRICE-009, BL-PRICE-008, BL-CART-002","ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update. Design Technique: Error Guessing (an invalid/degenerate $0.00 price during an active session).","url={{FRONT_URL}}/cart
-user={{ORG_USER_EMAIL}}
-password={{ORG_USER_PASSWORD}}
+user=@td(ORG_USER_DEFAULT.email)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)
 admin={{ADMIN_URL}}
 adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
+adminPassword={{ADMIN_PASSWORD}}","[ACT] add product @td(BUYABLE_NO_MIN_QTY.sku) to cart (qty 1)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to Catalog > Products, find the product, set price to $0.00, save
+[ACT] in the price list that serves the store, set the product 'Sale price' to 0.00 (keep the list price: a list price of 0 cannot be saved, KB-52C3F83E)
+[ACT] click 'Save'
 [WAIT] wait 30-60s for search index to update
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page
 [ASSERT] verify how the $0.00-priced line item is presented
-[ACT] click 'Proceed to Checkout'
-[WAIT] wait for checkout validation response","[STATE] the $0.00 line item is EITHER explicitly flagged as a pricing/availability issue (blocking checkout), OR — if the platform legitimately treats $0.00 as a valid free-item price — checkout proceeds with an explicit $0.00 line total, never a blank/NaN/undefined price render {BL}
-[MATH] cart subtotal = sum of line totals including the $0.00 line (0 contributes 0 to the sum) — no NaN, no negative, no silently-dropped line {BL}","[ADMIN] verify price saved as $0.00 in admin
-[API] getCart query returns unitPrice/listPrice = 0 (not null/undefined) for the line
+[ACT] select a shipping address
+[ACT] on the single-page cart, select a delivery method
+[WAIT] the delivery method is applied
+[ACT] select a payment method
+[WAIT] the order summary and the 'Place order' button settle
+[ASSERT] read the state of the 'Place order' button and any line message","[STATE] the 0.00 line item is EITHER explicitly flagged as a pricing/availability issue and 'Place order' is disabled, OR, if the platform treats 0.00 as a valid free-item price, an explicit 0.00 line total is shown; never a blank/NaN/undefined price {BL} (BL-PRICE-008)
+[DOM] observed on this build: the line shows 0.00, is flagged 'no longer available for purchase' (CART_PRODUCT_UNAVAILABLE) and 'Place order' stays disabled with delivery and payment selected {OBSERVED} (REG-2026-12-24-2216-WX)
+[MATH] the line-items Subtotal = sum of line totals including the 0.00 line; the Order summary Subtotal is list-based (list price x quantity) with an equal Discount, so the line adds 0 to Total; no NaN, no negative, no silently dropped line {BL}","[ADMIN] verify the sale price is saved as 0.00 and the list price is unchanged
+[API] getCart returns salePrice 0 and line total 0 (not null/undefined) for the line; listPrice unchanged {OBSERVED}
 [CONSOLE] no JS errors (no NaN/undefined rendering crash)
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",cart page crashes or shows NaN/blank for a $0.00 price; the line silently disappears from the cart without any signal; checkout total is computed incorrectly (negative or NaN) because of the zero price,Restore original product price in admin; remove item from cart,Coverage Gap Analysis; VCST-2201,Draft
+[API] addItem mutation response errors[] is empty",cart page crashes or shows NaN/blank for a $0.00 price; the line silently disappears from the cart without any signal; checkout total is computed incorrectly (negative or NaN) because of the zero price,Restore the original sale price in admin (none if there was none); remove item from cart,Coverage Gap Analysis; VCST-2201 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-2216-WX {OBSERVED} | Promoted: REG-2026-12-25-0324-EXCL (2026-12-25),Automated
