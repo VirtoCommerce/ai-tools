@@ -35,7 +35,7 @@ the 111 rows, the MFA fixture kinds, and the WL alias.
 ## Before the next owner continues
 
 - **Settings:** B2B-store `StoreMode` is restored to `Disabled` and was read back after each window. `StoreNewUserMode`
-  is back to unset. Every setting phase A touched was restored and read back: email verification, thumbnail job,
+  is back to unset. Every setting the `REG-2026-12-24-2216-WX` run touched was restored and read back: email verification, thumbnail job,
   white-labeling, asset URL, barcode search, ALCE0128 price/stock/visibility, the coupon promotion.
   `Stores.EmailVerificationEnabled` was already `false` before the run, although `stores.csv` declares `true`.
   The owner chose to leave it `false`.
