@@ -27,6 +27,7 @@
 // log line never does. `toLogLine()` in `verbs.mjs` is the ONE place that distinction lives, and
 // every line is mapped through it on the way into the log blob.
 
+import { takePushLock } from './push-lock.mjs';
 import { statSync } from 'node:fs';
 import { readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -735,6 +736,16 @@ export function commitMessage({ session, captures, confirms, disputes, logs }) {
  * nothing and are not recorded; neither is `disabled`, which is the operator's own choice.
  */
 export async function flush(opts = {}) {
+  const env = opts.env ?? process.env;
+  // One AUTOMATIC push per queue at a time (core/push-lock.mjs). A person's push goes even beside one:
+  // two publishers of one queue merge into one file (`unionLines`).
+  const sends = !opts.dryRun && !kbDisabled(env) && !(pushConfirmRequired(env) && !opts.gate);
+  const release = sends ? takePushLock(env) : null;
+  if (sends && !release && opts.auto) return { state: 'busy', session: sessionId(env), why: 'another push is sending this queue now — nothing is lost, what it leaves goes with the next one' };
+  try { return await flushRecorded(opts); } finally { release?.(); }
+}
+
+async function flushRecorded(opts) {
   const r = await flushOnce(opts);
   // Keyed on the REQUEST, not the result: a dry run can end in `nothing`, `no-base` or
   // `foreign-base` too, and none of those may overwrite the status of the last real push.
@@ -890,27 +901,6 @@ async function flushOnce({
     }
   }
 
-  // WHO CALLED, derived from this machine's transcripts before anything leaves it (`core/caller.mjs`).
-  // Before the secret gate, so the stamped line is the one the gate judges.
-  // A CLI line is matched only inside the transcripts its own session recorded (`metaTranscripts`).
-  // One cache for the whole push, so each transcript is read once however many files are swept.
-  const transcriptCache = new Map();
-  for (const f of loaded) {
-    const sessions = f.session ? metaTranscripts(await readMeta(env, f.session)) : [];
-    f.lines = stampCallersFromTranscripts(f.lines, { env, sessions, cache: transcriptCache });
-  }
-
-  // THE SECRET GATE, before anything leaves the machine. Over the whole line, payload included:
-  // the payload is what becomes an entry body in the public base.
-  const secrets = loadSecrets(env);
-  let dropped = 0;
-  for (const f of loaded) {
-    const gated = gateQueue(f.lines, secrets.values, secrets.hosts);
-    f.lines = gated.kept;
-    f.dropped = gated.dropped;
-    dropped += gated.dropped.length;
-  }
-
   // A DRY RUN NEEDS NO TOKEN, and this is the one place that distinction earns its keep: the dry
   // run exists to be READ BY A PERSON BEFORE A PUSH IS APPROVED, and requiring the write credential
   // to see what would be written puts the credential before the review. The base is public, so
@@ -951,6 +941,28 @@ async function flushOnce({
       queued: loaded.reduce((n, f) => n + f.lines.length, 0),
       why: accessWhy(blocked.code, env),
     };
+  }
+
+  // AFTER THE HOLDS ABOVE: this reads every transcript of the window, which a push that cannot go must not pay for.
+  // WHO CALLED, derived from this machine's transcripts before anything leaves it (`core/caller.mjs`).
+  // Before the secret gate, so the stamped line is the one the gate judges.
+  // A CLI line is matched only inside the transcripts its own session recorded (`metaTranscripts`).
+  // One cache for the whole push, so each transcript is read once however many files are swept.
+  const transcriptCache = new Map();
+  for (const f of loaded) {
+    const sessions = f.session ? metaTranscripts(await readMeta(env, f.session)) : [];
+    f.lines = stampCallersFromTranscripts(f.lines, { env, sessions, cache: transcriptCache });
+  }
+
+  // THE SECRET GATE, before anything leaves the machine. Over the whole line, payload included:
+  // the payload is what becomes an entry body in the public base.
+  const secrets = loadSecrets(env);
+  let dropped = 0;
+  for (const f of loaded) {
+    const gated = gateQueue(f.lines, secrets.values, secrets.hosts);
+    f.lines = gated.kept;
+    f.dropped = gated.dropped;
+    dropped += gated.dropped.length;
   }
 
   const api = injected ?? githubApi({ owner: coords.owner, repo: coords.repo, branch: coords.branch, token, fetchImpl });

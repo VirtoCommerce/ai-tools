@@ -38,6 +38,7 @@ import { REACH_IDLE_MS, advanceReach, idleReaches, markTried, ownReachDue } from
 import {
   accessWhy, claimBlockNotice, claimDeniedNotice, pendingWrites, rateHold, linesWouldGo, logsImmediate, QUEUE_IDLE_MS, hasSessionId, hookEnv, isSynthetic, kbDisabled, pushConfirmRequired, queueDir, runOf, sessionId,
 } from '../../scripts/kb/core/queue.mjs';
+import { pushRunning } from '../../scripts/kb/core/push-lock.mjs';
 import { cachedWho } from '../../scripts/kb/core/who.mjs';
 import { writeToken } from '../../scripts/kb/core/token.mjs';
 import { publishBlock, pushDenial, pushTaskEnv, viaSecrets } from '../../scripts/kb/core/via-secrets.mjs';
@@ -183,6 +184,10 @@ function main() {
   if (!queueHasWork(dir) && !stale && !mine) return;
   // Only log lines from today, or counters alone: they wait for a change or for tomorrow (VCST-6378).
   if (!pushWouldGo(dir, env, session, staleStates)) return;
+  // NO TOKEN ANYWHERE: the push would keep the queue and exit; `publishBlock` above already told the operator.
+  if (!writeToken(env).token && !via) return;
+  // A PUSH IS ALREADY SENDING this queue: a second one could only wait for it.
+  if (pushRunning(env) !== null) return;
   // KB_PUSH_CONFIRM=1: a detached child has nobody to ask, so it would only hold. Not spawned.
   if (pushConfirmRequired(process.env)) return;
   // THIS TOKEN WAS REFUSED and the refusal still holds (VCST-6378): the push would only say so again,
