@@ -239,7 +239,8 @@
         "hybrid"
       ],
       "customerApplicability": "reference",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "009",
@@ -840,7 +841,8 @@
         "machine": 5,
         "browser": 15,
         "manual": 0
-      }
+      },
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "028",
@@ -922,7 +924,8 @@
         "sprint"
       ],
       "customerApplicability": "universal",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "032",
@@ -1441,7 +1444,8 @@
         "impersonation"
       ],
       "envRiskGate": "staging",
-      "customerApplicability": "universal"
+      "customerApplicability": "universal",
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "050a",
@@ -3433,7 +3437,8 @@
         "sprint"
       ],
       "customerApplicability": "universal",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "083",
