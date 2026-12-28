@@ -73,11 +73,10 @@ function classifyProbeFailure(stderrText, exitCode) {
 function describeFailure(server, stderrText, exitCode) {
     const kind = classifyProbeFailure(stderrText, exitCode);
     if (kind === "token") {
-        // A line carrying no remedy gets none invented for it. A concurrent refresh is one such case.
-        // A REFUSED token endpoint is NOT: the launcher tags HTTP 400 refused and appends the remedy
-        // deliberately, because a refusal means the refresh token is dead -- and this lift carries that
-        // through. The case without a remedy is the RETRYABLE endpoint failure, which it rethrows
-        // unchanged rather than advising a browser that cannot help.
+        // A line carrying no remedy gets none invented for it: a concurrent refresh, a RETRYABLE endpoint
+        // failure, and an Entra code a new sign-in does not fix all arrive without one. The launcher
+        // appends the remedy only to a refusal whose code a sign-in fixes, because then the refresh token
+        // is dead -- and this lift carries that through rather than advising a browser that cannot help.
         const remedy = LOGIN_REMEDY.exec(lastLineOf(stderrText));
 
         return `probe: ${server} -> token not obtainable (the server binary was never reached)`

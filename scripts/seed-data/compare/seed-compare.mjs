@@ -34,8 +34,7 @@ import {
   assertSafeTarget, auth, api, log, verbose,
   DRY_RUN, TEARDOWN, ONLY, VERBOSE, BACK_URL, STORE_ID,
   ensureVirtualCatalog, ensureFulfillmentCenter, buildStoreSeo,
-  ensureCurrencies, enrichProductContent, syncEnvAliases, verifyRemoved, idsParam, ROOT,
-} from '../../lib/seed-common.mjs';
+  ensureCurrencies, enrichProductContent, syncEnvAliases, verifyRemoved, idsParam, ROOT, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   PRODUCTS, CATEGORY_ROOTS, CATEGORY_PATHS, CSV_FILE_KEY, CURRENCY, CULTURE,
   SEED_PREFIX, priceListName, productSlug, validateSpecShape,
@@ -813,7 +812,7 @@ async function teardown() {
   }
   if (ids.length && !DRY_RUN) {
     // MUST be `objectIds` — an empty ObjectIds wipes EVERY authorized product.
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: ids, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries(ids, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`⚠ product delete: ${String(e.message).slice(0, 140)}`));
     log(`✗ deleted ${ids.length} product(s)`);
   } else log(ids.length ? `[DRY] would delete ${ids.length} product(s)` : '– no seeded compare products found');
@@ -852,7 +851,7 @@ async function teardown() {
       deletedAt.push(new Date().toISOString());
       if (DRY_RUN) { log(`[DRY] would unlink + delete category root "${rootName}" (${id})`); continue; }
       await api('POST', '/api/catalog/listentrylinks/delete', [{ listEntryId: id, listEntryType: 'category', catalogId: VIRTUAL_CATALOG_ID }], { expectStatus: [200, 204, 404] }).catch(() => {});
-      await api('POST', '/api/catalog/listentries/delete', { objectIds: [id], objectType: 'Category' }, { expectStatus: [200, 204, 404] })
+      await deleteListEntries([id], 'Category', { expectStatus: [200, 204, 404], via: api })
         .catch((e) => log(`⚠ category delete "${rootName}": ${String(e.message).slice(0, 140)}`));
       log(`✗ removed category root "${rootName}" (${id})`);
       deletedAt.push(new Date().toISOString());

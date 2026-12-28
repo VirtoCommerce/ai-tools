@@ -56,8 +56,7 @@
 import "../../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
 import {
   assertSafeTarget, auth, api, log, verbose, verifyRemoved, writeEnvAliasOverride,
-  DRY_RUN, TEARDOWN, ONLY, STORE_ID, BACK_URL, ROOT, buildStoreSeo, idsParam, loadCsv,
-} from '../../lib/seed-common.mjs';
+  DRY_RUN, TEARDOWN, ONLY, STORE_ID, BACK_URL, ROOT, buildStoreSeo, idsParam, loadCsv, deleteListEntries } from '../../lib/seed-common.mjs';
 import { accountSet, accountUnset, resolvePassword } from '../../lib/user-provision.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -725,7 +724,7 @@ async function teardownCatalog() {
   for (const spec of PRODUCT_SPECS) { const p = await findProductByCode(spec.code); if (p) found.push(p); }
   const ids = teardownProductTargets(found);
   if (ids.length) {
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: ids, objectType: 'CatalogProduct' }, { expectStatus: [200, 204] });
+    await deleteListEntries(ids, 'CatalogProduct', { expectStatus: [200, 204], via: api });
     log(`✓ deleted ${ids.length} product(s)`);
   }
   for (const spec of PRODUCT_SPECS) clear[spec.alias] = { id: '', catalogId: '', categoryId: '', ffcId: '' };

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vc-loadtest — ход реализации</title>
+<meta name="claude:search" content="Страница хода реализации плагина нагрузочного тестирования: главный вывод и ключевые цифры, доска этапов по статусам, что сейчас и что дальше, таблица задач со ссылками на Jira и PR, принятые решения и открытые вопросы. Похожа на проектный статус-борд или канбан-отчёт; данные загружаются из отдельного JSON-файла.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#4a5a7f,#a7b2cf);--line:light-dark(#d9dfeb,#22305a);--band:#0b1f4b;--acc:#e0115f;--done:light-dark(#1f7a4d,#5fd29a);--doing:light-dark(#b35c00,#ffb45c);--wait:#e0115f;--todo:light-dark(#6b7590,#8f9abb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+a{color:inherit}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--band);color:#fff;padding:36px 0 30px}
+header .k{opacity:.75;font-size:14px}
+header h1{font-size:clamp(30px,4.4vw,50px);margin:6px 0 14px;max-width:24ch}
+header p{max-width:70ch;opacity:.92;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:24px}
+.fig{background:rgba(255,255,255,.08);border-radius:10px;padding:14px 16px}
+.fig b{display:block;font:800 34px/1 "Red Hat Display",sans-serif}
+.fig:first-child b{color:#ff6fa3}
+.fig span{display:block;font-weight:500;margin-top:6px}.fig small{opacity:.75;font-size:13px}
+section{padding:30px 0 6px}
+h2{font-size:24px;margin-bottom:14px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.board{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.col h3{font-size:16px;display:flex;justify-content:space-between;margin-bottom:10px}
+.col h3 i{font-style:normal;color:var(--mute)}
+.card{border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px;font-size:14px;line-height:1.4}
+.card .s{font-size:13px;color:var(--mute);margin-top:4px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.done{background:var(--done)}.doing{background:var(--doing)}.waiting{background:var(--wait)}.todo{background:var(--todo)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.box h3{font-size:18px;margin-bottom:8px}
+.box.now{border-color:var(--acc)}.box.now h3{color:var(--acc)}
+ol,ul{margin:0;padding-left:20px}li{margin:4px 0}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.st .n{font:800 28px/1 "Red Hat Display",sans-serif;color:var(--acc)}
+.st h3{font-size:18px;margin:6px 0}
+.st p{margin:6px 0;font-size:14px}.st .e{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mute)}
+.dec b{color:var(--acc);font-family:"Red Hat Display",sans-serif}
+footer{padding:30px 0 40px;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="w">
+<div class="k" id="upd">vc-loadtest · ход реализации</div>
+<h1 id="hl">Загружаю данные…</h1>
+<p id="lead"></p>
+<div class="figs" id="figs"></div>
+</div></header>
+<main class="w">
+<section><h2>Доска</h2><div class="board" id="board"></div></section>
+<section><div class="two"><div class="box now"><h3>Сейчас</h3><ul id="now"></ul></div><div class="box"><h3>Дальше</h3><ol id="next"></ol></div></div></section>
+<section><h2>Этапы</h2><div class="stages" id="stages"></div></section>
+<section><h2>Задачи</h2><table class="stack"><thead><tr><th>Этап</th><th>Задача</th><th>Статус</th><th>Jira</th><th>PR</th></tr></thead><tbody id="tasks"></tbody></table></section>
+<section><div class="two"><div class="box dec"><h3>Решения</h3><ul id="dec"></ul></div><div class="box"><h3>Открытые вопросы владельцу</h3><ul id="q"></ul></div></div></section>
+</main>
+<footer class="w">Данные: data.json рядом со страницей. Решения и журнал — в ветке feat/vc-loadtest-plan, docs/superpowers/plans/vc-loadtest/.</footer>
+<script>
+{
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const ST={done:'Готово',doing:'В работе',waiting:'Ждёт «да»',todo:'Не начато'};
+const jira=k=>k?`<a href="https://virtocommerce.atlassian.net/browse/${encodeURIComponent(k)}">${e(k)}</a>`:'';
+const pr=p=>p?`<a href="https://github.com/VirtoCommerce/${encodeURIComponent(p.repo)}/pull/${Number(p.n)}">${e(p.repo)} #${Number(p.n)}</a>`:'';
+fetch('data.json').then(r=>r.json()).then(d=>{
+  $('upd').textContent='vc-loadtest · ход реализации · обновлено '+d.updated;
+  $('hl').textContent=d.headline;$('lead').textContent=d.lead;
+  $('figs').innerHTML=d.figures.map(f=>`<div class="fig"><b>${e(f.value)}</b><span>${e(f.label)}</span><small>${e(f.note)}</small></div>`).join('');
+  $('board').innerHTML=Object.keys(ST).map(s=>{const t=d.tasks.filter(x=>x.status===s);return `<div class="col"><h3><span><span class="dot ${s}"></span>${ST[s]}</span><i>${t.length}</i></h3>${t.map(x=>`<div class="card">${e(x.title)}<div class="s">этап ${e(x.stage)}${x.jira?' · '+e(x.jira):''}</div></div>`).join('')}</div>`}).join('');
+  $('now').innerHTML=d.now.map(x=>`<li>${e(x)}</li>`).join('');
+  $('next').innerHTML=d.next.map(x=>`<li>${e(x)}</li>`).join('');
+  $('stages').innerHTML=d.stages.map(s=>`<div class="st"><div class="n">${e(s.id)}</div><h3>${e(s.title)}</h3><div><span class="dot ${e(s.status)}"></span>${e(ST[s.status]||s.status)}</div><p>${e(s.summary)}</p><div class="e">Конец: ${e(s.ends)}</div><div class="e">Jira: ${s.jira.map(jira).join(', ')}</div></div>`).join('');
+  $('tasks').innerHTML=d.tasks.map(t=>`<tr><td>${e(t.stage)}</td><td>${e(t.title)}</td><td><span class="dot ${e(t.status)}"></span>${e(ST[t.status]||t.status)}</td><td>${jira(t.jira)}</td><td>${pr(t.pr)}</td></tr>`).join('');
+  $('dec').innerHTML=d.decisions.map(x=>`<li><b>${e(x.id)}</b> ${e(x.text)}</li>`).join('');
+  $('q').innerHTML=d.questions.map(x=>`<li>Этап ${e(x.stage)}: ${e(x.text)}</li>`).join('');
+}).catch(()=>{$('hl').textContent='Не удалось загрузить data.json'});
+}
+</script>
+</body>
+</html>

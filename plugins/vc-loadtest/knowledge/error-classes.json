@@ -1,0 +1,106 @@
+{
+  "_note": "The error signature → class table (spec §7.4a). scripts/lib/signatures.mjs reads it; the report and the smoke both classify with it — nothing else holds a class rule. Rules are tried IN ORDER; the first whose every condition holds wins. Conditions: op (regex on the operation name), codes (any of the error's codes, exact), codeMatch (case-insensitive regex on any code), message (case-insensitive regex on a GraphQL or cart-validation message — never on a raw response body: a 503 page saying Service Unavailable is not stand data), transportError (case-insensitive regex on k6's transport error), status (exact statuses or \"5xx\"/\"4xx\"), transport (true = no HTTP answer: status 0 or a transport error). No rule matches ⇒ class product with classDetermined:false — extend this table through a PR, never by guessing in code. Keys starting with _ are notes.",
+  "schemaVersion": 1,
+  "classes": [
+    "product",
+    "environment-data",
+    "infrastructure",
+    "network",
+    "script"
+  ],
+  "genericCodes": {
+    "_note": "Codes that do not identify an error. A signature prefers any other code of the same error (createOrderFromCart rejects every invalid cart with extensions.code ValidationError and puts the real rule into the cart's validationErrors[].errorCode — kb KB-1007F9F2), and falls back to the message when an error has only generic codes.",
+    "codes": [
+      "ValidationError"
+    ]
+  },
+  "rules": [
+    {
+      "id": "script-schema-validation",
+      "class": "script",
+      "codes": [
+        "FIELDS_ON_CORRECT_TYPE",
+        "KNOWN_TYPE_NAMES",
+        "KNOWN_ARGUMENT_NAMES",
+        "GRAPHQL_VALIDATION_FAILED",
+        "GRAPHQL_PARSE_FAILED"
+      ],
+      "_why": "§7.4a: a GraphQL validation error on a field or type the deployed schema lacks is the script's fault (§7.6: 3.1007.0 and 3.1039.3, ~170,000 errors each on searchHistory / InputSaveSearchQueryType / InputPushHistoricalEventType). FIELDS_ON_CORRECT_TYPE observed on xAPI with HTTP 400 (kb KB-C83711B3); the other two follow the same GraphQL.NET rule-name convention and are not yet observed. GRAPHQL_VALIDATION_FAILED / GRAPHQL_PARSE_FAILED: the codes the smoke classified as script since 0.4 (merged here in 0.7.0)."
+    },
+    {
+      "id": "script-schema-validation-message",
+      "class": "script",
+      "message": "cannot query field|unknown (type|argument|fragment|directive)|variable \"\\$[^\"]+\" (of required type|got invalid value|of type .* used in position)|is never used|is not defined|syntax error|must have a selection of subfields|argument \"[^\"]+\" of type \"[^\"]+\" is required",
+      "_why": "The same validation errors when only the message names them; the wording the smoke matched since 0.4 (merged here in 0.7.0)."
+    },
+    {
+      "id": "env-stock-code",
+      "class": "environment-data",
+      "codes": [
+        "PRODUCT_FFC_QTY"
+      ],
+      "codeMatch": "QTY|STOCK|INVENTORY|UNAVAILABLE|NOT_AVAILABLE|FFC",
+      "_why": "§7.4a names PRODUCT_FFC_QTY as an availability/stock code: the warehouse ran out, the stand's data is at fault, not the product (26-18, §10 q1). Add the other availability codes here when a run shows them. codeMatch: the availability codes the smoke matched."
+    },
+    {
+      "id": "env-stock-message",
+      "class": "environment-data",
+      "message": "changed quantity is unavailable|out of stock|not enough|insufficient|unavailable|not available",
+      "_why": "A cart validation message that says the stock ran out (26-18 wording first; the smoke's wider wording since 0.4)."
+    },
+    {
+      "id": "env-sign-in-failed",
+      "class": "environment-data",
+      "op": "^Token$",
+      "status": [
+        400,
+        401,
+        403
+      ],
+      "_why": "§7.4a: an account sign-in failure is environment data (a load account missing, locked or with a changed password). Token is the harness's /connect/token request; a 5xx there stays product."
+    },
+    {
+      "id": "product-getme-resolve",
+      "class": "product",
+      "known": true,
+      "op": "^GetMe$",
+      "message": "error trying to resolve field .?(organizationId|selectedAddressId)",
+      "_why": "§7.6, §10 q1: GetMe 'Error trying to resolve field organizationId / selectedAddressId' in every run checked (1–42 per run, growing). A known recurring product error: the per-operation error threshold judges it, and the clean-run rule does not count it. No bug filed yet."
+    },
+    {
+      "id": "infra-generator-resources",
+      "class": "infrastructure",
+      "transportError": "too many open files|no space left on device|cannot assign requested address|out of memory",
+      "_why": "§7.4a: runner and image failures are infrastructure. These are the load generator running out of its own resources (file handles, disk, ephemeral ports, memory) — the stand never saw the request. A run that died outright (no summary.json, k6 exit neither 0 nor 99) is aborted, which the verdict handles without a signature. It comes BEFORE the transport rule: a generator out of file handles or ports also shows status 0, and calling it network would turn a generator storm into a FAIL instead of INCONCLUSIVE."
+    },
+    {
+      "id": "network-no-response",
+      "class": "network",
+      "transport": true,
+      "_why": "§7.4a: timeouts and dropped connections on the k6 side are network; the request got no HTTP answer (status 0)."
+    },
+    {
+      "id": "network-bad-gateway",
+      "class": "network",
+      "status": [
+        502,
+        504
+      ],
+      "_why": "§7.4a groups 'network (status 0, 502)' for the clean-run count, and §7.6 reports status 0 and 502 together (up to 127 per run). Followed as written, although 502 is a 5xx: the gateway, not the platform, answered. 504 added with the smoke rules (0.7.0)."
+    },
+    {
+      "id": "product-5xx",
+      "class": "product",
+      "status": [
+        "5xx"
+      ],
+      "_why": "§7.4a: 5xx answers are product (502 matched above as network)."
+    },
+    {
+      "id": "product-server-graphql-error",
+      "class": "product",
+      "message": "^error trying to resolve field",
+      "_why": "§7.4a: server GraphQL errors are product. 'Error trying to resolve field …' is GraphQL.NET's text for an exception thrown inside a resolver (the GetMe case above is the known one)."
+    }
+  ]
+}

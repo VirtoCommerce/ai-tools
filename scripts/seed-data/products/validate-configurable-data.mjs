@@ -20,6 +20,9 @@
  *      the cases assert on equals the spec arithmetic; and the non-vacuity contract holds — every
  *      Product option priced > 0 and distinct within its section (cases pick options.0, whose order
  *      is not controllable), sale < list where a sale is set, variations priced > 0 and distinct.
+ *   7. CFG-035 (VCST-7308 long option list) keeps its non-vacuity contract (LONG_LIST_CONTRACT) and
+ *      the CFG_LONG_LIST alias's `facts` deep-equal what the spec derives (longListAliasFacts) — the
+ *      alias carries them as literals for @td(), this check is what keeps them from being transcribed.
  *   5. Inline aliases bound to a spec (`_inline` + file/filter, e.g. CFG_FILE_HOODIE → CFG-FILE) keep
  *      their literal business fields equal to the spec/CSV, and keep runtime GUIDs out of the base file.
  *
@@ -31,7 +34,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'csv-parse/sync';
-import { SPECS, CHECKLIST_CONTRACT, checklistContractProblems, specPrice } from './configurable-specs.mjs';
+import { SPECS, CHECKLIST_CONTRACT, checklistContractProblems, specPrice, LONG_LIST_CONTRACT, longListContractProblems, longListAliasFacts } from './configurable-specs.mjs';
+import { isDeepStrictEqual } from 'node:util';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const CSV = join(ROOT, 'test-data', 'products', 'configurable-products.csv');
@@ -145,6 +149,29 @@ for (const s of standins) {
   if (errs.length) fail(`stand-in ${s.csvId}: ${errs.join('; ')}`); else siOk++;
 }
 if (siOk === standins.length) ok(`all ${standins.length} stand-in spec(s) match their alias contract and are discriminating`);
+
+// 7. CFG-035 long option list — contract + derived alias facts.
+console.log(`\n[7] ${LONG_LIST_CONTRACT.csvId} long-option-list contract and CFG_LONG_LIST facts`);
+const ll = SPECS.find((s) => s.csvId === LONG_LIST_CONTRACT.csvId);
+const llProblems = longListContractProblems(ll);
+for (const m of llProblems) fail(`${LONG_LIST_CONTRACT.csvId}: ${m}`);
+if (!llProblems.length) ok(`${LONG_LIST_CONTRACT.csvId} discriminates: uneven property counts, non-zero + zero combos, field-specific search, distinct prices, natural-vs-lexical pair, chosen option outside the combos`);
+const llAliases = Object.entries(ALIASES).filter(([, d]) => d?.filter?.product_id === LONG_LIST_CONTRACT.csvId && d?.facts);
+if (!llAliases.length) fail(`${LONG_LIST_CONTRACT.csvId}: no alias with \`facts\` points at it`);
+if (ll) for (const [name, d] of llAliases) {
+  const want = longListAliasFacts(ll);
+  if (isDeepStrictEqual(d.facts, want)) { ok(`${name}.facts equal the spec derivation`); continue; }
+  const diff = [];
+  const walk = (a, b, path) => {
+    for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+      const x = a?.[k], y = b?.[k];
+      if (x && y && typeof x === 'object' && typeof y === 'object') walk(x, y, `${path}.${k}`);
+      else if (!isDeepStrictEqual(x, y)) diff.push(`${path}.${k}: alias ${JSON.stringify(x)} != spec ${JSON.stringify(y)}`);
+    }
+  };
+  walk(d.facts, want, `${name}.facts`);
+  fail(`${name}: facts drifted from the spec — ${diff.slice(0, 6).join('; ')}${diff.length > 6 ? ` (+${diff.length - 6} more)` : ''}`);
+}
 
 console.log('\n=== configurable-products drift check ===');
 console.log(`  specs: ${SPECS.length} | CSV CFG rows: ${cfgRows.length} | hard problems: ${problems.length} | warnings: ${notes.length}`);

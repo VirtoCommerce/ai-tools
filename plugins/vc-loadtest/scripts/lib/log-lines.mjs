@@ -1,5 +1,6 @@
 // scripts/lib/log-lines.mjs — `<MARKER> {json}` lines out of a GitHub Actions job log (`gh run view --log`), whatever
-// wraps them: the Actions prefix (job, step, timestamp), k6's logfmt `msg="…"` quoting or its JSON log format, ANSI
+// wraps them: the Actions prefix (job, step, timestamp), k6's logfmt `msg="…"` quoting or its JSON log format, the
+// workflow's `##[error]` annotation that keeps the JSON escaped once, ANSI
 // colour codes. Used for the harness's LOADTEST_ERROR lines (status, codes, messages, a short payload — no
 // credentials). Pure.
 
@@ -76,7 +77,10 @@ export function parseMarkedLines(text, marker) {
     else if (j !== -1) text = unquoteFrom(raw, j + 7);
     text = text.replace(ANSI, "");
     const k = text.indexOf(marker);
-    const obj = firstJsonObject(k === -1 ? raw.slice(idx + marker.length) : text.slice(k + marker.length));
+    const rest = k === -1 ? raw.slice(idx + marker.length) : text.slice(k + marker.length);
+    // The workflow's own `##[error]` annotation of a k6 error line (harness v2 in CI, sprint 26-26) keeps the JSON
+    // escaped once (`{\"kind\":…}`) with no msg="…" around it: unescape it once more and read it again.
+    const obj = firstJsonObject(rest) || (/^\s*\{\\"/.test(rest) ? firstJsonObject(unescapeGoString(rest)) : null);
     if (obj) out.push(obj);
     else unparsable++;
   }

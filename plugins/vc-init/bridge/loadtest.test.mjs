@@ -61,6 +61,9 @@ test("dispatch: run with its flags; the ref is a branch name (which one: checkPi
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "2"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.5"], /only with --profile smoke/);
+  // --debug is a boolean flag: the run goes to the debug index (vc-loadtest 0.5.0); it takes no value.
+  allowed("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "r", "--ref", "loadtest/sprint-26-25", "--sha", SHA, "--debug"]);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--debug=x"], /--debug/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/sprint-a..b", "--sha", SHA], /--ref/);
   // vc-loadtest D-046: no ES export, no request dumps.
   refused("loadtest-dispatch", ["export-es", "--run-id", "es-1"], /needs one of: run/);

@@ -186,7 +186,7 @@ function legacyKeyToPath(name, env = process.env) {
 // PowerShell 5.1 P/Invoke for Credential Manager (no built-in cmdlets exist).
 // Passed via -EncodedCommand: immune to Windows argv re-quoting; -ExecutionPolicy Bypass
 // covers restricted policies; if Constrained Language Mode blocks Add-Type, set
-// VC_SECRETS_POWERSHELL=pwsh — record it in README.md when hit.
+// VC_SECRETS_POWERSHELL=pwsh.
 // The keystore key arrives via env var VC_SECRETS_NAME; the value (write path) arrives on stdin.
 //
 // 1168 is ERROR_NOT_FOUND, and on this path too it is the ONLY code that may read as "no such

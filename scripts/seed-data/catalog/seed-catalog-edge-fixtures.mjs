@@ -36,8 +36,7 @@ import {
   ROOT, STORE_ID, BACK_URL, DRY_RUN, VERBOSE, TEARDOWN,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, ensureFulfillmentCenter,
-  writeEnvAliasOverride, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  writeEnvAliasOverride, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   SEED_PREFIX, EXCLUDED_CATALOG, EMPTY_CATEGORY, EXCLUDED_PRODUCT, SEO_PRODUCT, OTHER_CATALOG,
   buildSeoInfo, buildCategoryBody, buildProductBody, validateFixtureShape,
@@ -402,7 +401,7 @@ async function teardown() {
   if (cat?.id && !DRY_RUN) {
     if (!cat.name?.startsWith(SEED_PREFIX)) log(`⚠ skip category ${EMPTY_CATEGORY.code}: "${cat.name}" lacks the ${SEED_PREFIX} prefix`);
     else {
-      await api('POST', '/api/catalog/listentries/delete', { objectIds: [cat.id], objectType: 'Category' }, { expectStatus: [200, 204, 404] })
+      await deleteListEntries([cat.id], 'Category', { expectStatus: [200, 204, 404], via: api })
         .catch((e) => log(`⚠ category delete: ${e.message.slice(0, 120)}`));
       log(`✗ deleted category ${EMPTY_CATEGORY.name}`);
     }

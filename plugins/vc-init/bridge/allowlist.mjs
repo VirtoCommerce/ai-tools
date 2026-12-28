@@ -388,8 +388,9 @@ const BOOL = null;
 /** tool → verb → flag → value shape (null = a boolean flag) ; `required` lists the flags a verb needs. */
 export const LOADTEST_TOOLS = Object.freeze({
   "loadtest-dispatch": {
-    run: { flags: { "--profile": RE.profile, "--run-id": RE.runId, "--ref": RE.ref, "--sha": RE.sha, "--threshold-factor": RE.factor, "--json": BOOL }, required: ["--profile", "--run-id", "--ref", "--sha"],
-      // A threshold factor is for a smoke only (§11a item 3): it never touches a judged run.
+    run: { flags: { "--profile": RE.profile, "--run-id": RE.runId, "--ref": RE.ref, "--sha": RE.sha, "--threshold-factor": RE.factor, "--debug": BOOL, "--json": BOOL }, required: ["--profile", "--run-id", "--ref", "--sha"],
+      // A threshold factor is for a smoke only (§11a item 3): it never touches a judged run. --debug only sends the run
+      // to the debug index; the tool decides when a run may go without it (vc-loadtest harness-rules.md §Debug mode).
       together: (seen, values) => (seen.has("--threshold-factor") && values["--profile"] !== "smoke" ? "--threshold-factor is allowed only with --profile smoke" : null) },
   },
   // No --model: the stand script reads the harness's own load-tests/model.json, where the cleanup permission a

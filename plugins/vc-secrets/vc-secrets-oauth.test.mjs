@@ -312,8 +312,6 @@ test("parseTokenResponse: only a judged grant is refused — a throttle or an ou
 
         return "did not throw";
     };
-    assert.equal(tag(400, JSON.stringify({ error: "invalid_grant" })), true);
-    assert.equal(tag(401, JSON.stringify({ error: "invalid_client" })), true);
     assert.equal(tag(503, "<html>gateway</html>"), false);
     assert.equal(tag(429, JSON.stringify({ error: "temporarily_unavailable" })), false);
     assert.equal(tag(408, ""), false);
@@ -324,6 +322,42 @@ test("parseTokenResponse: only a judged grant is refused — a throttle or an ou
     // tell these apart; only the body can.
     assert.equal(tag(400, "<html>sign in to the guest wifi</html>"), false);
     assert.equal(tag(401, "Proxy Authentication Required"), false);
+});
+
+test("parseTokenResponse: only a code whose remedy is a new sign-in is refused", () => {
+    // From the client actions Microsoft documents for the token endpoint: a sign-in fixes a dead grant, a demanded
+    // interaction and missing consent. The app registration, a malformed request and a busy service it does not, and
+    // advising it there rotates a live refresh token for nothing. A code nobody has listed gets no advice at all.
+    const refused = (error) => {
+        try {
+            oauth.parseTokenResponse(400, JSON.stringify({ error }), 1000, "refresh", 5);
+        } catch (e) {
+            return e.refused;
+        }
+
+        return "did not throw";
+    };
+    for (const error of ["invalid_grant", "interaction_required", "consent_required"]) {
+        assert.equal(refused(error), true, error);
+    }
+    for (const error of ["invalid_client", "unauthorized_client", "invalid_resource", "invalid_scope", "invalid_request",
+        "unsupported_grant_type", "temporarily_unavailable", "a_code_not_yet_documented"]) {
+        assert.equal(refused(error), false, error);
+    }
+});
+
+test("parseTokenResponse: a JSON `error` that is not a non-empty string is not Entra's judgement and prints no code", () => {
+    // Entra's `error` is a code string. A gateway's JSON can carry an object there (the Azure REST error shape does),
+    // which read as a judgement advised a sign-in that cannot help and printed "[object Object]" as the reason.
+    for (const error of [{ code: "Forbidden", message: "blocked by policy" }, 403, ""]) {
+        const body = JSON.stringify({ error });
+        assert.throws(() => oauth.parseTokenResponse(403, body, 0, "refresh", 5), (e) => {
+            assert.equal(e.refused, false, body);
+            assert.equal(e.message, "token endpoint refused the request: HTTP 403 with an unrecognised body", body);
+
+            return true;
+        });
+    }
 });
 
 socketTest("httpsPostForm: a connection dropped after the headers REJECTS, it does not hang", async () => {

@@ -36,7 +36,9 @@
           "GetProduct"
         ],
         "add to cart": [],
-        "sign-out": []
+        "sign-out": [
+          "Logout"
+        ]
       }
     }
   },
@@ -47,6 +49,29 @@
       "iterations": 1,
       "debug": true,
       "maxDuration": "12m"
+    }
+  },
+  "methodology": {
+    "think": {
+      "login": [
+        1,
+        3
+      ]
+    },
+    "chance": {
+      "openProductPage": 80,
+      "addProductToCart": 15,
+      "searchShare": 20
+    },
+    "search": {
+      "requestsPerJourney": 1,
+      "categoryPageScrolls": [
+        1,
+        1
+      ]
+    },
+    "order": {
+      "maxBrowseAttempts": 10
     }
   }
 }
