@@ -1,40 +1,50 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-SUBS-001,"[JOURNEY] Buyer subscribes on the PDP, accepts the terms, pays once and finds the delivery card with the right next delivery",Product Subscriptions > Storefront > Purchase journey,Critical,,,"[PRE:CLEAR_SESSION]
+SUBS-001,"[JOURNEY] Buyer subscribes on the product page, accepts the terms, pays once and finds the product on a delivery card with the right next delivery",Product Subscriptions > Storefront > Purchase journey,Critical,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-B2B-store, stored-card method active, a percent plan on the product. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",product=@td(SUBS_FX_PRODUCT_PCT.name); plan_percent=@td(SUBS_FX_PLAN_PCT.discount_percent); card=@td(SUBS_FX_CARD_OK.test_number),"--- SCREEN: PDP ---
-[NAV] open the PDP of @td(SUBS_FX_PRODUCT_PCT.name)
-[ASSERT] 'Purchase options' offers 'One-time' and 'Subscribe & Save' with the 'Get it every' frequency tiles
-[ACT] choose 'Subscribe & Save' and the default frequency tile, press 'Add to cart'
-[WAIT] the page has settled and no spinner is visible
---- SCREEN: cart ---
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+A percent plan exists on the product.",product=@td(SUBS_FX_PRODUCT_PCT.name); plan_percent=@td(SUBS_FX_PLAN_PCT.discount_percent); card=@td(SUBS_FX_CARD_OK.test_number),"--- SCREEN: product page ---
+[NAV] open the product page of product
+[ASSERT] 'Purchase options' offers 'One-time purchase' / 'Subscribe & Save' with frequency choices
+[ACT] choose 'Subscribe & Save' with the default frequency
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Add to cart'
+[WAIT] the page has settled with no spinner visible
+--- SCREEN: cart / checkout ---
 [NAV] {{FRONT_URL}}/cart
-[KEY] record the line text (LT), the line price (LP) and the 'Next delivery around' date (ND0)
-[ASSERT] the 'Your subscription' block lists the product with its frequency and the terms text with an unchecked box
-[ASSERT] with address, delivery and payment set and the box unchecked 'Place order' is disabled
-[ACT] tick the terms box, choose 'Credit card (test)', press 'Place order'
-[WAIT] the page has settled and no spinner is visible
+[CAPTURE] line text LT, line price LP
+[ASSERT] the 'Your subscription' block lists the product with its frequency above an unticked consent box
+[ACT] set address, delivery method, payment method 'Credit card (test)'
+[WAIT] the page has settled with no spinner visible
+[ASSERT] with the box unticked 'Place order' is disabled
+[ACT] tick the consent box
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Place order'
+[WAIT] the page has settled with no spinner visible
 --- SCREEN: payment ---
-[WAIT] {{FRONT_URL}}/checkout/payment is shown
-[ASSERT] the save-card checkbox is checked and disabled
-[ACT] pay with the test card @td(SUBS_FX_CARD_OK.test_number), expiry in the future
-[WAIT] the page has settled and no spinner is visible
+[WAIT] the payment page is shown
+[ASSERT] 'Save this card for future payments' is ticked, disabled
+[ACT] pay with card
+[WAIT] the page has settled with no spinner visible
 --- SCREEN: subscriptions ---
-[NAV] {{FRONT_URL}}/account/subscriptions
-[KEY] record the delivery card of the product: its next delivery date (ND1) and the card shown
+[ACT] open 'Subscriptions' from the account menu
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the delivery card that lists the product: date, frequency, subscription number
 [NAV] {{FRONT_URL}}/account/payment-methods
-[KEY] count the saved cards ending in the test card's last 4 digits","[DOM] LT starts with 'Subscribed' and names the chosen frequency, e.g. 'Subscribed · Every month' {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A5)
-[REL] LP == the offer's subscriptionPrice from subscriptionOffers (price x (1 - plan_percent/100), applied once) {SPEC} (AC-4)
-[STATE] 'Place order' disabled until the terms box is ticked {SPEC} (AC-6)
-[REL] ND1 == the order date + 1 interval of the chosen frequency {SPEC} (AC-7, AC-16)
-[COUNT] exactly one saved card for the last 4 digits {SPEC} (AC-7)
-[DOM] a delivery card titled with the product's name is listed under 'Subscriptions' on /account/subscriptions {SPEC} (AC-16)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] productSubscriptions(storeId): the new subscription is Active, nextOrderDate = order date + interval
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] saved cards ending in the test card's last 4 digits","[DOM] LT starts with 'Subscribed' and names the chosen frequency {SPEC} (VCST-6864 AC-5)
+[REL] LP == list price x (1 - plan_percent/100), applied once {SPEC} (VCST-6507 AC-4)
+[STATE] no order can be placed while the consent box is unticked {SPEC} (VCST-6863 AC-6)
+[COUNT] the product appears on exactly one delivery card for the new subscription number {SPEC} (VCST-6865 AC-6)
+[REL] that card's date == order date + 1 interval of the chosen frequency {SPEC} (VCST-6507 AC-16)
+[DOM] the card title is the delivery date; 'Subscription SUB-...' is a line of the card {SPEC} (VCST-6865 AC-8, AC-17)
+[COUNT] exactly one saved card with those last 4 digits {SPEC} (VCST-6507 AC-7)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] productSubscriptions: the new subscription is Active, nextOrderDate matches the card
 [ADMIN] the order exists with payment Authorized","Place order enabled with the terms unticked
-no delivery card or a wrong next date after an Authorized payment
+no delivery card or a wrong date after an Authorized payment
 two saved cards for one payment
-cart line price discounted twice",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-4, AC-6, AC-7, AC-16 · Purpose:FUNC · Archetype:SILENT · Technique:FLOW | KEEP: one case crossing PDP options, cart line, consent gate, payment, saved card and delivery card. Observed R3-A4/A5/A8/A9 (CO261118-00013 -> SUB261118-00010/-00011). KB-18212780, KB-8F59F0A6",Draft
+cart line price discounted twice",Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-4..AC-6; VCST-6865 AC-6, AC-8, AC-17; VCST-6507 AC-7, AC-16 · Purpose:FUNC · Archetype:SILENT · Technique:FLOW",Draft
 SUBS-002,"PDP frequency choice reaches the cart line, and the Change modal switches subscription and one-time both ways",Product Subscriptions > Storefront > PDP and cart line,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -108,201 +118,278 @@ Not signed in. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #267
 [NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
 [API] an anonymous session sends no subscription mutation (anonymous calls are refused: Anonymous access denied)","a subscription created for a guest cart
 an error page or raw message for a guest",[ACT] empty the cart,"VCST-6507 AC-5, AC-17 · Purpose:FUNC · Archetype:SCOPE · Technique:EP | observed R3-A7, B4. KB-8F59F0A6",Draft
-SUBS-005,Mixed order - one delivery card per subscribed line and none for the one-time line,Product Subscriptions > Storefront > Order creates subscriptions,High,,,"[PRE:CLEAR_SESSION]
+SUBS-005,"Mixed cart is placed as one order with one subscription per subscribed line, also on a double click of Place order",Product Subscriptions > Storefront > Order creates subscriptions,High,BL-CHK-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Percent-plan product, fixed-plan product and a plan-less product. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",p_pct=@td(SUBS_FX_PRODUCT_PCT.name); p_fix=@td(SUBS_FX_PRODUCT_FIX.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add p_pct subscribed, p_fix subscribed and p_one one-time to the cart
-[WAIT] the page has settled and no spinner is visible
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Two plan products (percent, fixed), one product without a plan.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add p1 to the cart as a subscription, quantity 2
+[WAIT] the page has settled with no spinner visible
+[ACT] add p2 as a subscription with a frequency different from p1
+[WAIT] the page has settled with no spinner visible
+[ACT] add p_one as a one-time line
+[WAIT] the page has settled with no spinner visible
 [NAV] {{FRONT_URL}}/cart
-[KEY] record the three line prices
-[ACT] tick the terms, choose 'Credit card (test)', Place order
-[WAIT] the page has settled and no spinner is visible
-[ACT] pay with card on /checkout/payment
-[WAIT] the page has settled and no spinner is visible
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the 'Your subscription' block: products, frequencies; each line price
+[ACT] tick the consent box
+[WAIT] the page has settled with no spinner visible
+[ACT] double-click 'Place order' quickly
+[WAIT] the page has settled with no spinner visible
+[ACT] pay with card
+[WAIT] the page has settled with no spinner visible
 [NAV] {{FRONT_URL}}/account/subscriptions
-[KEY] record the delivery cards created by this order and each one's product, frequency and next delivery
-[NAV] {{FRONT_URL}}/account/orders and open the new order
-[KEY] record the order total","[COUNT] exactly 2 new subscriptions, one per subscribed line, none for p_one {SPEC} (AC-7)
-[REL] each subscription's frequency and price equal its cart line's {SPEC} (AC-7)
-[REL] the order total == the sum of the line prices + shipping {SPEC} (BL-CHK-006 arithmetic)
-[REL] each next delivery == the order date + that plan's frequency {SPEC} (AC-7, AC-16)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] productSubscriptions lists 2 new rows with initialOrderNumber == the order number","a subscription for the one-time line
-a subscribed line without a subscription
-subscription price differing from the order line price",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,VCST-6507 AC-7 · Purpose:FUNC · Archetype:MONEY · Technique:PW | observed R3-A9 CO261118-00013 $64.50,Draft
-SUBS-006,"Terms consent - the gate holds in every cart state and the consent is recorded once, with the current version",Product Subscriptions > Storefront > Consent,High,,,"[PRE:CLEAR_SESSION]
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the lines of the new subscriptions: product, quantity, frequency, date
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the new orders; open the new one","[DOM] the 'Your subscription' block lists p1, p2 with their own frequencies, not p_one {SPEC} (VCST-6863 AC-3)
+[COUNT] exactly 1 new order holding all three lines {SPEC} (VCST-6863 AC-1)
+[COUNT] exactly 2 new subscriptions, one per subscribed line, none for p_one {SPEC} (VCST-6863 AC-2)
+[REL] each subscription's product, quantity, frequency == its cart line {SPEC} (VCST-6863 AC-2)
+[REL] the order total == sum of the line prices + shipping {BL} (BL-CHK-006)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] productSubscriptions holds 2 new rows with initialOrderNumber == the order number","two orders after the double click
+a subscription for the one-time line
+quantity or frequency differs from the cart",Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-1, AC-2, AC-3 · Purpose:FUNC · Archetype:RACE · Technique:PW",Draft
+SUBS-006,Terms consent gates Place order in every cart state; the box is unticked by default and after leaving,Product Subscriptions > Storefront > Consent,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Store terms configured. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] subscribe to the product, go to /cart, set address, delivery and payment
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the 'Place order' state and the terms text (T)
-[ACT] tick, untick and re-tick the box, recording 'Place order' after each
-[WAIT] the page has settled and no spinner is visible
-[NAV] {{FRONT_URL}}/ and then back to /cart
-[KEY] record the box state
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add product to the cart as a subscription
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/cart
+[ACT] set address, delivery method, payment method
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] 'Place order' state, position of the terms block, the message by the box
+[ACT] tick the consent box
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] Place order state
+[ACT] untick the box
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] Place order state, message
+[ACT] tick it again
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] box state
 [ACT] remove the subscribed line
-[WAIT] the page has settled and no spinner is visible
-[KEY] record whether the 'Your subscription' block and the gate remain
-[ACT] subscribe again, tick the box, Place order, pay
-[WAIT] the page has settled and no spinner is visible
-[ACT] as ADMIN: GET {{BACK_URL}}/api/product-subscription/consents/{id} for that order's consent
-[WAIT] the page has settled and no spinner is visible","[STATE] 'Place order' disabled with the box unticked, enabled when ticked {SPEC} (AC-6)
-[STATE] the box is unticked again after leaving and returning {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A8)
-[STATE] removing the subscribed line removes the block and the gate {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A8)
-[REL] T == the store's Terms text {SPEC} (AC-6)
-[DATA] one consent with termsVersion == subscriptionTerms.version, a non-empty hash and channel storefront {SPEC} (AC-6)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[NETWORK] AcceptSubscriptionTerms is sent exactly once, before CreateOrderFromCart","order placed without consent
-two consents for one order
-gate still shown after the subscribed line is removed",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-6 · Purpose:FUNC · Archetype:TAMPER · Technique:DT | observed R3-A8, R1-A6",Draft
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] whether the 'Your subscription' block remains
+[ACT] add product as a subscription again
+[WAIT] the page has settled with no spinner visible
+[ACT] tick the box
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Place order'
+[WAIT] the page has settled with no spinner visible
+[ACT] pay with card
+[WAIT] the page has settled with no spinner visible","[DOM] the 'Your subscription' block is above 'Place order', below billing {SPEC} (VCST-6863 AC-4)
+[DOM] the box is labelled 'I agree to the subscription terms and to saving my card for automatic payments.' {SPEC} (VCST-6863 AC-5)
+[STATE] box unticked by default {SPEC} (VCST-6863 AC-5)
+[STATE] while unticked 'Place order' is disabled, 'Please accept the terms to place your order.' is shown {SPEC} (VCST-6863 AC-6)
+[STATE] after ticking the button is enabled, after unticking disabled again {SPEC} (VCST-6863 AC-6)
+[STATE] the box is unticked again after leaving the cart {OBSERVED} (VCST-6863 run 2026-12-28)
+[STATE] removing the subscribed line removes the block and the gate {SPEC} (VCST-6863 AC-4)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] AcceptSubscriptionTerms is sent once, before the order is created","order placed without consent
+gate still shown after the subscribed line is removed",Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-4, AC-5, AC-6 · Purpose:FUNC · Archetype:TAMPER · Technique:DT | the consent record itself (AC-7) is checked by the admin / GraphQL suites",Draft
 SUBS-007,Card saving - a second subscription order paid with the saved card leaves exactly one saved card,Product Subscriptions > Storefront > Saved cards,High,,,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-The buyer is a disposable personal customer with NO saved card (USER_DEFAULT already holds a seeded default Visa 4242, so N1 == 1 cannot be measured on it). {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] place a subscription order and pay with the new test card (save is forced)
-[WAIT] the page has settled and no spinner is visible
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+The disposable buyer has no saved card.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] place a subscription order paying with card
+[WAIT] the page has settled with no spinner visible
 [NAV] {{FRONT_URL}}/account/payment-methods
-[KEY] count cards ending in the card's last 4 digits (N1)
-[ACT] place a second subscription order, choose the saved card radio on /checkout/payment, pay
-[WAIT] the page has settled and no spinner is visible
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] cards ending in the card's last 4 digits (N1)
+[ACT] place a second subscription order
+[WAIT] the page has settled with no spinner visible
+[ACT] on the payment page choose the saved card
+[WAIT] the page has settled with no spinner visible
+[ACT] pay
+[WAIT] the page has settled with no spinner visible
 [NAV] {{FRONT_URL}}/account/payment-methods
-[KEY] count again (N2)","[COUNT] N1 == 1 {SPEC} (AC-7)
-[COUNT] N2 == 1: paying with a saved card creates no duplicate {SPEC} (AC-7)
-[DOM] both delivery cards show the payment card ending in the same last 4 digits {OBSERVED} (vcptcore_qa1 2026-11-16, R1-A8)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] savedPaymentMethods(storeId) returns one card with no token or PAN","two identical saved cards after the second order
-a PAN or token in the response",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-7 · Purpose:FUNC · Archetype:REPLAY · Technique:EG | observed R1-A8. The duplicate on 'Use a new card' with a saved number (R2 X5, Low) is NOT asserted",Draft
-SUBS-008,"3DS on save - the subscription is not Active until the 3DS challenge is approved, then Active with the card saved",Product Subscriptions > Storefront > 3DS,High,,,"[PRE:CLEAR_SESSION]
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the same count (N2)","[COUNT] N1 == 1 {SPEC} (VCST-6507 AC-7)
+[COUNT] N2 == 1: paying with a saved card creates no duplicate {SPEC} (VCST-6507 AC-7)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] both subscriptions reference the same saved card; savedPaymentMethods returns no token or PAN","two identical saved cards after the second order
+a PAN or token in the response",Cancel every subscription this case created (the delivery's settings menu),VCST-6863 AC-9; VCST-6507 AC-7 · Purpose:FUNC · Archetype:REPLAY · Technique:EG,Draft
+SUBS-008,"3DS card on checkout - declining places no paid order; approving gives a paid order, a saved card and an Active subscription",Product Subscriptions > Storefront > 3DS,High,BL-CHK-004,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-{SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",product=@td(SUBS_FX_PRODUCT_PCT.name); card_3ds=@td(SUBS_FX_CARD_3DS_SAVE.test_number),"[ACT] subscribe, accept the terms, Place order
-[WAIT] the page has settled and no spinner is visible
-[ACT] pay with card_3ds on /checkout/payment
-[WAIT] the 3DS challenge is shown; do NOT approve
-[KEY] record the subscription status through the API (S1) and the saved cards (K1)
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.",product=@td(SUBS_FX_PRODUCT_PCT.name); card_3ds=@td(SUBS_FX_CARD_3DS_SAVE.test_number),"[ACT] subscribe to product, tick the consent box, place the order
+[WAIT] the page has settled with no spinner visible
+[ACT] pay with card_3ds on the payment page
+[WAIT] the bank confirmation dialog is shown
+[ACT] press 'Decline'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the message; the order's payment state
+[ACT] pay with card_3ds again
+[WAIT] the bank confirmation dialog is shown
+[CAPTURE] before approving: subscription status (API), saved cards
+[ACT] press 'Approve'
+[WAIT] the page has settled with no spinner visible
 [NAV] {{FRONT_URL}}/account/subscriptions
-[KEY] record how the delivery card presents the subscription (U1)
-[ACT] approve the challenge
-[WAIT] the page has settled and no spinner is visible
-[KEY] record status (S2), saved cards (K2) and the delivery card (U2)
-[KEY] count the cards ending in card_3ds's last 4 digits after approval (N2)","[STATE] S1 is PendingActivation, not Active {SPEC} (AC-7)
-[COUNT] K1 holds no card ending in card_3ds's last 4 digits {SPEC} (AC-7)
-[STATE] S2 is Active and K2 holds the card {SPEC} (AC-7)
-[REL] N2 == 1 and N2 == the count before approval + 1 {SPEC} (AC-7)
-[DOM] U2 shows a 'Next delivery' date on the delivery card and no pending-confirmation label {SPEC} (AC-16)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] productSubscription(id).status PendingActivation -> Active","Active or card saved before approval
-still pending after approval",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-7 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | observed R2-A10, R1-A9. How U1 is labelled on the rebuilt page was not re-observed in Round 3 - recorded, not asserted; PO question 'Starting counted under Active' not asserted",Draft
-SUBS-009,Skip delivery - the confirmation lists the products and one click (or a fast double click) skips exactly one delivery,Product Subscriptions > Storefront > Subscriptions page > Skip,High,,,"[PRE:CLEAR_SESSION]
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the delivery card with the new subscription
+[NAV] {{FRONT_URL}}/account/payment-methods
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] cards ending in the last 4 digits of card_3ds","[DOM] after Decline the page says the payment wasn't confirmed, lets the buyer try again {SPEC} (VCST-6863 AC-9)
+[STATE] after Decline the order is not paid {SPEC} (VCST-6863 AC-9)
+[STATE] before approval the subscription is not Active, no card is saved {SPEC} (VCST-6507 AC-7)
+[STATE] after approval the order is paid, the subscription is Active with that card {SPEC} (VCST-6863 AC-9)
+[COUNT] exactly one saved card for card_3ds {SPEC} (VCST-6507 AC-7)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","paid order after Decline
+Active subscription or saved card before approval
+still pending after approval",Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-9, AC-12; VCST-6507 AC-7, AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBS-009,"Skip delivery of one product - header button, warning dialog with both dates, only that delivery is skipped, a double click skips once",Product Subscriptions > Storefront > Subscriptions page > Skip,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Own active subscription created in the case. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false, Pause = true - KB-CBC27C31, KB-1F89A6A9); with a flag off the action is hidden, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.
-Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
-[WAIT] the page scrolls to the delivery card
-[KEY] record the card's next delivery (D0)
-[ACT] press 'Skip delivery'
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the products listed in the confirmation
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Fixture SUBS_FX_SUB_ACTIVE is re-minted before this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the card's date D0; where 'Skip delivery' is offered; dates of the other cards
+[ACT] press 'Skip delivery' in the card header
+[WAIT] the confirmation dialog is shown
+[CAPTURE] dialog title, text, colour
+[ACT] close the dialog without confirming
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] date D0b; whether a skip request was sent
+[ACT] press 'Skip delivery' again
+[WAIT] the page has settled with no spinner visible
 [ACT] confirm
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the next delivery (D1)
-[ACT] reload
-[WAIT] the page has settled and no spinner is visible
-[KEY] record D2
-[ACT] press 'Skip delivery' and double-click the confirm button fast
-[WAIT] the page has settled and no spinner is visible
-[ACT] reload
-[WAIT] the page has settled and no spinner is visible
-[KEY] record D3","[DOM] the confirmation lists the subscription's products {OBSERVED} (vcptcore_qa1 2026-11-18, R3-C2)
-[REL] D1 == D0 + 1 frequency {SPEC} (AC-16)
-[REL] D2 == D1 {SPEC} (AC-16)
-[REL] D3 == D2 + exactly 1 frequency, never 2 {SPEC} (AC-15, AC-16)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] skipCount == 2 at the end","the double click advances two frequencies
-skip lost after reload",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-15, AC-16 · Catches: bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md (VCST key not yet filed) · Purpose:FUNC · Archetype:RACE · Technique:EG | observed R3-C2 (skip works and persists); the double click was observed on the old page (R2-A9) and is not re-observed on the rebuilt one",Draft
-SUBS-010,"Subscriptions page changes persist - Pause, Resume, frequency from the line Change modal and the payment card",Product Subscriptions > Storefront > Subscriptions page > Change,High,,,"[PRE:CLEAR_SESSION]
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] success message, the card date D1
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Skip delivery'
+[WAIT] the page has settled with no spinner visible
+[ACT] double-click 'OK' in the dialog quickly
+[WAIT] the page has settled with no spinner visible
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] date D2","[DOM] 'Skip delivery' is a button in the card header {SPEC} (VCST-6866 AC-2)
+[DOM] a warning dialog 'Skip this delivery?' names date D0, the product, the next date D0 + 1 frequency {SPEC} (VCST-6866 AC-2)
+[REL] closing the dialog changes nothing: D0b == D0, no request {SPEC} (VCST-6866 AC-2)
+[DOM] after OK 'Delivery skipped. Nothing will be charged for it.' is shown {DOC} (product_subscriptions locale en)
+[REL] D1 == D0 + 1 frequency, the date the dialog promised; the D0 card is gone {SPEC} (VCST-6866 AC-3)
+[REL] D2 == D1 + exactly 1 frequency, never 2 {SPEC} (VCST-6866 AC-19)
+[REL] the other cards keep their dates {SPEC} (VCST-6866 AC-3)
+[STATE] the subscription is still active {SPEC} (VCST-6866 AC-3)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] one skip mutation per confirmed dialog
+[API] skipCount grew by 2 over the case","the double click advances two frequencies
+skip lost after reload
+no header button",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-1, AC-2, AC-3, AC-19; VCST-6865 AC-12 · Catches: bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md (VCST key not yet filed) · Purpose:FUNC · Archetype:RACE · Technique:EG | KNOWN FAILURE: the build keeps Skip delivery only inside the settings menu (PO decision pending); record that assertion FAIL, then run the rest through the menu",Draft
+SUBS-010,Change popup and card choice persist - a new frequency and another saved card survive a reload,Product Subscriptions > Storefront > Subscriptions page > Change,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Own active subscription and a second saved card of the buyer (created in the case). Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false, Pause = true - KB-CBC27C31, KB-1F89A6A9); with a flag off the action is hidden, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.
-Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.",subscription=@td(SUBS_FX_SUB_ACTIVE.number); card2=@td(SUBS_FX_CARD_OK.test_number),"[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
-[ACT] open the delivery card's 'Subscription settings' menu, press 'Pause', confirm
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the card state (S1)
-[ACT] press 'Resume now'
-[WAIT] the page has settled and no spinner is visible
-[KEY] record S2 and the next delivery (D2)
-[ACT] press 'Change' on the product line, choose another frequency, Save
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the frequency (F3) and next delivery (D3)
-[ACT] settings menu: 'Change card', choose the second card, Save
-[WAIT] the page has settled and no spinner is visible
-[ACT] reload
-[WAIT] the page has settled and no spinner is visible
-[KEY] record F4, D4 and the card (C4)","[STATE] S1 shows the delivery as paused and offers 'Resume' {OBSERVED} (vcptcore_qa1 2026-11-18, R3-C2)
-[STATE] S2 shows it active again with the earliest valid next delivery {SPEC} (AC-16)
-[REL] F4 == F3 and C4 == the second card (persist after reload) {SPEC} (AC-16)
-[REL] changing the card leaves the next delivery unchanged: D4 == D3 {OBSERVED} (vcptcore_qa1 2026-11-18, KB-90A60DB7)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] productSubscription frequency, savedPaymentMethod and status equal the page","a value reverts after reload
-Change card moves the delivery date",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,VCST-6507 AC-16 · Purpose:FUNC · Archetype:STALE · Technique:EG | observed R3-C2. The page has no date field and no quantity control any more. A frequency change that re-plans from the last order and drops an earlier skip (X4) is a PO question and NOT asserted. KB-90A60DB7,Draft
-SUBS-011,Order now - a fast double click creates exactly one order,Product Subscriptions > Storefront > Subscriptions page > Order now,High,,,"[PRE:CLEAR_SESSION]
-[PRE:SIGNIN_AS:USER_DEFAULT]
-[PRE:RESET_CART]
-Own active subscription with a saved card. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false, Pause = true - KB-CBC27C31, KB-1F89A6A9); with a flag off the action is hidden, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.
-Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[NAV] {{FRONT_URL}}/account/orders
-[KEY] record the buyer's order count (O0)
+AllowChangeFrequency and AllowChangePaymentMethod are on for the store; with a flag off the control is hidden: BLOCKED (config).
+Fixture SUBS_FX_SUB_ACTIVE is re-minted before this case; the buyer has a second saved card (added in the case).",subscription=@td(SUBS_FX_SUB_ACTIVE.number); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] add a second card on {{FRONT_URL}}/account/payment-methods
 [NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
-[ACT] press 'Order now' and double-click the confirm button fast
-[WAIT] the page settles
-[NAV] {{FRONT_URL}}/account/orders
-[KEY] record O1 and the badge on the new order","[COUNT] O1 - O0 == 1 {SPEC} (AC-15)
-[DOM] the new order carries the 'Subscription' badge {OBSERVED} (vcptcore_qa1 2026-11-18, R3-C2, KB-F2EEF4EF)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] subscriptionRenewals(subscriptionId) holds one renewal with an orderNumber","two orders or two charges
-no order after a confirmed Order now",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,VCST-6507 AC-15 · Catches: bugs/fixed/BUG-Manual-Renewal-Process-Double-Charge.md (VCST key not yet filed) · Purpose:FUNC · Archetype:RACE · Technique:EG | observed R3-C2 (CO261118-00018),Draft
-SUBS-012,Cancel - one product can be cancelled in one step and a cancelled subscription offers only 'Subscribe again',Product Subscriptions > Storefront > Subscriptions page > Cancel,Medium,,,"[PRE:CLEAR_SESSION]
-[PRE:SIGNIN_AS:USER_DEFAULT]
-[PRE:RESET_CART]
-Own active subscription. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.
-Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
-[KEY] count the buyer's active delivery cards (C0)
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] frequency F0, date D0
 [ACT] press 'Change' on the product line
-[WAIT] the page has settled and no spinner is visible
-[ACT] choose 'Cancel for this product', confirm
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the card and the actions offered
-[ACT] reload
-[WAIT] the page has settled and no spinner is visible
-[KEY] count the active delivery cards again","[STATE] the subscription is shown as cancelled after one confirmation {SPEC} (AC-16)
-[DOM] the only action offered is 'Subscribe again' {OBSERVED} (vcptcore_qa1 2026-11-18, R3-C3)
-[STATE] the state persists after reload {SPEC} (AC-16)
-[REL] the count of active delivery cards after the cancel == C0 - 1 {SPEC} (AC-16)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] status Cancelled; canSkip, canPause, canOrderNow are false; no open renewal","a cancelled subscription still offers Skip or Order now
-needs two steps to cancel",none: the case cancels its own subscription; nothing else is touched,"VCST-6507 AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | observed R3-C2, R3-C3. The paused-state action set (only 'Resume now' while the server allows cancel/change, X6) is NOT asserted",Draft
-SUBS-013,Customer actions off in the store settings - the page offers none of them and the server refuses with SUBSCRIPTION_ACTION_DISABLED,Product Subscriptions > Storefront > Store settings > Customer actions,High,,,"[PRE:CLEAR_SESSION]
+[WAIT] the Purchase options popup is shown
+[CAPTURE] the chosen option; the pause, cancel actions offered
+[ACT] choose another frequency
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Save'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] success message, frequency F1, date D1
+[ACT] settings menu: 'Change card', choose the second card, save
+[WAIT] the page has settled with no spinner visible
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] frequency F2, date D2, the card (API)","[DOM] frequency is read-only text beside a calendar icon with 'Change'; the 'Purchase options' popup opens on the current frequency {SPEC} (VCST-6865 AC-19)
+[DOM] 'Subscription updated.' is shown after Save {DOC} (product_subscriptions locale en)
+[REL] F2 == F1 != F0 after reload {SPEC} (VCST-6865 AC-19)
+[REL] the card is the second one; changing the card does not move the date: D2 == D1 {OBSERVED} (KB-90A60DB7)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] productSubscription frequency and savedPaymentMethod equal the page","a value reverts after reload
+Change card moves the delivery date",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-19; VCST-6507 AC-16 · Purpose:FUNC · Archetype:STALE · Technique:EG | Pause / Resume moved to SUBS-031 (VCST-6866). Whether a frequency change drops an earlier skip is a PO question, not asserted",Draft
+SUBS-011,Order now - a fast double click creates exactly one order,Product Subscriptions > Storefront > Subscriptions page > Order now,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Run alone / serialised: this case flips SHARED store settings, so the planner must not run it beside other lanes on the store. 
-Shared window: ProductSubscription.Customer.AllowSkip, AllowOrderNow and AllowChangePaymentMethod are written false on the shared B2B-store and restored to true afterwards - run only when no other suite uses the store. Own active subscription. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.
-Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE`.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[ACT] as ADMIN write the three Allow* settings false for the store, wait ~30 s
-[WAIT] the page has settled and no spinner is visible
-[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id) in a new session
-[KEY] record the actions in the 'Subscription settings' menu and on the card
-[KEY] record canSkip, canOrderNow, canChangePaymentMethod through the API
-[ACT] send skipProductSubscription for the subscription through the API
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the error code and message
-[ACT] restore the three settings to true, wait ~30 s
-[WAIT] the page has settled and no spinner is visible
-[NAV] open the card in a new session
-[KEY] record the actions","[DOM] with the flags off the menu offers only 'Pause' and 'Cancel' {OBSERVED} (vcptcore_qa1 2026-11-18, KB-1F89A6A9)
-[DATA] canSkip, canOrderNow and canChangePaymentMethod are false {OBSERVED} (vcptcore_qa1 2026-11-18, KB-CBC27C31)
-[DATA] the server answers code SUBSCRIPTION_ACTION_DISABLED and changes nothing {OBSERVED} (vcptcore_qa1 2026-11-18, KB-1F89A6A9)
-[DOM] with the flags on the menu also offers 'Skip delivery', 'Order now' and 'Change card' {OBSERVED} (vcptcore_qa1 2026-11-18, KB-1F89A6A9)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] GET store settings shows the written values","an action offered that the server refuses
-an action refused with a generic text instead of SUBSCRIPTION_ACTION_DISABLED
-settings left false",[REST] write the three Allow* settings back to true (the state before the case),"VCST-6507 AC-16 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | observed R3-C3, B3. Defaults of the flags and the copy that still promises 'skip any time' (X5) are PO questions - not asserted",Draft
+AllowOrderNow is on for the store; with the flag off the item is hidden: BLOCKED (config).
+Fixture SUBS_FX_SUB_ACTIVE is re-minted before this case.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the buyer's order count O0
+[NAV] {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu: 'Order now'
+[WAIT] the page has settled with no spinner visible
+[ACT] double-click 'OK' in the dialog quickly
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] order count O1","[COUNT] O1 - O0 == 1 {SPEC} (VCST-6866 AC-19)
+[STATE] the new order holds the subscribed product and is paid with the saved card {SPEC} (VCST-6507 AC-15)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] subscriptionRenewals holds one renewal with an orderNumber","two orders or two charges
+no order after a confirmed Order now",Cancel every subscription this case created (the delivery's settings menu),VCST-6507 AC-15; VCST-6866 AC-19 · Catches: bugs/fixed/BUG-Manual-Renewal-Process-Double-Charge.md (VCST key not yet filed) · Purpose:FUNC · Archetype:RACE · Technique:EG | Corrected: 2026-12-28 the older observed 'Subscription' badge assertion was removed: an Order now order had no badge or alert in the VCST-6864 run; whether it should is a PO question,Draft
+SUBS-012,One product of a delivery can be paused or cancelled from its Change popup while the other stays,Product Subscriptions > Storefront > Subscriptions page > Cancel,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Two subscriptions with one next-delivery date (one card).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 in one order with the same frequency (card); record the numbers S1, S2
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the card with S1, S2: item count, header total, line totals
+[ACT] press 'Change' on the S1 line
+[WAIT] the page has settled with no spinner visible
+[ACT] choose the pause action for this product
+[WAIT] the confirmation dialog is shown
+[CAPTURE] dialog text, colour
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message; the card; the Paused and cancelled block
+[ACT] press 'Change' on the S2 line
+[WAIT] the page has settled with no spinner visible
+[ACT] choose 'One-time purchase'
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Save'
+[WAIT] a confirmation dialog is shown
+[CAPTURE] dialog text
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] cards with S1 or S2; the block rows","[DOM] the 'Pause subscription?' dialog is red, names p1 only {SPEC} (VCST-6866 AC-4, AC-15)
+[REL] after pausing S1 the card lists S2 only; item count 1; header total == S2 line total {SPEC} (VCST-6866 AC-15)
+[DOM] S1 is in Paused and cancelled labelled 'Paused' {SPEC} (VCST-6866 AC-5)
+[DOM] 'One-time purchase' for a running subscription asks to cancel first: red dialog, p2 only, ""This can't be undone."" {SPEC} (VCST-6866 AC-10, AC-15)
+[DOM] S2 is in the block labelled 'Cancelled <today>' {SPEC} (VCST-6866 AC-11)
+[COUNT] no delivery card lists S1 or S2 {SPEC} (VCST-6866 AC-12)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] S1 status Paused, S2 status Cancelled","the other product is changed too
+cancel without a confirmation
+stale total in the header",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-4, AC-5, AC-10..AC-12, AC-15; VCST-6865 AC-19 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBS-013,Actions the store or the server does not allow are not offered; with nothing allowed the settings button is hidden,Product Subscriptions > Storefront > Store settings > Customer actions,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Run alone / serialised: this case flips SHARED store settings.
+ProductSubscription.Customer.AllowSkip, AllowOrderNow, AllowChangePaymentMethod are written false and restored.
+Fixture SUBS_FX_SUB_ACTIVE is re-minted before this case.",subscription=@td(SUBS_FX_SUB_ACTIVE.number),"[SETUP] as ADMIN write the three Allow* settings false for the store, wait ~30 s
+[NAV] in a new session {{FRONT_URL}}/account/subscriptions?subscription=@td(SUBS_FX_SUB_ACTIVE.id)
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] header controls, settings menu items
+[SETUP] simulate (browser_run_code_unsafe route) a subscriptions answer with canPause=false, canCancel=false, canSkip=false, canChangePaymentMethod=false, canOrderNow=false
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] header controls
+[SETUP] remove the simulation; restore the three settings to true, wait ~30 s
+[NAV] open the page in a new session
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] header controls, menu items","[DOM] with the flags off there is no 'Skip delivery' anywhere; the menu offers Pause and Cancel only {SPEC} (VCST-6866 AC-18)
+[DOM] with every can* false the settings button is hidden, not an empty menu {SPEC} (VCST-6865 AC-14)
+[DOM] with the flags on again 'Skip delivery' is offered {SPEC} (VCST-6866 AC-18)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] canSkip, canOrderNow, canChangePaymentMethod equal false while the flags are off","an action offered that the server forbids
+an empty settings menu
+settings left false",Write the three Allow* settings back to true (the state before the case); Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-18; VCST-6865 AC-13, AC-14 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | the server's SUBSCRIPTION_ACTION_DISABLED refusal is the GraphQL suite's",Draft
 SUBS-014,Payment methods page shows the server's reason when a card paying a subscription is removed or an expired card is added,Product Subscriptions > Storefront > Payment methods,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -334,21 +421,39 @@ SUBS-015,"Checkout payment with an expired card shows the server's reason, the o
 [NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
 [NETWORK] authorizePayment errorMessage equals the text on the page","generic decline text where the response says the card expired
 order paid by the failed attempt",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-16 · Catches: bugs/medium/BUG-Storefront-Generic-Payment-Error-Messages.md (F-5, step 4) - EXPECTED to fail until fixed · Purpose:FUNC · Archetype:SILENT · Technique:EG | R3-A2 FAIL (CO261118-00014)",Draft
-SUBS-016,A subscription action refused by the server from a stale page shows the server's message and refreshes the page,Product Subscriptions > Storefront > Stale page guard,High,,,"[PRE:CLEAR_SESSION]
+SUBS-016,"Stale tab - skip, pause, cancel already done elsewhere is refused with a readable reason and the page catches up",Product Subscriptions > Storefront > Stale page guard,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:MULTI_ORG_TF_BR]
-Two tabs signed in as the same user; own active subscription created in the case. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false, Pause = true - KB-CBC27C31, KB-1F89A6A9); with a flag off the action is hidden, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals. EXPECTED message/refresh behaviour is {SPEC}; the build FAILS it (F-5) until fixed.",subscription=@td(SUBS_FX_SUB_ACTIVE_MULTI_ORG.number),"[ACT] open the Subscriptions page in tab 1 and in tab 2
-[WAIT] the page has settled and no spinner is visible
-[ACT] tab 2: Skip delivery, confirm
-[WAIT] the page has settled and no spinner is visible
-[KEY] record next delivery (D2) and skipCount
-[ACT] tab 1 (old data): Skip delivery, confirm
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the message (M), whether the dialog closed, the page data after the response, D3 and skipCount","[DOM] M names that the delivery changed since the page was opened (the server's SUBSCRIPTION_ERROR text), NOT 'Something went wrong' {SPEC} (AC-16)
-[STATE] the dialog closes and the page shows the current data {SPEC} (AC-16)
-[REL] D3 == D2 and skipCount == 1: a stale Skip never skips a second delivery {OBSERVED} (vcptcore_qa1 2026-11-18, R3-C1)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[NETWORK] skipProductSubscription carries expectedNextOrderDate","a second skip accepted
-dialog stays open on a generic text",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-15, AC-16 · Catches: bugs/medium/BUG-Storefront-Generic-Payment-Error-Messages.md (F-5, stale-action part; VCST key not yet filed) and bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md · Purpose:FUNC · Archetype:STALE · Technique:EG | R3-A3, R3-X1 FAIL (server refuses; UI generic, dialog stays open). The old 'stale date save undoes a skip' (F-9) has no UI path any more; its API half is SUB-GQL-011",Draft
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Fixture SUBS_FX_SUB_ACTIVE_MULTI_ORG is re-minted before this case.
+Two tabs signed in as the same user.",subscription=@td(SUBS_FX_SUB_ACTIVE_MULTI_ORG.number),"[NAV] open the Subscriptions page in tab 1
+[WAIT] the page has settled with no spinner visible
+[NAV] open the same page in tab 2
+[WAIT] the page has settled with no spinner visible
+[ACT] tab 2: skip the delivery
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] next date D1, skipCount (API)
+[ACT] tab 1 (old data): skip the delivery
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message M1, whether the dialog closed, the date shown, D2, skipCount
+[ACT] tab 2: pause the subscription
+[WAIT] the page has settled with no spinner visible
+[ACT] tab 1: pause the subscription from its old menu
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message M2, page state
+[ACT] tab 2: cancel the paused subscription from the block
+[WAIT] the page has settled with no spinner visible
+[ACT] tab 1: press 'Resume now' from the old block
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message M3, page state","[DOM] M1 is the reason ('This delivery has already been skipped. We've updated the page.'), not 'Something went wrong' {DOC} (product_subscriptions locale en)
+[STATE] the dialog closes, the page shows D1 {SPEC} (VCST-6866 AC-16, AC-17)
+[REL] D2 == D1, skipCount 1: a stale Skip never skips a second delivery {SPEC} (VCST-6866 AC-3)
+[STATE] M2 and M3 report an error in the dialog or a toast, never 'Subscription paused.' or 'Subscription resumed.' {SPEC} (VCST-6866 AC-17)
+[REL] after each refusal the reloaded page == the server state (never Active again after cancel) {SPEC} (VCST-6866 AC-12, AC-17)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] the skip mutation carries expectedNextOrderDate
+[API] final status Cancelled","a second skip accepted
+dialog stays open on a generic text
+a cancelled subscription resumed",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-3, AC-12, AC-16, AC-17 · Catches: bugs/medium/BUG-Storefront-Generic-Payment-Error-Messages.md (F-5, stale-action part; VCST key not yet filed) and bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md · Purpose:FUNC · Archetype:STALE · Technique:EG",Draft
 SUBS-017,The old /account/subscriptions/<id> link lands on the subscription instead of a 404,Product Subscriptions > Storefront > Old links,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -360,26 +465,40 @@ Fixture SUBS_FX_SUB_ACTIVE is single-use (SUBS-012 cancels it): it is re-minted 
 [NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
 [API] the links the module's emails generate for a subscription resolve to the same destination","the storefront 404 page
 a blank page",none,VCST-6507 AC-16 · Catches: bugs/medium/BUG-Old-Subscription-Detail-URL-404.md (F-10; VCST key not yet filed) - EXPECTED to fail until fixed · Purpose:FUNC · Archetype:FALLBACK · Technique:EG | R3-C2 / X3 FAIL; KB-90A60DB7,Draft
-SUBS-018,Order history marks only renewal orders; the order page links each subscribed line to its delivery card,Product Subscriptions > Storefront > Order history,High,,,"[PRE:CLEAR_SESSION]
+SUBS-018,Order pages - subscribed lines carry the read-only row and number link; an automatic order shows the alert naming all its subscriptions,Product Subscriptions > Storefront > Order history > Order page,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Own initial subscription order with 2 subscribed lines and 1 one-time line, plus a renewal order made in the case (admin REST: move nextOrderDate to tomorrow, POST api/product-subscription/scheduler/run, wait for the order). {SPEC} = AC of VCST-6507 (bundle vcptcore_qa1) + vc-frontend #2671/#2669; {OBSERVED} = vcptcore_qa1 2026-11-18 (theme 2.63.0-pr-2602-6507ff26, ProductSubscription 3.1000.0-pr-1-8177). SUBS_FX_* aliases are authored by test-data-engineer; plans/products come from the run's AGENT-TEST-VCST-6507 plans, never literals.",p_pct=@td(SUBS_FX_PRODUCT_PCT.name); p_fix=@td(SUBS_FX_PRODUCT_FIX.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name),"[NAV] {{FRONT_URL}}/account/orders
-[KEY] record which rows carry the 'Subscription' badge (initial vs renewal)
-[ACT] open the initial order
-[WAIT] the page has settled and no spinner is visible
-[KEY] record, per line, the 'Subscribed · Every ...' row and its 'Subscription SUB...' link, and whether an alert exists
-[ACT] press the link of the first subscribed line
-[WAIT] the page has settled and no spinner is visible
-[KEY] record the URL and the scrolled card
-[NAV] open the renewal order
-[KEY] record the alert text and its links","[STATE] the initial order has no badge; the renewal order has a 'Subscription' badge {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A10, KB-F2EEF4EF)
-[COUNT] the initial order shows a subscription row on exactly the 2 subscribed lines and none on the one-time line {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A10)
-[NAV] the link opens /account/subscriptions?subscription=<id> scrolled to that delivery card {OBSERVED} (vcptcore_qa1 2026-11-18, R3-A10)
-[DOM] only the renewal order shows 'Placed automatically by your subscription for the delivery of <date>' with the subscription numbers {OBSERVED} (vcptcore_qa1 2026-11-18, R3-B2, KB-E1DC5787)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
-[API] orderSubscriptionInfos(orderIds): renewal fields set only on the renewal order, isStartedByOrder true only on the initial one","a badge on the initial order
-a row on the one-time line
-a link that opens the 404 page",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-9 (renewal order), vc-frontend #2671 {SPEC} · Purpose:FUNC · Archetype:PARITY · Technique:EP | observed R3-A10, R3-B2. A grouped renewal line of the same product links only one subscription (X7, Low) is NOT asserted",Draft
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Initial order with 2 subscribed lines of different frequency plus 1 one-time line, made in the case; automatic order for both made in the case (admin REST: move both next delivery dates to tomorrow, run the scheduler, wait ~10 min).
+If the scheduler places no order in 15 minutes: BLOCKED (environment).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] place the initial order (p1, p2 subscribed, p_one one-time)
+[SETUP] make the two subscriptions due on one day; wait for the automatic order
+[NAV] open the initial order from {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] per line: subscription row, number link, frequency; any alert; any Change control
+[NAV] open the automatic order
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the alert text, its place, each line row
+[ACT] press 'Manage subscriptions'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL, scroll position
+[SETUP] fail the order-subscriptions request once (browser_run_code_unsafe route)
+[NAV] open the automatic order again
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] order content
+[SETUP] remove the simulation
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] rows, alert","[COUNT] initial order: a row 'Subscribed · <own frequency>' + 'Subscription SUB...' on exactly the 2 subscribed lines, nothing on p_one {SPEC} (VCST-6864 AC-1, AC-2, AC-6)
+[DOM] the row has no 'Change' button and no next-delivery note {SPEC} (VCST-6864 AC-4)
+[DOM] no 'Placed automatically' alert on the initial order {SPEC} (VCST-6864 AC-17)
+[DOM] automatic order: one info alert between title and items, 'Placed automatically by your subscription for the delivery of <delivery date>. Subscriptions SUB-..., SUB-.... Manage subscriptions', single spaces {SPEC} (VCST-6864 AC-13, AC-14)
+[COUNT] both subscription lines of the automatic order have their row {SPEC} (VCST-6864 AC-16)
+[NAV] Manage subscriptions opens /account/subscriptions with no subscription parameter {SPEC} (VCST-6864 AC-15)
+[STATE] with the marks request failed the order page still shows lines, totals, no error; the marks return on reload {OBSERVED} (VCST-6864 run 2026-12-28)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] orderSubscriptionInfos: renewal data only on the automatic order","row on the one-time line
+alert on the first order
+alert names one of two subscriptions",Cancel every subscription this case created (the delivery's settings menu),"VCST-6864 AC-1..AC-6, AC-9, AC-13..AC-18 · Purpose:FUNC · Archetype:PARITY · Technique:EP | the list badge is SUBS-023. Two subscriptions of ONE product sharing one line is a PO question, not asserted",Draft
 SUBS-019,"Store switched off - no subscription surface anywhere, /how-subscriptions-work is a 404 and one-time shopping still works",Product Subscriptions > Storefront > Store setting Enabled,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -427,3 +546,537 @@ A user in two organizations; subscribe in org A, switch to org B. Store settings
 [NETWORK] no 4xx/5xx on /graphql other than the refusal the case provokes
 [ADMIN] the order appears under org A","order created for org B or no organization
 org-A marks shown in org B",Nothing is cancelled or deleted on vcptcore_qa1 (operator rule); fixture teardown owns the subscriptions,"VCST-6507 AC-17, floor F10 · Purpose:FUNC · Archetype:SCOPE · Technique:EG | observed R3-C4, R2-C3",Draft
+SUBS-021,Unselected subscribed line or a line switched back to one-time - no consent asked and no subscription created,Product Subscriptions > Storefront > Checkout > Consent scope,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add p1 as a subscription
+[WAIT] the page has settled with no spinner visible
+[ACT] add p_one as a one-time line
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[ACT] clear the selection checkbox of the p1 line
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the 'Your subscription' block, payment methods
+[ACT] place the order, pay
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the p1 line
+[ACT] select the p1 line, press 'Change', choose 'One-time purchase', save
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the block
+[ACT] place the order, pay
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible","[DOM] with p1 unselected there is no 'I agree to the subscription terms' box {SPEC} (VCST-6863 AC-4)
+[STATE] the first order holds p_one only; p1 stays in the cart still subscribed with its frequency {SPEC} (VCST-6863 AC-2)
+[STATE] after switching to one-time no consent is asked {SPEC} (VCST-6863 AC-4)
+[COUNT] no new subscription after either order {SPEC} (VCST-6863 AC-2)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] productSubscriptions count unchanged","consent demanded for an unselected line
+a subscription for a line not ordered
+subscribed line turned one-time by the first order",Empty the cart,"VCST-6863 AC-2, AC-4, AC-6 · Purpose:FUNC · Archetype:SCOPE · Technique:DT",Draft
+SUBS-022,"Checkout when the terms or the cart subscription check fails to load - message, Try again, no order without consent",Product Subscriptions > Storefront > Consent > Load failure,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Cart holds one subscribed line.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add product as a subscription
+[WAIT] the page has settled with no spinner visible
+[SETUP] simulate (browser_run_code_unsafe route) a failing subscription-terms request
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the terms block, 'Place order' state
+[SETUP] remove the simulation
+[ACT] press 'Try again'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] block, box state
+[SETUP] simulate a failing cart-subscription-items request
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, 'Place order' state, hint
+[SETUP] remove the simulation
+[ACT] press 'Try again'
+[WAIT] the page has settled with no spinner visible
+[ACT] tick the box, place the order, pay
+[WAIT] the page has settled with no spinner visible","[DOM] a load-failed message with 'Try again' replaces the terms {SPEC} (VCST-6863 AC-8)
+[STATE] Place order is disabled while either request has failed {SPEC} (VCST-6863 AC-6, AC-8)
+[DOM] for the cart check the block says ""We couldn't check this cart for subscriptions. Try again to place the order."" {DOC} (product_subscriptions locale en)
+[REL] after Try again the terms show with an unticked box, the order goes through, one subscription is created {SPEC} (VCST-6863 AC-2, AC-8)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","order placed with no terms on screen
+Place order active while the check failed
+Try again does not recover",Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-6, AC-8 · Purpose:FUNC · Archetype:FALLBACK · Technique:EG | whether a consent given earlier may carry an order while terms fail to load is a PO question, not asserted",Draft
+SUBS-023,"Subscription badge in Order history marks automatic orders only - desktop, phone width, dashboard, tooltip",Product Subscriptions > Storefront > Order history > Badge,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+One initial subscription order and its automatic order made in the case (admin REST: move the next delivery date to tomorrow, run the scheduler). No order in 15 minutes: BLOCKED.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe product through the storefront, then make the delivery due; wait for the automatic order
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] badges on the initial, automatic, any ordinary row
+[ACT] hover the automatic order's badge
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] tooltip text
+[NAV] open the automatic order
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] delivery date in the alert
+[SETUP] set the viewport 390x844
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the automatic order's card
+[SETUP] restore 1920x1080
+[NAV] {{FRONT_URL}}/account/dashboard
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] badges in recent orders","[DOM] a 'Subscription' badge sits by the automatic order number in the desktop list {SPEC} (VCST-6864 AC-11)
+[DOM] the 'Subscription' badge is on the phone card {SPEC} (VCST-6864 AC-11)
+[REL] tooltip == the automatic-order sentence of the order page, same date {SPEC} (VCST-6864 AC-12)
+[COUNT] no badge on the initial order or on an order without subscriptions {SPEC} (VCST-6864 AC-17, AC-18)
+[DOM] the dashboard shows the 'Subscription' badge on the automatic order {OBSERVED} (VCST-6864 run 2026-12-28)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] the Order history list requests orderSubscriptionInfos for its orders","no badge in the list while the dashboard has one
+badge on the first order",Cancel every subscription this case created (the delivery's settings menu),"VCST-6864 AC-11, AC-12, AC-17, AC-18 · Purpose:FUNC · Archetype:PARITY · Technique:EP | KNOWN FAILURE on theme build pr-2602-a109: no badge and no orderSubscriptionInfos request in the list (BUG-Order-History-No-Subscription-Badge-VCST-6864, Medium, not filed)",Draft
+SUBS-024,"Subscription number link from an order opens the page at that subscription - active, paused, cancelled, by click and by address",Product Subscriptions > Storefront > Order history > Link to subscription,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Three subscriptions made in the case from orders (one stays active, one is paused, one cancelled); the paused and cancelled ones also have an earlier delivery ordered on the page if one can be made (Order now where allowed).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 and p1 with another frequency; record orders and numbers SA, SP, SC
+[SETUP] pause SP; cancel SC
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the Paused and cancelled block state without parameter
+[NAV] open SA's order, press its 'Subscription SA' link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL, what is in view, block state
+[NAV] open SP's order, press its link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] block state, what is in view
+[NAV] open SC's order, press its link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] block state, what is in view
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] same
+[NAV] {{FRONT_URL}}/account/subscriptions?subscription=00000000-0000-0000-0000-000000000000
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] page, messages","[NAV] each link opens /account/subscriptions?subscription=<that id> {SPEC} (VCST-6864 AC-7)
+[STATE] SA: its delivery card is in view below the header; the block stays collapsed {SPEC} (VCST-6865 AC-32, AC-33)
+[DOM] SP, SC: 'Paused and cancelled' opens first, the view stops at that row in the block, not at an earlier delivery card {SPEC} (VCST-6864 AC-8)
+[STATE] the same after reload {SPEC} (VCST-6865 AC-32)
+[DOM] without the parameter 'Paused and cancelled' is collapsed {SPEC} (VCST-6865 AC-28, AC-33)
+[STATE] an unknown id shows the normal 'Subscriptions' page with no error, nothing foreign {SPEC} (VCST-6865 AC-33)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","block stays closed for a paused one
+page stops on a past delivery card
+another subscription scrolled to",Cancel every subscription this case created (the delivery's settings menu),"VCST-6864 AC-7, AC-8; VCST-6865 AC-28, AC-32, AC-33 · Purpose:FUNC · Archetype:FALLBACK · Technique:EP | a paused subscription with an earlier delivery failed on 2026-11-24",Draft
+SUBS-025,"Pay later from the order page in a new tab - the card is saved, locked on, and the subscription uses the card just paid with",Product Subscriptions > Storefront > Checkout > Pay later,Critical,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+The buyer already has a default saved card with another number (added in the case).",product=@td(SUBS_FX_PRODUCT_PCT.name); card_new=@td(SUBS_FX_CARD_OK.test_number); card_old=@td(SUBS_FX_CARD_3DS_RENEW.test_number),"[SETUP] add card_old as the default card
+[ACT] subscribe to product
+[WAIT] the page has settled with no spinner visible
+[ACT] tick the consent box
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Place order'
+[WAIT] the payment page is shown
+[NAV] leave the payment page without paying
+[CAPTURE] the order number
+[NAV] open that order in a new tab from {{FRONT_URL}}/account/orders
+[ACT] press the order's pay action
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] payment methods offered; 'Save this card' state
+[ACT] try to untick the save box
+[WAIT] the page has settled with no spinner visible
+[ACT] choose a new card, pay with card_new
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the card of the subscription (API); saved cards","[COUNT] the order payment page offers only card-saving methods, no offline method {SPEC} (VCST-6863 AC-9, AC-11)
+[STATE] the save box is ticked and cannot be unticked, as on the checkout payment page {SPEC} (VCST-6863 AC-9)
+[REL] the subscription card == the card just paid with, not the default card_old {SPEC} (VCST-6863 AC-9)
+[STATE] the subscription is Active with that card saved {SPEC} (VCST-6863 AC-9)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] subscription savedPaymentMethod last4 == card_new","box can be unticked
+Active subscription with no card
+subscription on the old default card
+Cash offered for a subscription order",Cancel every subscription this case created (the delivery's settings menu); remove card_old,"VCST-6863 AC-9, AC-11 · Catches: bugs/critical-high/BUG-Subscription-Paid-From-New-Tab-Card-Not-Saved-VCST-6863.md and bugs/medium/BUG-Subscription-Order-Payment-Page-Offers-All-Methods-VCST-6863.md · Purpose:FUNC · Archetype:STALE · Technique:EG | fixes retested 2026-12-28; known Low gap: the mock test-card form can still be unticked with no note",Draft
+SUBS-026,Payment methods follow the cart - card-saving only for a subscription; a store without one shows the no-method notice,Product Subscriptions > Storefront > Checkout > Payment methods,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Run alone / serialised: the second half switches SHARED store payment methods off and restores them.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p_one=@td(SUBS_FX_PRODUCT_NOPLAN.name),"[ACT] add p_one one-time, open checkout
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] payment methods M1
+[ACT] add p1 as a subscription
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] payment methods M2
+[ACT] switch p1 to 'One-time purchase'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] methods M3
+[ACT] switch p1 back to 'Subscribe & Save'
+[WAIT] the page has settled with no spinner visible
+[SETUP] as ADMIN deactivate every card-saving method for the store, keeping one offline method
+[ACT] reload checkout
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the payment list, notice, 'Place order' state
+[SETUP] restore the payment methods, re-read them","[REL] M2 is a strict subset of M1: only methods that can save a card {SPEC} (VCST-6863 AC-9, AC-11)
+[REL] M3 == M1 {SPEC} (VCST-6863 AC-11)
+[DOM] with no card-saving method a warning beginning 'Subscriptions are paid with a saved card, and this store has no payment method that can save one' is shown {SPEC} (VCST-6863 AC-10)
+[STATE] no order can be placed; the offline method is not offered for the subscribed cart {SPEC} (VCST-6863 AC-11)
+[DOM] 'Credit card (test)' is offered only while the store has it {SPEC} (VCST-6863 AC-12)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] cart availablePaymentMethods matches the page in each state","offline method offered for a subscription
+empty payment list with no notice
+store methods left off",Restore the store payment methods; empty the cart,VCST-6863 AC-9..AC-12 · Purpose:FUNC · Archetype:CONFIG · Technique:DT,Draft
+SUBS-027,Store changes the subscription terms while checkout is open - the order is refused until the new text is read and accepted,Product Subscriptions > Storefront > Consent > Terms changed,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Run alone / serialised: the store terms text is a SHARED setting; copy it first and restore it.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[ACT] add product as a subscription
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] terms text T1
+[ACT] tick the consent box
+[WAIT] the page has settled with no spinner visible
+[SETUP] as ADMIN change the terms text in the store settings (T2)
+[ACT] press 'Place order'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, text shown, box state, orders created
+[ACT] tick the box
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Place order'
+[WAIT] the page has settled with no spinner visible
+[ACT] pay with card
+[WAIT] the page has settled with no spinner visible
+[SETUP] restore the terms text, re-read it","[STATE] the first press creates no order {SPEC} (VCST-6863 AC-6)
+[DOM] 'The subscription terms have changed. Read the new terms and accept them again to place your order.' is shown {DOC} (product_subscriptions locale en)
+[REL] the text on screen == T2 != T1 and the box is unticked, without a page reload {SPEC} (VCST-6863 AC-5, AC-7)
+[STATE] after accepting T2 exactly one order and one subscription are created {SPEC} (VCST-6863 AC-2)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","order accepted on the old consent
+generic ""Error when creating an order"" with the old text
+terms setting left changed",Restore the terms text; Cancel every subscription this case created (the delivery's settings menu),"VCST-6863 AC-5..AC-7 · Purpose:FUNC · Archetype:STALE · Technique:EG | KNOWN FAILURE (Low): when the change happens BEFORE the box is ticked the page shows a generic error and the old text until reload (server sends no reason); this case ticks first, where the fix passed on 2026-12-28",Draft
+SUBS-028,Subscriptions is in the account menu on desktop and phone for a signed-in buyer only,Product Subscriptions > Storefront > Subscriptions page > Menu,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.",front={{FRONT_URL}},"[NAV] {{FRONT_URL}}/account/dashboard
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Subscriptions' in the account menu
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL, page title
+[SETUP] set the viewport 390x844
+[ACT] open the phone menu button 'Account'
+[WAIT] the account menu is shown
+[ACT] press 'Subscriptions'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL
+[SETUP] restore 1920x1080
+[ACT] press the user name in the header
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Logout'
+[WAIT] the guest header is shown
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] final URL, menu, page content","[NAV] both menus open {{FRONT_URL}}/account/subscriptions {SPEC} (VCST-6865 AC-1, AC-2)
+[DOM] the page title is 'Subscriptions' {SPEC} (VCST-6865 AC-3)
+[STATE] a guest gets the sign-in page, no Subscriptions item, no subscription data {SPEC} (VCST-6865 AC-1)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] a guest sends no productSubscriptions request","menu item missing on phone
+subscription data shown to a guest",none,"VCST-6865 AC-1, AC-2 · Purpose:FUNC · Archetype:SCOPE · Technique:EP | the module-off half is SUBS-019",Draft
+SUBS-029,"Delivery list - every subscription once, date order under month headings, one Next delivery badge, summary and counts match the server",Product Subscriptions > Storefront > Subscriptions page > List,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+At least three subscriptions made in the case: two on one date (one order), one with a longer frequency in a later month.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 in one order with the same frequency (card); record the numbers S1, S2
+[SETUP] subscribe p1 with the longest offered frequency (a later month)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] summary line; month headings; per card: date, relative day, badge, header text, lines
+[CAPTURE] productSubscriptions and open renewals from the API
+[SETUP] add the status Paused to one new subscription (settings menu or Change popup)
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] summary, cards","[DOM] summary reads '<N> active · next delivery <date>' with N == active subscriptions on the server, date == the earliest upcoming card {SPEC} (VCST-6865 AC-3)
+[COUNT] every active subscription appears on exactly one upcoming card {SPEC} (VCST-6865 AC-6)
+[FORMAT] cards are sorted by date ascending; one heading per month, no repeated or missing month {SPEC} (VCST-6865 AC-5)
+[COUNT] exactly one 'Next delivery' badge, on the first upcoming card {SPEC} (VCST-6865 AC-7)
+[REL] the relative day (today / tomorrow / in N days) == card date - today {SPEC} (VCST-6865 AC-8)
+[REL] header 'N items · total': N == lines on the card {SPEC} (VCST-6865 AC-11)
+[REL] after pausing one, N and the cards drop exactly that subscription {SPEC} (VCST-6865 AC-6, AC-28)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","a subscription missing or on two cards
+two Next delivery badges
+summary count differs from server",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-3, AC-5..AC-8, AC-11 · Purpose:FUNC · Archetype:BOUNDARY · Technique:EP",Draft
+SUBS-030,"Delivery card amounts - catalog price per item, quantity x price = line total, header total = Estimated total, read-only number and quantity",Product Subscriptions > Storefront > Subscriptions page > Amounts,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+One order subscribing p1 (percent plan, quantity 2) and p2 (quantity 1).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number); plan_percent=@td(SUBS_FX_PLAN_PCT.discount_percent),"[CAPTURE] catalog prices of p1, p2 from their product pages (list price, subscription price)
+[SETUP] subscribe p1, p2 in one order with the same frequency (card); record the numbers S1, S2
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] per line: name, image, price per item, quantity, line total, subscription text; header total; footer: Estimated total, hint, note
+[CAPTURE] the delivery preview from the API
+[ACT] press the p1 name link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL","[REL] price per item == the current catalog price of each product {SPEC} (VCST-6865 AC-20)
+[MATH] price per item x quantity = line total; the line total == subscription price x quantity from the server {SPEC} (VCST-6865 AC-22, AC-24)
+[MATH] header total == Estimated total == sum of line totals {SPEC} (VCST-6865 AC-23, AC-27)
+[DOM] 'Subscription SUB-...' under each name is plain text, not a link; quantity is read-only {SPEC} (VCST-6865 AC-17, AC-18)
+[NAV] the product name opens the product page {SPEC} (VCST-6865 AC-17)
+[DOM] every card footer has 'Prices are estimates based on current prices and may change by the order date.' under the hint {SPEC} (VCST-6865 AC-26)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] page totals equal the server delivery preview","totals that do not add up
+price per item shows the discounted price
+quantity editable",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-17, AC-18, AC-20, AC-22..AC-24, AC-26, AC-27 · Purpose:FUNC · Archetype:MONEY · Technique:BVA",Draft
+SUBS-031,"Pause, resume a whole delivery - red dialog names every product, Paused block, Resume now without a dialog, other deliveries untouched",Product Subscriptions > Storefront > Subscriptions page > Pause and Resume,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 in one order with the same frequency (card); record the numbers S1, S2
+[SETUP] place a second order subscribing p1 with another frequency; record that number as KEEP, its next delivery date as DK
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the S1/S2 card date; DK; summary count
+[ACT] settings menu of the S1/S2 card: 'Pause subscription'
+[WAIT] the confirmation dialog is shown
+[CAPTURE] title, products, colour
+[ACT] close it without confirming
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu: 'Pause subscription' again
+[WAIT] the page has settled with no spinner visible
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, cards, block rows, summary
+[ACT] expand 'Paused and cancelled', press 'Resume now' on S1
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] whether a dialog appeared; message; the cards; date of S1","[DOM] a red dialog 'Pause subscription?' lists p1, p2 {SPEC} (VCST-6866 AC-4, AC-14)
+[REL] closing it changes nothing and sends no request {SPEC} (VCST-6866 AC-4)
+[DOM] after OK 'Subscription paused.' is shown, S1 and S2 are both in the block labelled 'Paused' {SPEC} (VCST-6866 AC-5, AC-14, AC-16)
+[REL] KEEP stays on its card with date DK; the summary count drops by 2 {SPEC} (VCST-6866 AC-14)
+[STATE] no upcoming card lists S1 or S2 while paused {SPEC} (VCST-6866 AC-6)
+[DOM] Resume now shows no dialog; 'Subscription resumed.' {SPEC} (VCST-6866 AC-7, AC-9)
+[REL] S1 has exactly one next delivery dated in the future; S2 stays Paused {SPEC} (VCST-6866 AC-8)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] S1 Active, S2 Paused, KEEP unchanged","only one of the two products paused
+KEEP changed
+resume date today or in the past",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-4..AC-9, AC-14, AC-16; VCST-6865 AC-29 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBS-032,"Cancel a whole delivery and a paused subscription - red dialog, Cancelled date, ordered order stays, Subscribe again opens the product",Product Subscriptions > Storefront > Subscriptions page > Cancel,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+AllowOrderNow is on (used to have one order already placed; if off, skip that assertion and report BLOCKED for it).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 in one order with the same frequency (card); record the numbers S1, S2
+[SETUP] place a second order subscribing p1 with another frequency; record that number as KEEP, its next delivery date as DK
+[SETUP] 'Order now' on the S1/S2 card; record that order number O1
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu of the S1/S2 card: 'Cancel subscription'
+[WAIT] the confirmation dialog is shown
+[CAPTURE] title, products, text, colour
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message; cards; block rows; summary
+[NAV] open order O1 from {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] order status, number link
+[SETUP] pause KEEP, then open the block
+[ACT] press 'Cancel subscription' on the KEEP row
+[WAIT] the page has settled with no spinner visible
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] KEEP label, actions
+[ACT] press 'Subscribe again' on the S1 row
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL","[DOM] a red dialog 'Cancel subscription?' lists p1, p2 with ""This can't be undone."" {SPEC} (VCST-6866 AC-10, AC-14)
+[DOM] after OK 'Subscription cancelled. Deliveries already ordered still arrive.' {DOC} (product_subscriptions locale en)
+[DOM] both rows read 'Cancelled <today>' with no Resume now {SPEC} (VCST-6866 AC-11, AC-12)
+[STATE] order O1 is not cancelled; its subscription link leads to the block row {SPEC} (VCST-6866 AC-13)
+[DOM] the paused row's Cancel asks first, then reads 'Cancelled <today>' {SPEC} (VCST-6866 AC-10, AC-11)
+[NAV] Subscribe again opens that product page {SPEC} (VCST-6865 AC-30)
+[COUNT] no upcoming card lists a cancelled subscription {SPEC} (VCST-6866 AC-12)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] S1, S2, KEEP status Cancelled","cancel without a confirmation
+order O1 cancelled
+a cancelled row still offers Resume",none: the case cancels what it created,"VCST-6866 AC-10..AC-14, AC-16; VCST-6865 AC-30 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBS-033,Skip a delivery of two products with different frequencies - dialog lists both and the earliest next date; each moves by its own interval,Product Subscriptions > Storefront > Subscriptions page > Skip,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Two subscriptions with different frequencies and one next-delivery date (set the date in admin), a third subscription KEEP on another date.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1, p2 with different frequencies; as ADMIN set both next delivery dates to the same day
+[SETUP] place a second order subscribing p1 with another frequency; record that number as KEEP, its next delivery date as DK
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the card date D0; DK
+[ACT] press 'Skip delivery' on that card (header button)
+[WAIT] the confirmation dialog is shown
+[CAPTURE] listed products, next date
+[ACT] confirm
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, the next cards of S1 and S2, DK","[DOM] the 'Skip this delivery?' dialog lists both products and names the earliest of D0 + each interval {SPEC} (VCST-6866 AC-2)
+[REL] S1 next == D0 + its interval, S2 next == D0 + its interval, one click moved both {SPEC} (VCST-6866 AC-3)
+[REL] KEEP keeps DK {SPEC} (VCST-6866 AC-3)
+[DOM] 'Delivery skipped. Nothing will be charged for it.' is shown once, the page refreshes {SPEC} (VCST-6866 AC-16)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] one skip mutation for both subscriptions","one product stays on D0
+KEEP moved
+wrong next date promised",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-2, AC-3, AC-16 · Purpose:FUNC · Archetype:PARITY · Technique:PW | KNOWN FAILURE: the header button is inside the settings menu in the build",Draft
+SUBS-034,"Slow or failed request on skip, pause, cancel, resume - one request per action, a reason shown, no false success",Product Subscriptions > Storefront > Subscriptions page > Request failure,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Two subscriptions on separate cards; one of them is paused.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1; subscribe p2 with another frequency; pause the second
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[SETUP] delay mutation answers 5 s (browser_run_code_unsafe route)
+[ACT] settings menu: 'Skip delivery'
+[WAIT] the page has settled with no spinner visible
+[ACT] double-click 'OK' in the dialog
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] button state, settings button state while waiting
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Resume now'
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Resume now' again while it is loading
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] request count per action
+[SETUP] make every subscription mutation answer a server error
+[ACT] settings menu: 'Skip delivery', press 'OK'
+[WAIT] an error is shown
+[CAPTURE] dialog, message
+[ACT] press 'Cancel' in the dialog
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu: 'Pause subscription', press 'OK'
+[WAIT] an error is shown
+[CAPTURE] dialog, message
+[ACT] press 'Cancel' in the dialog
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu: 'Cancel subscription', press 'OK'
+[WAIT] an error is shown
+[CAPTURE] dialog, message
+[ACT] press 'Cancel' in the dialog
+[WAIT] the page has settled with no spinner visible
+[ACT] press 'Resume now' on a paused row
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message
+[SETUP] remove the simulation
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible","[STATE] OK, Resume now and the settings button are disabled or loading while a request runs {SPEC} (VCST-6866 AC-19)
+[COUNT] exactly one request per confirmed action, also after the double click {SPEC} (VCST-6866 AC-19)
+[STATE] every failure shows an error in the dialog or as a toast, never a success text {SPEC} (VCST-6866 AC-17)
+[REL] after reload the page == the server state: nothing skipped, paused or cancelled by a failed request {SPEC} (VCST-6866 AC-17)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","a second request from a double click
+success message after a failed request
+button stays loading for good",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-17, AC-19 · Purpose:FUNC · Archetype:SILENT · Technique:EG",Draft
+SUBS-035,"Delivery waiting for payment - failed card shows Retry payment, 3DS shows Confirm payment; the summary counts them",Product Subscriptions > Storefront > Subscriptions page > Needs action,Critical,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Own subscriptions on cards that fail at renewal (hard decline) and need confirmation at renewal (3DS); deliveries made due in the case (admin REST + scheduler). Not prepared in 15 minutes: BLOCKED.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card_hard=@td(SUBS_FX_CARD_HARD.test_number); card_3ds=@td(SUBS_FX_CARD_3DS_RENEW.test_number); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 with card_hard, p2 with card_3ds
+[SETUP] make both deliveries due; wait for the scheduler
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] summary text, icon colour, alert title, text, buttons of each card
+[ACT] press 'Confirm payment' on the p2 card
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL, card preselected
+[ACT] press 'Pay'
+[WAIT] the bank confirmation dialog is shown
+[ACT] press 'Approve'
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the p2 card, summary
+[ACT] press 'Retry payment' on the p1 card
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, card state","[DOM] the failed card has a danger icon, a 'Payment failed' alert with Retry payment; the 3DS card a warning icon, an alert with Confirm payment {SPEC} (VCST-6865 AC-10, AC-15)
+[REL] summary count == number of cards that need action (2, then 1) {SPEC} (VCST-6865 AC-3, AC-4)
+[NAV] Confirm payment opens the order payment page of that delivery {SPEC} (VCST-6865 AC-16)
+[STATE] after approval the alert is gone, one paid order {SPEC} (VCST-6865 AC-15)
+[STATE] a 'Retry payment' that fails again tells the buyer so; the alert stays; no second order {SPEC} (VCST-6865 AC-15)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[API] renewal states match the alerts; one order per delivery","failed delivery missing from the list
+counter wrong
+Retry reports success while the card declines",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-3, AC-4, AC-6, AC-10, AC-15, AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | payment-failed reason texts are VCST-7181 and not asserted",Draft
+SUBS-036,"Price increase waiting for review - warning alert with Confirm delivery, no price per item, total from the server; confirm orders once",Product Subscriptions > Storefront > Subscriptions page > Needs action,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+The subscribed product is the disposable own product of SUBS_FX_PLAN_OWN; its price is raised only in the case and restored.
+Delivery prepared in the case (admin REST + scheduler, reminder sent), price raised after the reminder. Not prepared: BLOCKED.",product_id=@td(SUBS_FX_PLAN_OWN.product_id); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe the own product; prepare its delivery (reminder sent)
+[CAPTURE] the price P1
+[SETUP] as ADMIN raise its price above P1
+[SETUP] run the scheduler
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] card: icon, alert, line price, line total, header, footer total, hint; summary
+[ACT] press 'Confirm delivery'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, card, summary
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] orders of this delivery","[DOM] a warning alert states the old, new total and offers 'Confirm delivery'; the summary counts it {SPEC} (VCST-6865 AC-10, AC-15)
+[STATE] the line shows no price per item, only its total {SPEC} (VCST-6865 AC-21)
+[MATH] header total == Estimated total == line totals from the server preview {SPEC} (VCST-6865 AC-23, AC-24)
+[COUNT] after Confirm the alert is gone, the counter drops by 1, exactly one order at the confirmed total {SPEC} (VCST-6865 AC-15)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","catalog price shown that does not add up to the line total
+order at a price never shown
+price left raised",Restore the own product price; Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-10, AC-15, AC-21, AC-23, AC-24 · Purpose:FUNC · Archetype:MONEY · Technique:ST",Draft
+SUBS-037,"One delivery through its stages - upcoming, prepared with a change deadline, ordered; old ordered deliveries leave after 14 days",Product Subscriptions > Storefront > Subscriptions page > Delivery stages,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Delivery prepared, then ordered, in the case (admin REST + scheduler). Not reached in 15 minutes: BLOCKED.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe product
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] card hint, total, Skip presence
+[SETUP] move the next delivery date inside the reminder window; run the scheduler
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] hint, deadline date, total, cards of this subscription
+[SETUP] wait past the cut-off for the order
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] hint, total, actions, order link
+[NAV] open the order link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] order total
+[SETUP] simulate (route) a renewals answer with the ordered delivery dated 13 days ago, then 15 days ago
+[ACT] reload for each date
+[WAIT] the page has settled with no spinner visible","[COUNT] in every stage the delivery is listed once, never as both an upcoming and a prepared card {SPEC} (VCST-6865 AC-6)
+[DOM] prepared: 'You can change or skip until <date>' with the cut-off date {SPEC} (VCST-6865 AC-25)
+[DOM] ordered: 'Ordered — it's on its way.' with no Skip {SPEC} (VCST-6865 AC-25)
+[REL] the ordered card total == the order total; before that == the server delivery preview {SPEC} (VCST-6865 AC-24)
+[COUNT] 13 days old is listed, 15 days old is not {SPEC} (VCST-6865 AC-6)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","delivery listed twice
+Skip on an ordered delivery
+card total differs from the order",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-6, AC-24, AC-25 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA",Draft
+SUBS-038,"Empty, loading and load-error states of the Subscriptions page, with a working Try again",Product Subscriptions > Storefront > Subscriptions page > States,Medium,,,"[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+The buyer has no subscription.",front={{FRONT_URL}},"[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] page content
+[ACT] press 'Browse products'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] URL
+[SETUP] delay the subscriptions answer 5 s (route)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[CAPTURE] loading state
+[SETUP] make the subscriptions request fail
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] page content
+[SETUP] remove the simulation
+[ACT] press 'Try again'
+[WAIT] the page has settled with no spinner visible","[DOM] empty: 'Nothing is scheduled yet.' with 'Browse products', no summary, no block {SPEC} (VCST-6865 AC-34)
+[NAV] Browse products opens the catalog {SPEC} (VCST-6865 AC-34)
+[STATE] a loading state while waiting, not 'Nothing is scheduled yet.' {SPEC} (VCST-6865 AC-35)
+[DOM] on failure an error with 'Try again', not 'Nothing is scheduled yet.' {SPEC} (VCST-6865 AC-36)
+[STATE] Try again brings the page back {SPEC} (VCST-6865 AC-36)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","empty message shown for a failed request
+endless spinner",none,"VCST-6865 AC-34, AC-35, AC-36 · Purpose:FUNC · Archetype:FALLBACK · Technique:EP",Draft
