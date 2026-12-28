@@ -41,7 +41,7 @@ import { parse } from 'csv-parse/sync';
 // Env: seed-common.mjs (imported below, so evaluated before this module's body) loads the layered
 // .env files and promotes the `_<ENV>` keys. A second load here re-applied .env.local over those
 // promoted values — BACK_URL / ENV_RISK / passwords fell back to the shared base keys.
-import { ensureVirtualCatalog, ensureFulfillmentCenter, ensureCategoryPath, seedCategoryTree, buildStoreSeo, verifyRemoved, auth as commonAuth, enrichProductContent, syncEnvAliases, idsParam, ensureCurrencies } from '../../lib/seed-common.mjs';
+import { ensureVirtualCatalog, ensureFulfillmentCenter, ensureCategoryPath, seedCategoryTree, buildStoreSeo, verifyRemoved, auth as commonAuth, enrichProductContent, syncEnvAliases, idsParam, ensureCurrencies, deleteListEntries } from '../../lib/seed-common.mjs';
 // Orchestration source (single source of truth) — side-effect-free, shared with the guard.
 import {
   CSV_SOURCE, SPEC_OVERLAYS, DISCOVERED_FIXTURES,
@@ -482,7 +482,7 @@ async function teardown() {
   if (ids.length) {
     // MUST be `objectIds` — an empty ObjectIds on POST /api/catalog/listentries/delete wipes EVERY
     // authorized product. Correct field + the `if (ids.length)` guard keep this to only-these-ids.
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: ids, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] }).catch((e) => console.log(`  ⚠ product delete: ${e.message.slice(0, 120)}`));
+    await deleteListEntries(ids, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api }).catch((e) => console.log(`  ⚠ product delete: ${e.message.slice(0, 120)}`));
     console.log(`  ✗ deleted ${ids.length} product(s)`);
   } else console.log('  – no seeded products found');
 

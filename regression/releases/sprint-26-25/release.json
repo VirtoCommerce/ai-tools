@@ -1,0 +1,167 @@
+{
+ "release": "sprint-26-25",
+ "ticket": "VCST-7302",
+ "baseline": "sprint-26-24",
+ "sprint": {
+  "label": "Sprint26-25",
+  "startDate": "2026-12-14",
+  "endDate": "2026-12-28",
+  "plan": "docs/Sprint plans/sprint-26-25-test-plan.md"
+ },
+ "env": {
+  "testEnv": "vcst",
+  "platform": "3.1120.0",
+  "theme": "2.66.0-alpha.2764",
+  "note": "Re-pinned 2026-12-23 to the build vc-deploy-dev#7370 deploys (Platform 3.1119.0 -> 3.1120.0 for VCST-5508, theme alpha.2763 -> alpha.2764 for VCST-7415); waves run after it lands, and the first W0 run (REG-2026-12-23-1836-W0, on 3.1119.0 / alpha.2763) is repeated. The stand runs on a database restored 2026-12-23 (vc-deploy-dev#7369) after the 2026-12-21 catalog deletion; Product and Category indexes rebuilt the same day"
+ },
+ "waves": [
+  {
+   "id": "W0",
+   "title": "Smoke gate",
+   "suites": [
+    "042"
+   ],
+   "personaSet": "S1",
+   "note": "Runs first and alone; a red W0 stops every wave. Before it: fixtures re-seeded after the 2026-12-23 restore, selectors synced, persona clones seeded (npm run seed:wave-personas -- --fixtures)",
+   "subtask": "VCST-7424"
+  },
+  {
+   "id": "WS",
+   "title": "AI Factory stories — full testing (Orders area, configurator, focus zone)",
+   "suites": [
+    "014",
+    "014b",
+    "120",
+    "009",
+    "072"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S1",
+   "note": "Full testing of the eight AI Factory stories, one /qa-test run each: VCST-7320, 7321, 7322, 7323, 7324, 7362 (new account Orders area), 7308 (configurator), 7290 (focus zone) — every AC, desktop and 375 px, light and dark, keyboard and contrast, the xAPI half of 7320/7321. Scope decisions of 2026-12-22 apply: no status chips in Items, no price chart in the history, the cart part of 7290 moved to VCST-7049. Then the suites: 014/014b/120 rows written against the removed orders table are repaired via /qa-test-lifecycle or recorded stale, never filed. Its buyer needs many orders that repeat products",
+   "subtask": "VCST-7425"
+  },
+  {
+   "id": "W1",
+   "title": "Security, sign-in & passkeys",
+   "suites": [
+    "044",
+    "031",
+    "032",
+    "033",
+    "082",
+    "114",
+    "114a"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S2",
+   "note": "Passkey fixes 7410 and 7175 (login on behalf with a passkey, store-scoped operator), session revoke on lock (7365, 7374), xAPI null command / unknown store (7351), client-supplied payment price (7113). MFA settings stay at defaults",
+   "subtask": "VCST-7426"
+  },
+  {
+   "id": "W2",
+   "title": "Cart, checkout & pricing",
+   "suites": [
+    "028",
+    "029",
+    "011",
+    "013",
+    "077"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S3",
+   "note": "Rounding once from the exact unit price (6824): assert cart line, cart total and order total, not only the rendered price. Selected cart line edge (6958)",
+   "subtask": "VCST-7427"
+  },
+  {
+   "id": "W3",
+   "title": "Catalog, search & product page",
+   "suites": [
+    "001",
+    "002",
+    "003",
+    "004"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S4",
+   "note": "Soft product card, catalog grid, filters toolbar, sort rail (6246, 6299): CAT-064..067 were written for the sort dropdown — read a FAIL there as stale first",
+   "subtask": "VCST-7428"
+  },
+  {
+   "id": "W4",
+   "title": "Configurable products regression",
+   "suites": [
+    "072b",
+    "072c",
+    "072d",
+    "072e",
+    "072f"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S5",
+   "note": "The rest of the configurable suites against the new configurator (7308); 072e conditional sections and 072c optionsPrice. WS owns 009 and 072 and the story run",
+   "subtask": "VCST-7429"
+  },
+  {
+   "id": "W5",
+   "title": "Company, members & lists",
+   "suites": [
+    "006",
+    "007"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "note": "No personaSet: the organization domain runs on the originals. All / My orders moved into the account menu (7362)",
+   "subtask": "VCST-7430"
+  },
+  {
+   "id": "W6",
+   "title": "Shell, UI kit, a11y & i18n — Bridge soft look",
+   "suites": [
+    "045",
+    "046",
+    "048",
+    "048c",
+    "070",
+    "071"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S6",
+   "note": "Whole-storefront sweep: soft fields and auth pages, mobile header, empty states, dark theme, ui-kit styles moved into the app (#2805, #2809), demo home and logo by surface",
+   "subtask": "VCST-7431"
+  },
+  {
+   "id": "WX",
+   "title": "Exclusive window — MFA setting + env-wide cases",
+   "suites": [
+    "111"
+   ],
+   "dependsOn": [
+    "WS",
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6"
+   ],
+   "exclusive": [
+    "111"
+   ],
+   "note": "Whole suite 111 (MultiFactorAuthentication; default MFA mode 7225, code lifetime 7167). Plus the 38 [EXCLUSIVE] cases the domain waves skip, in 002, 004 (W3), 029 (W2), 031 (W1), 070, 071 (W6): npm run regression:plan -- <the WS, W1–W6 suites> --exclusive. One owner, alone, every setting restored in Cleanup",
+   "subtask": "VCST-7432"
+  }
+ ]
+}

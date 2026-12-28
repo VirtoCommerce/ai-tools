@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "sprint": "sprint-closed",
+  "environment": {
+    "name": "fixture-stand",
+    "storefrontUrl": "https://storefront.invalid",
+    "storefrontHost": "storefront.invalid",
+    "storeId": "B2B-store"
+  },
+  "data": {
+    "keywords": [
+      "bolt"
+    ],
+    "cartLineItems": 2
+  },
+  "methodology": {
+    "_note": "fixture: the load levers (D-069)",
+    "think": {
+      "login": [
+        1,
+        3
+      ],
+      "productPage": [
+        3,
+        5
+      ],
+      "cartReview": [
+        3,
+        6
+      ]
+    },
+    "chance": {
+      "openProductPage": 80,
+      "addProductToCart": 15,
+      "searchShare": 20
+    },
+    "search": {
+      "requestsPerJourney": 2,
+      "categoryPageScrolls": [
+        1,
+        1
+      ]
+    },
+    "order": {
+      "maxBrowseAttempts": 10
+    }
+  },
+  "groups": {
+    "Group1": {
+      "share": 100,
+      "accounts": {
+        "prefix": "loadtest",
+        "domain": "example.invalid",
+        "from": 1,
+        "to": 10
+      },
+      "steps": [
+        "home",
+        "sign-in",
+        "sign-out"
+      ],
+      "requestMap": {
+        "home": [
+          "GetStore",
+          "GetMe",
+          "Categories"
+        ],
+        "sign-in": [
+          "Token",
+          "GetMe"
+        ],
+        "sign-out": [
+          "Logout"
+        ]
+      }
+    }
+  },
+  "profiles": {
+    "smoke": {
+      "executor": "per-vu-iterations",
+      "vusPerGroup": 1,
+      "iterations": 1,
+      "maxDuration": "5m",
+      "debug": true
+    },
+    "sprint-closed": {
+      "executor": "ramping-vus",
+      "totalVus": 10,
+      "rampUp": "1m",
+      "plateau": "5m",
+      "rampDown": "1m",
+      "debug": false
+    }
+  },
+  "thresholds": {
+    "sprint-closed": {
+      "_base": {
+        "GetStore": 100
+      },
+      "overall": {
+        "p95Ms": 1000,
+        "errorRate": 0.01
+      },
+      "operations": {
+        "GetStore": {
+          "p95Ms": 289,
+          "errorRate": 0.001
+        },
+        "Categories": {
+          "p95Ms": 207,
+          "errorRate": 0.0002
+        },
+        "GetMe": {
+          "p95Ms": 500
+        }
+      }
+    }
+  },
+  "verdict": {
+    "minOrdersPct": 80
+  }
+}

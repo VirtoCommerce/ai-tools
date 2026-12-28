@@ -1,0 +1,21 @@
+{
+  "wave": "W5",
+  "owner": "Elena Kutasina",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-24-0408-W5"
+  ],
+  "updatedAt": "2026-12-24",
+  "personas": "originals (no personaSet)",
+  "totals": {
+    "planned": 152,
+    "executed": 152,
+    "pass": 95,
+    "fail": 36,
+    "blocked": 6,
+    "skipped": 15,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "note": "Triaged overnight 2026-12-24; verdicts await review; report not posted"
+}

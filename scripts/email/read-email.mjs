@@ -12,6 +12,9 @@
  *                           value = the first capture group of the regex in the text, then the raw HTML
  *   npm run email -- body   --to <email> [--type ...] [--html] [...]
  *   npm run email -- record --to <email> [--type ...] [--after <ISO>]     journal METADATA only (no body)
+ *   npm run email -- list   [--to <email>] [--last <n>] [--html]          the env's test MAILBOX itself (MAILBOX_KIND +
+ *                           MAILBOX_URL, whatever EMAIL_SOURCE says): the newest n messages (default 5), newest first,
+ *                           each with from / to / subject / receivedAt / links / text. Alias: `npm run mail:read`.
  *
  * Prints ONE JSON object on stdout, on every exit but a usage error. Exit 0 found · 1 nothing arrived before the timeout · 2 usage/config error
  * · 3 the journal redacts content on this stand (EMAIL_SOURCE=journal on Notifications >= 3.1022.0).
@@ -19,9 +22,9 @@
  */
 import '../lib/sync-stdio.mjs';
 import { auth, useToken, api, BACK_URL } from '../lib/seed-common.mjs';
-import { createEmailReader, emailSourceOf, EmailContentRedacted } from '../lib/email-inbox.mjs';
+import { createEmailReader, emailSourceOf, EmailContentRedacted, openMailbox, extractLinks, htmlToText } from '../lib/email-inbox.mjs';
 
-const VERBS = ['code', 'link', 'extract', 'body', 'record'];
+const VERBS = ['code', 'link', 'extract', 'body', 'record', 'list'];
 const argv = process.argv.slice(2);
 const verb = argv[0];
 const flag = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
@@ -29,9 +32,28 @@ const has = (f) => argv.includes(f);
 const fail = (code, msg) => { console.error(`✗ ${msg}`); process.exit(code); };
 
 if (!VERBS.includes(verb)) fail(2, `first argument must be one of ${VERBS.join(', ')}`);
-const known = new Set(['--to', '--type', '--after', '--exclude', '--timeout', '--match', '--param', '--pattern', '--flags', '--html']);
+const known = new Set(['--to', '--type', '--after', '--exclude', '--timeout', '--match', '--param', '--pattern', '--flags', '--html', '--last']);
 for (const a of argv.slice(1)) if (a.startsWith('--') && !known.has(a)) fail(2, `unknown flag ${a}`);
 const to = flag('--to');
+
+if (verb === 'list') {
+  const last = flag('--last') === undefined ? 5 : Number(flag('--last'));
+  if (!Number.isInteger(last) || last < 1 || last > 50) fail(2, `--last expects 1..50, got "${flag('--last')}"`);
+  let box;
+  try { box = openMailbox(); } catch (e) { fail(2, e.message); }
+  try {
+    const rows = await box.recent({ to: to ?? null, last });
+    const messages = [];
+    for (const r of rows) {
+      const m = await box.fetch(r.id);
+      messages.push({ id: r.id, from: m.from, to: m.to, subject: m.subject, receivedAt: r.receivedAt ?? m.receivedAt ?? null,
+        links: extractLinks(m), text: has('--html') ? m.html : (m.text || htmlToText(m.html)).replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim() });
+    }
+    console.log(JSON.stringify({ mailbox: box.kind, count: messages.length, messages }, null, 2));
+    process.exit(0);
+  } catch (e) { fail(2, e.message); }
+}
+
 if (!to) fail(2, '--to <recipient email> is required');
 const type = flag('--type') ?? null;
 const after = flag('--after') ?? null;

@@ -1,0 +1,218 @@
+{
+  "sprint": "Sprint26-25",
+  "startDate": "2026-12-14",
+  "endDate": "2026-12-28",
+  "doneCounts": {
+    "stories": 14,
+    "bugs": 10,
+    "tasks": 39,
+    "spikes": 0,
+    "total": 63
+  },
+  "testRelevantCount": 43,
+  "mergedFrontendPRs": 31,
+  "mergedModulePRs": 97,
+  "domains": [
+    {
+      "name": "Storefront shell — Bridge soft look, empty states, UI kit split",
+      "score": 25,
+      "level": "Critical"
+    },
+    {
+      "name": "Orders — quick reorder, order by item, status chips, search",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Configurable products — new configurator",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Pricing & rounding",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Authentication, MFA & passkeys",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Storefront authorization & security",
+      "score": 15,
+      "level": "High"
+    },
+    {
+      "name": "Push notifications",
+      "score": 12,
+      "level": "High"
+    },
+    {
+      "name": "Back office",
+      "score": 9,
+      "level": "Medium"
+    }
+  ],
+  "suitesActivated": [
+    "001",
+    "002",
+    "003",
+    "004",
+    "006",
+    "007",
+    "009",
+    "011",
+    "013",
+    "014",
+    "014b",
+    "028",
+    "029",
+    "031",
+    "032",
+    "033",
+    "042",
+    "044",
+    "045",
+    "046",
+    "048",
+    "048c",
+    "070",
+    "071",
+    "072",
+    "072b",
+    "072c",
+    "072d",
+    "072e",
+    "072f",
+    "077",
+    "082",
+    "111",
+    "114",
+    "114a",
+    "120",
+    "017",
+    "020b",
+    "020d",
+    "023",
+    "026",
+    "027",
+    "035",
+    "049",
+    "050a",
+    "050b1",
+    "050b3",
+    "050b4",
+    "050c",
+    "050d",
+    "050g",
+    "050i",
+    "050l",
+    "054",
+    "057",
+    "060c",
+    "062",
+    "062a",
+    "064",
+    "068",
+    "078",
+    "078b",
+    "078c",
+    "078d",
+    "095",
+    "110",
+    "110a",
+    "115",
+    "119"
+  ],
+  "newCasesEstimate": "129-175",
+  "exploratoryCharters": [
+    {
+      "id": "EXP-01",
+      "domain": "Orders — quick reorder, order by item, status chips",
+      "signals": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "mission": "Discover what breaks where the new Orders area meets the cart and the organization context",
+      "candidateScenarios": [
+        "Reorder from Quick reorder then Order by item into a cart already holding the product",
+        "Switch organization or All/My orders with chip filter and search applied, then change tab",
+        "Reorder an order with an out-of-stock, price-changed or pack-size line, then open checkout"
+      ],
+      "technique": "Feature-pair matrix · Soap Opera",
+      "lane": "playwright-chrome",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-02",
+      "domain": "Storefront shell — Bridge soft look",
+      "signals": [
+        "C2"
+      ],
+      "mission": "Discover visual and interaction faults where about twenty re-skin PRs meet across widths, themes and pages",
+      "candidateScenarios": [
+        "Product card, sort rail and filters toolbar at four widths in light and dark",
+        "Mobile header and menu over an empty-state page, sign-in and sign-up with long captions in German or Spanish",
+        "Logo on each surface, demo home and a printed order page after the ui-kit split"
+      ],
+      "technique": "Classification tree · Galumphing",
+      "lane": "playwright-edge",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-03",
+      "domain": "Configurable products — configurator, focus zone, optionsPrice",
+      "signals": [
+        "C2",
+        "C3"
+      ],
+      "mission": "Discover what breaks where the new configurator, focus-zone highlight, optionsPrice line and cart edit meet",
+      "candidateScenarios": [
+        "Long option list with filter and changed quantity, then edit the line from cart and checkout",
+        "Checklist link next to Add to cart / Place order with a section missing, then fill it by keyboard",
+        "Configured line with a promotion and a tier price in cart, checkout and the order"
+      ],
+      "technique": "Scenario tour · Feature-pair matrix",
+      "lane": "playwright-chrome",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-04",
+      "domain": "Authentication, MFA & passkeys (storefront seams)",
+      "signals": [
+        "C2",
+        "C3"
+      ],
+      "mission": "Discover seams between default MFA mode, code lifetime and wrong-code wait, passkey sign-in, login on behalf and session revoke on lock",
+      "candidateScenarios": [
+        "New user with default MFA on: code at first sign-in, let it expire, request new, hit wrong-code limit and wait",
+        "Operator with a store-scoped role uses Sign in with Passkey for login on behalf, then the target user is locked",
+        "Locked user with a live session in a second browser, lock lifted, re-sign-in"
+      ],
+      "technique": "State transition · Soap Opera",
+      "lane": "playwright-edge",
+      "timeboxMin": 30
+    }
+  ],
+  "criticalTickets": [
+    "VCST-7322",
+    "VCST-7323",
+    "VCST-7321",
+    "VCST-7320",
+    "VCST-7362",
+    "VCST-7324",
+    "VCST-7308",
+    "VCST-7290",
+    "VCST-6824",
+    "VCST-7113",
+    "VCST-7225",
+    "VCST-7175",
+    "VCST-7410",
+    "VCST-6246"
+  ],
+  "outOfScopeCount": 20,
+  "artifacts": "docs/Sprint plans/",
+  "release": "sprint-26-25"
+}

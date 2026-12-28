@@ -8,6 +8,7 @@ text) reads it through ONE helper, never off `POST /api/notifications/journal` d
 - case step (a command): `npm run email -- code|link|extract|body|record --to <email> --type <NotificationType> [--after <ISO>] [--exclude <id,id>]`
   — one JSON object on stdout; exit `0` found · `1` nothing arrived in time · `2` usage/config · `3` the journal redacts content here
 - MFA fixtures: `readLatestMfaCode` (`scripts/seed-data/auth/mfa-fixtures.mjs`) already goes through it
+- the inbox itself, not one email (what arrived, from whom, its links): `npm run mail:read [-- --to <email>] [--last <n>] [--html]` — the env's mailbox whatever `EMAIL_SOURCE` says
 
 ## Why — VCST-7087
 
@@ -33,7 +34,7 @@ Observed on vcptcore_qa1: kb `KB-1414B5EB`.
 | `EMAIL_SOURCE` (`.env.<env>`, default in `.env.defaults`) | Reads | Use on |
 |---|---|---|
 | `journal` | the journal body | stands below Notifications 3.1022.0 / 3.1018.3. On a redacted row the helper **throws `EmailContentRedacted`** (CLI exit 3) instead of waiting out its timeout |
-| `mailbox` | a test mailbox's API: `MAILBOX_KIND` names the adapter (`MAILBOX_KINDS` in `email-inbox.mjs`; today `mailpit`), `MAILBOX_URL` its API, Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets), `MAILBOX_QUERY` extra search terms in the sink's own syntax (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
+| `mailbox` | a test mailbox: `MAILBOX_KIND` names the adapter (`MAILBOX_KINDS` in `email-inbox.mjs`: `mailpit`, its REST API; `imap`, any IMAP inbox over TLS — `MAILBOX_URL=imaps://host[:993][/folder]`, e.g. the Ethereal inbox of vcptcore), `MAILBOX_URL` its address, Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets), `MAILBOX_QUERY` extra search terms in the sink's own syntax (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
 
 With an admin token and a `--type`, the mailbox backend first asks the journal's **metadata** which
 notification it is (recipient + type + after → subject, createdDate, status, sendDate). It waits until that row

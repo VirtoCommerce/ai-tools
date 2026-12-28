@@ -40,7 +40,7 @@ Claude Code doesn't document a reliable way for a plugin's commands/skills to re
 
 Depends on nothing and ships no MCP servers — a declaration belongs to whoever needs the server, never to this package. [`vc-secrets/README.md`](vc-secrets/README.md) is normative; change it in the same commit as the behaviour it describes.
 
-- **Its own guard refuses your edits.** With the plugin enabled, its `PreToolUse` hook (`hooks/guard-declarations.mjs`) denies agent writes to the package's code, hooks, manifests and skill files, to any declaration, the trust file and the shim. Only `*.test.mjs`, `test-fixtures.mjs`, `test-support.mjs` and `README.md` stay writable (README §Why an edit to a declaration gets blocked). A refused edit goes to the operator as a diff to apply in their editor — never around the guard through a shell command.
+- **Its guard closes the copy that runs, not this checkout.** With the plugin enabled, its `PreToolUse` hook (`hooks/guard-declarations.mjs`) denies agent writes, by an edit tool or a shell command, to the installed copy (plugin cache, marketplace clone, Cursor's local install) whole, and everywhere to a declaration, the trust file and the installed shim (README §Why an edit to a declaration gets blocked). Edit the package here; the PR review is what stands between an edit to this token-handling code and every machine that updates. A refused write goes to the operator — never around the guard through a script.
 - **The whole package has committed tests** (root [`../CLAUDE.md`](../CLAUDE.md) §Essential Rules). `npm test` does not reach them: `unit-tests.yml` runs `node --test "plugins/vc-secrets/**/*.test.mjs"` as its own step, refuses an empty match, and requires `vc-secrets.test.mjs` (it holds the CI sentinel) — don't rename or fold that file.
 
 ## `vc-frontend` — fork and module-plugin skills
@@ -53,7 +53,8 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 
 ## `vc-loadtest` — load testing (in development: built stage by stage, listed as a preview)
 
-Depends on vc-init ≥ 0.14.0 (`write-secrets-decl --loadtest`: its tasks, pins and the browser lane `playwright-chrome.loadtest`) and vc-secrets ≥ 0.4.0 (`has`, for the stored-secret question); [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
+Depends on vc-init ≥ 0.15.0 (`write-secrets-decl --loadtest`: its tasks, pins and the browser lane `playwright-chrome.loadtest`; the bridge's `loadtest-dispatch --debug`) and vc-secrets ≥ 0.4.0 (`has`, for the stored-secret question); [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
 
 - **It never writes `project-profile.json` itself.** The short profile comes from vc-init's `profile-minimal.mjs`, its block from `profile-set.mjs --merge loadtest=…`; a new field in the block needs nothing in vc-init (an open map), a new field anywhere else does.
 - **No committed unit tests** (NO CODE ⇒ NO UNIT TEST); temporary ones while building a script. The offline reference cases (`vc-loadtest/scripts/reference-check.mjs` over `vc-loadtest/fixtures/reference/`) are the owner's exception, as in the MVP.
+- **What a sprint branch may change in the harness is [`vc-loadtest/knowledge/harness-rules.md`](vc-loadtest/knowledge/harness-rules.md)** (D-063), coded once in `vc-loadtest/scripts/lib/branch-rules.mjs` and called by both `fix` and the bridge tool `loadtest-dispatch`: change a rule in all three together, never one.

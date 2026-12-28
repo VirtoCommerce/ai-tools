@@ -8,7 +8,8 @@
 //
 // Introspection comes from the storefront's /graphql (model.json environment.storefrontUrl — the endpoint the
 // script itself calls), anonymously: no token is needed or sent. If the stand closes introspection (HTTP error,
-// GraphQL errors, no __schema), the step is SKIPPED with a note and the rest of the check goes on (spec §4.1).
+// GraphQL errors, no __schema) or answers only part of it (a schema with no query root, one buildClientSchema
+// refuses), the step is SKIPPED with a note and the rest of the check goes on (spec §4.1).
 import { buildClientSchema, getIntrospectionQuery, NoDeprecatedCustomRule, parse, validate } from "graphql";
 
 /**
@@ -32,9 +33,24 @@ export async function fetchIntrospection(storefrontUrl, { fetchImpl = globalThis
       const msg = body && body.errors && body.errors[0] ? body.errors[0].message : "no __schema in the answer";
       return { skipped: true, note: `introspection is closed on ${url} (${msg}) — schema check skipped` };
     }
+    // A partial answer — a schema without its query root (seen live on platform 3.1119: "unknown type: Query") — is
+    // as good as closed: there is no schema to validate against.
+    const partial = schemaProblem(body.data);
+    if (partial) return { skipped: true, note: `introspection on ${url} is partial (${partial}) — schema check skipped` };
     return { skipped: false, url, introspection: body.data };
   } catch (e) {
     return { skipped: true, note: `introspection on ${url} failed (${e.message}) — schema check skipped` };
+  }
+}
+
+/** Why an introspection result cannot be built into a schema (a partial or broken answer), or null. Never throws. */
+export function schemaProblem(data) {
+  if (!data?.__schema?.queryType?.name) return "no query type";
+  try {
+    buildClientSchema(data);
+    return null;
+  } catch (e) {
+    return String(e?.message || e).split("\n")[0].slice(0, 200);
   }
 }
 
@@ -53,7 +69,10 @@ export function validateDocuments(introspectionOrSkip, docs) {
   if (!introspectionOrSkip || introspectionOrSkip.skipped) {
     return { skipped: true, note: (introspectionOrSkip && introspectionOrSkip.note) || "no introspection — schema check skipped", documents: [] };
   }
-  const schema = toSchema(introspectionOrSkip.introspection || introspectionOrSkip);
+  const raw = introspectionOrSkip.introspection || introspectionOrSkip;
+  const problem = schemaProblem(raw && raw.data ? raw.data : raw);
+  if (problem) return { skipped: true, note: `the introspection result cannot be built into a schema (${problem}) — schema check skipped`, documents: [] };
+  const schema = toSchema(raw);
   const documents = [];
   for (const [op, text] of Object.entries(docs).sort(([a], [b]) => a.localeCompare(b))) {
     let ast;

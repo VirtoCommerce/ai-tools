@@ -1,0 +1,935 @@
+{
+ "suites": {
+  "120": 35,
+  "009": 31,
+  "014": 71,
+  "014b": 50,
+  "072": 44
+ },
+ "cases": {
+  "009|B2C-VAR-001": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-009": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-009": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-010": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-012": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-013": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-014": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-015": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-016": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-017": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-018": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-CONFIG-019": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "009|B2C-VAR-012": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-010": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-011": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-013": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-023": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-024": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-025": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-039": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-040": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-041": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-042": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-045": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-047": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-048": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|CHK-049": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-004": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-005": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-006": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-007": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-009": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-010": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-013": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-014": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-015": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-016": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-017": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-018": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-019": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-020": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-021": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-023": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-024": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-025": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-026": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-027": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-028": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-029": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-030": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-031": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-032": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-034": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-035": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-036": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-084": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-085": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-086": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-087": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-088": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-089": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-090": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-091": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-092": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-093": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-094": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-095": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-096": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-097": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-098": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-099": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-100": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-104": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-105": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014|ORD-106": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-037": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-038": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-039": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-040": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-041": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-042": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-043": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-044": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-045": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-046": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-047": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-048": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-049": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-050": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-051": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-052": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-053": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-054": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-055": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-056": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-057": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-058": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-059": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-060": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-061": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-062": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-063": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-064": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-065": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-066": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-067": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-068": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-069": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-070": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-071": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-072": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-073": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-074": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-075": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-076": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-077": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-078": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-079": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-080": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-081": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-082": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-083": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-101": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-102": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "014b|ORD-103": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-012": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-013": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-014": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-PDP-016": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-007": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-008": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-009": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-010": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-012": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-013": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-014": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-015": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-016": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-017": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-018": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-VAR-019": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-XAPI-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-XAPI-004": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-XAPI-005": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-XAPI-007": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-001": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-002": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-003": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-004": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-005": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "072|CFG-ADM-006": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-003": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-004": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-005": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-006": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-007": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-009": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-010": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-011": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-013": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-014": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-015": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-016": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-017": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-018": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-019": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-020": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-021": {
+   "status": "FAIL",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-023": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-024": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-025": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-026": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-027": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-028": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-029": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-030": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-031": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-032": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-033": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-034": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  },
+  "120|ORD-DASH-035": {
+   "status": "PASS",
+   "run": "REG-2026-12-24-0543-WS"
+  }
+ }
+}

@@ -48,9 +48,10 @@ const ENV = /^[a-z0-9_]+$/;
 export const isTokenShaped = (name) => /TOKEN|API|KEY|SECRET/.test(String(name));
 /**
  * A person's own account on a tool — the tracker, the code host (`JIRA_EMAIL`, `JIRA_PASSWORD`, `GITHUB_*`, `ADO_*`).
+ * Also a test mailbox's login (`MAILBOX_USER`, `MAILBOX_PASSWORD`): the inbox a stand's SMTP sends to, not a stand account.
  * Not a test account: it stays with the person (.env.local, or vc-secrets), never in a store the team passes around.
  */
-export const isPersonalServiceName = (name) => /^(JIRA|ATLASSIAN|CONFLUENCE|GITHUB|GITLAB|BITBUCKET|GIT|ADO|AZDO|AZURE_DEVOPS)(_|$)/.test(String(name));
+export const isPersonalServiceName = (name) => /^(JIRA|ATLASSIAN|CONFLUENCE|GITHUB|GITLAB|BITBUCKET|GIT|ADO|AZDO|AZURE_DEVOPS|MAILBOX)(_|$)/.test(String(name));
 /** A name the store may hold. */
 export const isStoreName = (name) => NAME.test(String(name)) && !isTokenShaped(name) && !isPersonalServiceName(name);
 /** An account key that is a variable stem (`USER`), not a login. */

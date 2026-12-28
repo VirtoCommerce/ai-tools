@@ -11,13 +11,51 @@ Storefront accessible. @td(CFG_BIKE.name) PDP loaded. Related products data avai
 Storefront accessible. User authenticated. @td(CFG_BIKE.name) PDP loaded. Cart empty. dataLayer accessible. NOTE: gtag() format — events at e[1] not e.event.","url={{FRONT_URL}}@td(CFG_BIKE.url), user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Navigate to @td(CFG_BIKE.name) PDP; [WAIT] Configure widget visible; [ACT] Select an option in Section with products (note the displayed configured total price); [ACT] Click Add to cart button; [WAIT] Success notification; [KEY] Execute in browser console: JSON.stringify(window.dataLayer.filter(e => e[1] === 'add_to_cart'), null, 2); [VAR] Capture the last add_to_cart event; [ASSERT] Read value field (e[2].value); [ASSERT] Read items[0].price field (e[2].items[0].price); [ACT] Compare GA4 value against the displayed configured total on PDP; [ACT] Remove cart item; [ACT] Return to PDP; select a DIFFERENT option with a different surcharge; [ACT] Click Add to cart; [KEY] Execute same console query; [ASSERT] Compare GA4 value against the new displayed total; [ACT] As control: remove item; return to PDP; select None; click Add to cart; [KEY] Execute same query; [ASSERT] GA4 value should equal base price (no surcharge)","[DATA] add_to_cart e[2].value MUST equal the displayed configured total (base + option surcharge) — NOT the base price alone; [DATA] e[2].items[0].price MUST equal the configured total; [DATA] e[2].items[0].quantity = 1; [DATA] e[2].currency = USD; [MATH] Option A test: value = base + option_A_surcharge; [MATH] Option B test: value = base + option_B_surcharge; [MATH] None test (control): value = base price; [STATE] KNOWN BUG VCST-4856: currently value always equals base price regardless of option selected — this case will FAIL until VCST-4856 is fixed","[NETWORK] GA4 collection endpoint receives add_to_cart; [CONSOLE] No GA4 JS errors; [API] addItem mutation returns 200; [COMPARE] Cart-level view_cart event DOES report correct configured price (bug is PDP-only)","VCST-4856 CONFIRMED: add_to_cart value = base price only (e.g., $350 instead of $395 when Seat selected); add_to_cart event missing from dataLayer; value = 0; price field missing; event fires with wrong currency","Remove cart item after test","VCST-4856; GAP-S36-003; BL-CROSS-005","Manual"
 "CFG-3902-001","Create New Configuration Link Not Visible on Fresh PDP (No lineItemId)","Configurable Products > VCST-3902 > Link Visibility","Critical","BL-CAT-006","ECL-7.1; VCST-3902","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Storefront accessible. @td(CFG_BIKE.name) PDP loaded in fresh state (no lineItemId in URL). User may be guest or authenticated.","front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url)","[NAV] Navigate to {{FRONT_URL}}@td(CFG_BIKE.url) (no lineItemId query param); [WAIT] Configure widget and price block visible; [ASSERT] Verify Create new configuration link is NOT visible in the price block; [ASSERT] Verify Add to cart button is visible (outline variant); [ASSERT] Verify no CountInCart badge is displayed","[DOM] Create new configuration link (with cube-transparent icon) is NOT rendered in price block when no lineItemId in URL; [DOM] Add to cart button visible with outline variant; [STATE] No CountInCart badge shown; [STATE] This is the correct fresh-PDP state per VCST-3902 — link only appears after adding to cart","[CONSOLE] No JS errors on page load; [NETWORK] Product detail query returns 200","Create new configuration link visible on fresh PDP (should only appear after add); CountInCart badge shown without lineItemId; button showing Update cart on fresh load","none","VCST-3902","Manual"
+Storefront accessible. @td(CFG_BIKE.name) PDP loaded in fresh state (no lineItemId in URL). User may be guest or authenticated.","front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url)","[NAV] Navigate to {{FRONT_URL}}@td(CFG_BIKE.url) (no lineItemId query param)
+[WAIT] Numbered configurator sections and the price block visible
+[ASSERT] Verify the Create new configuration link is NOT visible in the price block
+[ASSERT] Verify the button reads Add to cart
+[ASSERT] Verify no CountInCart badge is displayed","[DOM] The Create new configuration link is NOT rendered in the price block when there is no lineItemId in the URL
+[DOM] The button reads Add to cart
+[STATE] No CountInCart badge shown
+[STATE] This is the correct fresh-PDP state per VCST-3902: the link only appears after adding to cart","[CONSOLE] No JS errors on page load; [NETWORK] Product detail query returns 200","Create new configuration link visible on fresh PDP (should only appear after add); CountInCart badge shown without lineItemId; button showing Update cart on fresh load","none","VCST-3902 | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX","Manual"
 "CFG-3902-002","Configuration Resets to Defaults After Clicking Create New Configuration","Configurable Products > VCST-3902 > Config Reset","Critical","BL-CAT-006; BL-PRICE-001","ECL-7.1; VCST-3902","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User authenticated. @td(CFG_BIKE.name) PDP loaded. A configured item (Seat selected) already added to cart — lineItemId in URL; button shows Update cart.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url), base_price=$350.00","[NAV] Sign in; navigate to @td(CFG_BIKE.name) PDP; [ACT] Select Seat option; click Add to cart; [WAIT] Button changes to Update cart; lineItemId in URL; [ASSERT] Verify Seat is selected and total=$365.00; [ACT] Click Create new configuration link in price block; [WAIT] Page updates — lineItemId removed from URL; [ASSERT] Verify all section selections reset to defaults (None selected); [ASSERT] Verify total price returns to base price $350.00; [ASSERT] Verify button text reverts to Add to cart (outline variant); [ASSERT] Verify CountInCart badge disappears","[STATE] After clicking Create new configuration: lineItemId removed from URL query; [STATE] All configuration sections reset to default values (None selected for radio sections); [MATH] Total price = base price $350.00 (no option surcharge); [DOM] Button text is Add to cart (outline variant — not Update cart solid); [STATE] CountInCart badge hidden; [STATE] fetchProductConfiguration called to reload fresh defaults","[CONSOLE] No JS errors during reset; [NETWORK] fetchProductConfiguration query fires after lineItemId cleared; [NETWORK] No cart mutations fired during reset (only client-side state change)","Config not resetting (Seat still selected after click); price still showing $365 instead of $350; button still showing Update cart; lineItemId still in URL; CountInCart badge persisting; JS error on reset","none","VCST-3902","Manual"
+User authenticated. @td(CFG_BIKE.name) PDP loaded. A configured item (Seat selected) already added to cart — lineItemId in URL; button shows Update cart.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url), base_price=@td(CFG_BIKE.price)","[NAV] Sign in; navigate to @td(CFG_BIKE.name) PDP
+[ACT] In the optional section choose any option tile other than None; click Add to cart
+[WAIT] Button changes to Update cart; lineItemId in URL
+[ASSERT] Verify the chosen tile is selected and read the Base price and Options rows of the price block
+[ACT] Click the Create new configuration link in the price block
+[WAIT] Page updates: lineItemId removed from URL
+[ASSERT] Verify the optional section is back on its None tile
+[ASSERT] Verify every REQUIRED root section holds its default or first option (not None)
+[ASSERT] Verify the price block: Total = Base price + Options, both read from the breakdown
+[ASSERT] Verify the button text reverts to Add to cart
+[ASSERT] Verify the CountInCart badge disappears","[STATE] After clicking Create new configuration: lineItemId is removed from the URL query
+[STATE] Optional sections are on None; each required root section holds its default option, or its first option when none is flagged default (not None)
+[MATH] Total = Base price + Options, read from the price block, and Base price = @td(CFG_BIKE.price) when the optional section is on None
+[DOM] Button text is Add to cart (not Update cart)
+[STATE] CountInCart badge hidden
+[STATE] fetchProductConfiguration called to reload fresh defaults","[CONSOLE] No JS errors during reset; [NETWORK] fetchProductConfiguration query fires after lineItemId cleared; [NETWORK] No cart mutations fired during reset (only client-side state change)","Config not resetting (Seat still selected after click); price still showing $365 instead of $350; button still showing Update cart; lineItemId still in URL; CountInCart badge persisting; JS error on reset","none","VCST-3902 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-3902-003","Post-Add-to-Cart State — Button Changes and lineItemId Written to URL","Configurable Products > VCST-3902 > Post-Add State","Critical","BL-CAT-006","ECL-7.1; VCST-3902","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User authenticated. @td(CFG_BIKE.name) PDP loaded in fresh state. Cart empty.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url)","[NAV] Sign in; navigate to @td(CFG_BIKE.name) PDP; [ASSERT] Button shows Add to cart (outline variant); [ASSERT] No lineItemId in URL; [ACT] Select Seat option; [ACT] Click Add to cart; [WAIT] Cart mutation completes; [ASSERT] Observe button text changes to Update cart (solid variant); [ASSERT] Observe lineItemId query param now present in URL; [ASSERT] Observe CountInCart badge appears showing qty 1; [ASSERT] Observe Create new configuration link now visible in price block; [ACT] Read lineItemId value from URL; [NAV] Navigate to cart; [ASSERT] Verify cart contains one @td(CFG_BIKE.name) line item; [ASSERT] Verify line item ID matches the lineItemId from URL","[STATE] Before add: button=Add to cart (outline); no lineItemId in URL; no CountInCart badge; no Create new config link; [STATE] After add: button=Update cart (solid); lineItemId in URL; CountInCart badge=1; Create new config link visible; [STATE] lineItemId in URL matches actual cart line item ID; [DOM] All state transitions happen without page reload","[CONSOLE] No JS errors during add-to-cart flow; [NETWORK] addItem mutation returns 200 with new line item; [NETWORK] router.replace called (URL updated without navigation); [API] Cart response includes item with matching ID","Button not changing to Update cart; lineItemId not written to URL; CountInCart badge not appearing; Create new config link not appearing; lineItemId mismatch with actual cart item","Remove cart item after test","VCST-3902","Manual"
+User authenticated. @td(CFG_BIKE.name) PDP loaded in fresh state. Cart empty.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url)","[NAV] Sign in; navigate to @td(CFG_BIKE.name) PDP
+[ASSERT] Button shows Add to cart
+[ASSERT] No lineItemId in URL
+[ACT] In the optional section choose any option tile other than None
+[ACT] Click Add to cart
+[WAIT] Cart mutation completes
+[ASSERT] Observe the button text changes to Update cart
+[ASSERT] Observe the lineItemId query param now present in URL
+[ASSERT] Observe the CountInCart badge appears showing qty 1
+[ASSERT] Observe the Create new configuration link now visible in the price block
+[ACT] Read the lineItemId value from the URL
+[NAV] Navigate to the cart
+[ASSERT] Verify the cart contains one @td(CFG_BIKE.name) line item
+[ASSERT] Verify the line item ID matches the lineItemId from the URL","[STATE] Before add: button=Add to cart; no lineItemId in URL; no CountInCart badge; no Create new config link
+[STATE] After add: button=Update cart; lineItemId in URL equals the cart line id; CountInCart badge=1; Create new config link visible
+[STATE] lineItemId in URL matches actual cart line item ID
+[DOM] All state transitions happen without page reload","[CONSOLE] No JS errors during add-to-cart flow; [NETWORK] addItem mutation returns 200 with new line item; [NETWORK] router.replace called (URL updated without navigation); [API] Cart response includes item with matching ID","Button not changing to Update cart; lineItemId not written to URL; CountInCart badge not appearing; Create new config link not appearing; lineItemId mismatch with actual cart item","Remove cart item after test","VCST-3902 | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX","Manual"
 "CFG-3902-004","Update Cart Button Fires changeCartConfiguredItem (Not addItem)","Configurable Products > VCST-3902 > Update Flow","Critical","BL-PRICE-001","ECL-7.1; VCST-3902","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User authenticated. Configured product in cart. PDP loaded with lineItemId in URL. Button shows Update cart.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] Sign in; add configured product (Seat) to cart; [ASSERT] Button shows Update cart; lineItemId in URL; [ACT] Change selection from Seat to Engine option; [WAIT] Price updates to $575.00; [ACT] Click Update cart button; [WAIT] Mutation completes; [ASSERT] Observe success — button remains as Update cart; [ASSERT] lineItemId unchanged in URL; [NAV] Navigate to cart; [ASSERT] Line item shows Engine configuration (not Seat); [ASSERT] Price=$575.00; [ASSERT] Only one line item for this product (no duplicate)","[STATE] Update cart fires changeCartConfiguredItem mutation (not addItem); [STATE] lineItemId preserved in URL after update; [DOM] Button stays as Update cart after successful update; [MATH] Cart price updated to $575.00 reflecting Engine option; [STATE] No duplicate line item — existing item updated in-place; [STATE] Configuration marked as saved (dirty tracking reset via markConfigurationAsSaved)","[NETWORK] changeCartConfiguredItem mutation fires (verify in network tab — not addItem); [API] changeCartConfiguredItem returns 200 with updated configurationItems[]; [CONSOLE] No JS errors","addItem firing instead of changeCartConfiguredItem (creating duplicate); lineItemId changing after update; button reverting to Add to cart; old configuration (Seat) still shown in cart; duplicate line item created","Remove cart item after test","VCST-3902","Manual"
@@ -28,55 +66,55 @@ User authenticated. Configured product in cart. PDP loaded with lineItemId in UR
 [PRE:RESET_CART]
 Storefront accessible. @td(CFG_BIKE.name) PDP loaded.","front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url)","[NAV] Navigate to @td(CFG_BIKE.name) PDP; [WAIT] Configure widget visible; [ASSERT] Verify NO QuantityControl stepper element exists on PDP for the configurable product (no +/- buttons; no quantity input field); [ASSERT] Verify only a single Add to cart button is present; [ACT] Select Seat option; click Add to cart; [NAV] Navigate to cart; [ASSERT] Verify cart DOES show quantity stepper (QuantityControl) for the configured line item; [ACT] Increase qty to 2 using cart stepper; [ASSERT] qty=2; line total recalculates; [ACT] Decrease qty to 1; [ASSERT] qty=1; line total recalculates","[DOM] PDP for configurable product does NOT render QuantityControl (no stepper; no +/- buttons); [DOM] Only dedicated VcButton (Add to cart / Update cart) present on PDP; [DOM] Cart page DOES render QuantityControl for configured line items; [MATH] Cart stepper correctly updates quantity and recalculates line total; [STATE] This separation is by design per VCST-3902 — quantity for configurable products managed in cart only","[CONSOLE] No JS errors; [NETWORK] No unexpected mutations","QuantityControl stepper visible on PDP for configurable product; cart stepper missing for configured line item; quantity changes not recalculating in cart","Remove cart item after test","VCST-3902","Manual"
 "CFG-PDP-020-COND","Dependent Section Hidden on Initial Page Load When Parent Has Aluminum Preselected (First Option)","Configurable Products > Conditional Sections > Visibility","Critical","BL-CAT-006","ECL-7.1","Storefront accessible at {{FRONT_URL}}. Seed product CFG-022 deployed and indexed. Section A (Frame Type, required) has Aluminum ($0 surcharge) preselected by default — Aluminum is first in options[] array order. Section B (Wheel Set) has dependsOnSectionId=A. Section C (Tire Type) has dependsOnSectionId=B (transitive). Section D (Frame Color) has dependsOnSectionId=A (sibling of B). NOTE: preselected option is first in section.options[] order; current seed has Aluminum first. If seed script changes option order, update preselected assertions.","url={{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name), sectionA_name=Frame Type, sectionB_name=Wheel Set, sectionC_name=Tire Type, sectionD_name=Frame Color","[NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name)
-[WAIT] Wait for Configure the parameters widget to load (VcWidget visible)
-[ASSERT] Observe Frame Type accordion visible with Aluminum preselected; price = $300.00 (base $300 + Aluminum $0)
-[ASSERT] Verify Wheel Set accordion is visible (Frame Type has value — Aluminum)
-[ASSERT] Verify Frame Color accordion is visible (also depends on Frame Type; Frame Type has value)
-[ASSERT] Verify Tire Type accordion is NOT in DOM (depends on Wheel Set; Wheel Set has no value — None)","[DOM] Frame Type accordion is visible and shows Aluminum as selected option; price = $300.00
-[STATE] Wheel Set accordion IS visible (parent Frame Type has a value — Aluminum preselected)
-[STATE] Frame Color accordion IS visible (sibling of Wheel Set; also depends on Frame Type which has value)
-[STATE] Tire Type accordion is NOT rendered in DOM (v-if=false — Wheel Set has no value)
+[WAIT] Wait for numbered configurator sections to load
+[ASSERT] Observe Frame Type section visible with Aluminum preselected; price = $300.00 (base $300 + Aluminum $0)
+[ASSERT] Verify Wheel Set section is visible (Frame Type has value — Aluminum)
+[ASSERT] Verify Frame Color section is visible (also depends on Frame Type; Frame Type has value)
+[ASSERT] Verify Tire Type section is NOT in DOM (depends on Wheel Set; Wheel Set has no value — None)","[DOM] Frame Type section is visible and shows Aluminum as selected option; price = $300.00
+[STATE] Wheel Set section IS visible (parent Frame Type has a value — Aluminum preselected)
+[STATE] Frame Color section IS visible (sibling of Wheel Set; also depends on Frame Type which has value)
+[STATE] Tire Type section is NOT rendered in DOM (v-if=false — Wheel Set has no value)
 [STATE] Page renders without JS errors and widget is complete","[CONSOLE] No JavaScript errors on page load; hiddenSectionIds computed correctly (only Tire Type hidden)
-[NETWORK] GraphQL productConfiguration query returns dependsOnSectionId for sections B, C, D","Tire Type visible on initial load despite Wheel Set having no value; Wheel Set or Frame Color hidden despite Frame Type having Aluminum preselected; widget fails to render any sections; JS error in hiddenSectionIds computed property","none","VCST-4713","Manual"
+[NETWORK] GraphQL productConfiguration query returns dependsOnSectionId for sections B, C, D","Tire Type visible on initial load despite Wheel Set having no value; Wheel Set or Frame Color hidden despite Frame Type having Aluminum preselected; widget fails to render any sections; JS error in hiddenSectionIds computed property","none","VCST-4713 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-PDP-021-COND","Dependent Section (Tire Type) Appears When Its Parent (Wheel Set) Gets a Value","Configurable Products > Conditional Sections > Visibility","Critical","BL-CAT-006","ECL-7.1","Storefront accessible. Seed product CFG-022 PDP loaded. Frame Type=Aluminum preselected (first option in array, $0 surcharge); Wheel Set visible but unselected (None); Tire Type NOT in DOM (depends on Wheel Set which has no value).","url={{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name), sectionA_name=Frame Type, sectionB_name=Wheel Set, sectionC_name=Tire Type","[NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name)
-[WAIT] Wait for Configure widget to load; confirm Frame Type=Aluminum, price=$300.00
+[WAIT] Wait for configurator sections to load; confirm Frame Type=Aluminum, price=$300.00
 [ASSERT] Confirm Tire Type section is NOT in DOM (Wheel Set has no value)
-[ACT] In Wheel Set accordion, select Standard ($25.00)
+[ACT] In Wheel Set section, select Standard ($25.00)
 [WAIT] Wait for UI reactivity (no page reload expected)
-[ASSERT] Observe whether Tire Type section appears in DOM","[DOM] After selecting Standard in Wheel Set: Tire Type accordion appears in the Configure widget
+[ASSERT] Observe whether Tire Type section appears in DOM","[DOM] After selecting Standard in Wheel Set: Tire Type section appears in the configurator sections
 [STATE] isSectionVisible(sectionC.id) evaluates to true — Wheel Set now has a value
-[STATE] Tire Type accordion renders with its own radio options (None, Slick, Knobby)
-[STATE] Wheel Set accordion still shows Standard selected
+[STATE] Tire Type section renders with its own option tiles (None, Slick, Knobby)
+[STATE] Wheel Set section still shows Standard selected
 [STATE] Price updates to $325.00 (base $300 + Aluminum $0 + Standard $25)
 [STATE] No page reload occurred","[CONSOLE] No JS errors on Tire Type section appearing; isSectionVisible reactive update triggered
-[NETWORK] No additional GraphQL calls needed — visibility change is computed client-side","Tire Type does not appear after Wheel Set selection; page reloads on radio click; Wheel Set selection lost after Tire Type appears; Tire Type appears before any Wheel Set selection; wrong section appears; price not updating","none","VCST-4713","Manual"
+[NETWORK] No additional GraphQL calls needed — visibility change is computed client-side","Tire Type does not appear after Wheel Set selection; page reloads on tile click; Wheel Set selection lost after Tire Type appears; Tire Type appears before any Wheel Set selection; wrong section appears; price not updating","none","VCST-4713 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-PDP-022-COND","Tire Type Disappears When Wheel Set Deselected Back to None","Configurable Products > Conditional Sections > Visibility","Critical","BL-CAT-006","ECL-7.1","Storefront accessible. Seed product CFG-022 PDP loaded. Frame Type=Aluminum preselected (first option, $0 surcharge); Wheel Set=Standard selected; Tire Type visible (Wheel Set has value).","url={{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name), sectionB_name=Wheel Set, sectionC_name=Tire Type","[NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name)
-[WAIT] Configure widget loads; Frame Type=Aluminum, price=$300.00
-[ACT] In Wheel Set accordion, select Standard ($25.00)
+[WAIT] configurator sections loads; Frame Type=Aluminum, price=$300.00
+[ACT] In Wheel Set section, select Standard ($25.00)
 [WAIT] Tire Type section appears in DOM, price=$325.00
 [ASSERT] Confirm Tire Type is now visible
-[ACT] In Wheel Set accordion, click None radio option
+[ACT] In Wheel Set section, click None tile
 [WAIT] Wait for UI reactivity
-[ASSERT] Observe the Tire Type section","[STATE] After clicking None in Wheel Set: Tire Type accordion is removed from DOM (v-if=false)
+[ASSERT] Observe the Tire Type section","[STATE] After clicking None in Wheel Set: Tire Type section is removed from DOM (v-if=false)
 [STATE] isSectionVisible(sectionC.id) recomputed to false — Wheel Set now has no value
 [STATE] No page reload
 [STATE] Wheel Set now shows None selected; price returns to $300.00 (Aluminum $0 only)","[CONSOLE] No JS errors on section hide; clearHiddenSectionValues() invoked
-[NETWORK] No unexpected API calls","Tire Type remains visible after deselecting Wheel Set; Tire Type hides but immediately reappears; page reload on None selection; price not returning to $300.00; JS error in hideSection reactive path","none","VCST-4713","Manual"
+[NETWORK] No unexpected API calls","Tire Type remains visible after deselecting Wheel Set; Tire Type hides but immediately reappears; page reload on None selection; price not returning to $300.00; JS error in hideSection reactive path","none","VCST-4713 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-PDP-023-COND","Hidden Section's Previously Selected Value Is Cleared When Parent Deselected","Configurable Products > Conditional Sections > State","High","BL-CAT-006","ECL-7.1","Storefront accessible. Seed product CFG-022 PDP loaded. Frame Type=Aluminum preselected (first option, $0 surcharge).","url={{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name), sectionB_name=Wheel Set, sectionC_name=Tire Type","[NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name)
-[WAIT] Configure widget loads; Frame Type=Aluminum; Wheel Set visible; Tire Type NOT in DOM
+[WAIT] configurator sections loads; Frame Type=Aluminum; Wheel Set visible; Tire Type NOT in DOM
 [ACT] In Wheel Set, select Standard ($25.00) to make Tire Type visible
 [WAIT] Tire Type section appears
 [ACT] In Tire Type, select Slick ($20.00)
-[ASSERT] Confirm Tire Type shows Slick selected (accordion subtitle updated)
-[ACT] In Wheel Set, click None radio button
+[ASSERT] Confirm Tire Type shows Slick selected (tile selected)
+[ACT] In Wheel Set, click None tile
 [WAIT] Tire Type section hides; price returns to $300.00
 [ACT] Re-select Standard in Wheel Set
 [WAIT] Tire Type section reappears
-[ASSERT] Observe the selected state of the Tire Type accordion","[STATE] When Tire Type reappears after Wheel Set re-selection: it shows None selected (previously selected Slick cleared by clearHiddenSectionValues())
-[STATE] Tire Type accordion subtitle does NOT still show Slick
+[ASSERT] Observe the selected state of the Tire Type section","[STATE] When Tire Type reappears after Wheel Set re-selection: it shows None selected (previously selected Slick cleared by clearHiddenSectionValues())
+[STATE] Tire Type does NOT still show Slick selected
 [STATE] No stale selection carried over from previous visibility cycle
 [STATE] User must re-select an option in Tire Type after each Wheel Set deselection","[CONSOLE] No JS errors; clearHiddenSectionValues() called on section hide
-[NETWORK] No unexpected cart mutation calls during visibility toggle","Tire Type retains Slick after hide/show cycle; accordion subtitle shows Slick on re-appear; stale Slick value submitted to cart on add-to-cart","none","VCST-4713","Manual"
+[NETWORK] No unexpected cart mutation calls during visibility toggle","Tire Type retains Slick after hide/show cycle; Slick tile selected on re-appear; stale Slick value submitted to cart on add-to-cart","none","VCST-4713 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-PDP-024-COND","Price Recalculates Correctly When Tire Type Hidden — Hidden Option Price Excluded","Configurable Products > Conditional Sections > Pricing","Critical","BL-CAT-006; BL-PRICE-001","ECL-7.1; ECL-14.1","Storefront accessible. Seed product CFG-022 PDP. Frame Type=Aluminum preselected ($0 surcharge; initial price $300). Wheel Set options: Standard $25. Tire Type options: Slick $20. NOTE: preselected option is first in section.options[] order; seed has Aluminum first.","url={{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name), sectionB_name=Wheel Set, sectionC_name=Tire Type, initial_price=$300.00, wheelset_price=$25.00, tire_price=$20.00, full_price=$345.00","[NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_CONDITIONAL.name)
 [WAIT] Configure widget loads; Frame Type=Aluminum, price=$300.00
 [ACT] In Wheel Set, select Standard ($25.00)
@@ -587,24 +625,24 @@ max_files: 5","[NAV] Navigate to configurable product PDP with File section
 [NETWORK] No unexpected requests after file delete","Upload button stays disabled after deleting a file; disabled state not reactively removed; CSS class remains after count drops; JS error on file delete","none","VCST-4825","Reviewed"
 "CFG-PDP-040","Default Option Pre-Selected on PDP Load — Product-Type Section (VCST-4715)","Configurable Products > Default Option > PDP Load","Critical","BL-CAT-006","ECL-7.1","Storefront accessible at {{FRONT_URL}}. Seeded product CFG-030 (@td(CFG_WITH_DEFAULT.name)) is deployed, indexed, and linked to B2B virtual catalog. Product has a Product-type section with exactly one option marked isDefault=true (Carbon, $200 surcharge; base price $100). Registered customer account authenticated.","front_url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, pdp_url={{FRONT_URL}}@td(CFG_WITH_DEFAULT.url), default_option_name=@td(CFG_WITH_DEFAULT.default_option_name), default_option_price=@td(CFG_WITH_DEFAULT.default_option_price), price=@td(CFG_WITH_DEFAULT.price)","[NAV] Sign in at {{FRONT_URL}} with {{USER_EMAIL}} / {{USER_PASSWORD}}
 [NAV] Navigate to {{FRONT_URL}}@td(CFG_WITH_DEFAULT.url)
-[WAIT] Configure the parameters widget visible; price displayed
+[WAIT] numbered configurator sections visible; price displayed
 [ASSERT] Locate the Product-type section that has a default option configured
-[ASSERT] Verify the default option (@td(CFG_WITH_DEFAULT.default_option_name)) is visually selected (radio button active / accordion chip filled) WITHOUT the user clicking anything
+[ASSERT] Verify the default option (@td(CFG_WITH_DEFAULT.default_option_name)) is visually selected (option tile selected) WITHOUT the user clicking anything
 [ASSERT] Verify price displayed = @td(CFG_WITH_DEFAULT.price) + @td(CFG_WITH_DEFAULT.default_option_price)
 [ASSERT] Verify no other option in this section is simultaneously pre-selected
 [ACT] Hard-refresh the page (F5)
 [WAIT] Page fully reloads
 [ASSERT] Verify default option is still pre-selected after refresh","[STATE] Default option is selected on initial page load without user interaction
-[DOM] Default option radio or chip shows selected / active state
+[DOM] Default option tile shows selected state
 [MATH] Displayed price = base_price + default_option_price (default surcharge included from load)
 [STATE] Pre-selection sourced from productConfiguration.options[].isDefault=true
 [STATE] After page refresh: same default option pre-selected
 [STATE] No other option in the same section is pre-selected","[API] productConfiguration GraphQL query returns options[].isDefault=true on the expected option; options[].isDefault=false on all others in same section
 [CONSOLE] No JavaScript errors on page load or refresh
-[NETWORK] No 4xx/5xx on product configuration query","Default option NOT pre-selected on load; wrong option pre-selected; base price displayed instead of base+default surcharge; isDefault field absent in GQL response; multiple options showing as selected; pre-selection lost after refresh","none","VCST-4715; Synced: PR #880 vc-module-catalog + PR #115 vc-module-x-cart (2026-05-27)","Draft"
+[NETWORK] No 4xx/5xx on product configuration query","Default option NOT pre-selected on load; wrong option pre-selected; base price displayed instead of base+default surcharge; isDefault field absent in GQL response; multiple options showing as selected; pre-selection lost after refresh","none",VCST-4715; Synced: PR #880 vc-module-catalog + PR #115 vc-module-x-cart (2026-05-27) | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1431 (2026-12-18),Automated
 "CFG-PDP-041","Default Option NOT Pre-Selected When Product Has No Default Configured — Backward Compatibility (VCST-4715)","Configurable Products > Default Option > Backward Compat","Critical","BL-CAT-006","ECL-7.1","Storefront accessible at {{FRONT_URL}}. Product with NO isDefault option configured (@td(CFG_BIKE.name)) exists. This is the backward-compatibility guard — isDefault defaults to false and must not accidentally pre-select options. Registered customer account authenticated.","front_url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, pdp_url={{FRONT_URL}}@td(CFG_BIKE.url)","[NAV] Sign in at {{FRONT_URL}} with {{USER_EMAIL}} / {{USER_PASSWORD}}
 [NAV] Navigate to {{FRONT_URL}}@td(CFG_BIKE.url)
-[WAIT] Configure the parameters widget visible
+[WAIT] numbered configurator sections visible
 [ASSERT] Verify None is selected by default across all Product-type sections (no option pre-selected)
 [ASSERT] Verify price displayed = base price only (no surcharge added from phantom default)
 [ACT] Hard-refresh the page
@@ -613,16 +651,16 @@ max_files: 5","[NAV] Navigate to configurable product PDP with File section
 [MATH] Displayed price = base price only; no default surcharge phantom-added
 [STATE] All options[].isDefault=false in productConfiguration response","[API] productConfiguration query returns all options[].isDefault=false for @td(CFG_BIKE.name); no option has isDefault=true
 [CONSOLE] No JavaScript errors
-[NETWORK] No 4xx/5xx","Any option pre-selected on a product with no isDefault configured; base price altered by phantom default surcharge, isDefault=true returned for unconfigured option","none","VCST-4715; Synced: PR #880 vc-module-catalog (2026-05-27)","Draft"
+[NETWORK] No 4xx/5xx","Any option pre-selected on a product with no isDefault configured; base price altered by phantom default surcharge, isDefault=true returned for unconfigured option","none",VCST-4715; Synced: PR #880 vc-module-catalog (2026-05-27) | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1431 (2026-12-18),Automated
 "CFG-PDP-042","User Override of Pre-Selected Default Option — Selecting Different Option (VCST-4715)","Configurable Products > Default Option > User Override","High","BL-CAT-006; BL-PRICE-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Storefront accessible. Seed product @td(CFG_WITH_DEFAULT.name) with default option pre-selected. Cart empty. User authenticated.","front_url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}, pdp_url={{FRONT_URL}}@td(CFG_WITH_DEFAULT.url), default_option_name=@td(CFG_WITH_DEFAULT.default_option_name)","[NAV] Sign in; navigate to @td(CFG_WITH_DEFAULT.name) PDP
-[WAIT] Configure widget visible; default option pre-selected; price reflects default surcharge
+[WAIT] configurator sections visible; default option pre-selected; price reflects default surcharge
 [ASSERT] Confirm default option (@td(CFG_WITH_DEFAULT.default_option_name)) is pre-selected
 [ACT] Click a DIFFERENT option in the same section (non-default)
 [WAIT] Selection changes; price updates
-[ASSERT] Verify non-default option is now selected (radio active)
-[ASSERT] Verify default option is now de-selected (radio inactive)
+[ASSERT] Verify non-default option is now selected (tile active)
+[ASSERT] Verify default option is now de-selected (tile inactive)
 [ASSERT] Verify price = base + non-default option surcharge (NOT base + default surcharge)
 [ACT] Click Add to Cart
 [WAIT] Success notification
@@ -633,11 +671,11 @@ Storefront accessible. Seed product @td(CFG_WITH_DEFAULT.name) with default opti
 [DOM] Cart line item configuration shows non-default option name
 [STATE] Default is a UI convenience — user can always change it","[API] addItem configurationItems[] references the NON-DEFAULT option id
 [CONSOLE] No JS errors during selection change
-[NETWORK] No 4xx/5xx","Default option stays highlighted after user picks different option; cart price uses default surcharge; addItem sends default option id despite user choosing differently; JS error on deselect","Remove cart item after test","VCST-4715; Synced: PR #880 vc-module-catalog + PR #115 vc-module-x-cart (2026-05-27)","Draft"
+[NETWORK] No 4xx/5xx","Default option stays highlighted after user picks different option; cart price uses default surcharge; addItem sends default option id despite user choosing differently; JS error on deselect","Remove cart item after test",VCST-4715; Synced: PR #880 vc-module-catalog + PR #115 vc-module-x-cart (2026-05-27) | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1431 (2026-12-18),Automated
 "CFG-PDP-043","Default Option in Dependent (Conditional) Section Pre-Selected When Section Becomes Visible (VCST-4715)","Configurable Products > Default Option > Conditional Section Default","High","BL-CAT-006","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Storefront accessible. Seeded conditional product CFG-031 (@td(CFG_WITH_DEFAULT_COND.name)): parent Product section Base Choice (required, default=Standard $0) reveals dependent section Add-on (dependsOnSectionId=parent) whose option Warranty ($25) has isDefault=true. Because the parent carries a default, the dependent section is visible on PDP load. User authenticated. Base price $150.","url=@td(CFG_WITH_DEFAULT_COND.url), user={{USER_EMAIL}}, password={{USER_PASSWORD}}, dependent_section_id=@td(CFG_WITH_DEFAULT_COND.dependent_section_id), dependent_option_id=@td(CFG_WITH_DEFAULT_COND.dependent_default_option_id)","[NAV] Sign in; navigate to @td(CFG_WITH_DEFAULT_COND.url)
-[WAIT] Configure widget visible; parent section Base Choice shows its default (Standard) preselected
+[WAIT] configurator sections visible; parent section Base Choice shows its default (Standard) preselected
 [ASSERT] Because the parent carries a value, the dependent section Add-on IS visible on load
 [ASSERT] Verify the default option (Warranty) in the dependent section is pre-selected WITHOUT clicking it
 [ASSERT] Total reflects base + parent default + dependent default surcharge (base $150 + Standard $0 + Warranty $25 = $175 with seeded values)
@@ -645,7 +683,35 @@ Storefront accessible. Seeded conditional product CFG-031 (@td(CFG_WITH_DEFAULT_
 [ACT] Click Add to Cart
 [WAIT] Cart mutation completes","[STATE] Dependent section visible on load (parent carries a default); its default option auto-selected without user interaction
 [MATH] Total = base + parent default surcharge + dependent default surcharge (assert structurally if catalog prices drift)
-[DOM] Dependent default option shows selected/active state in its accordion
+[DOM] Dependent default option shows selected/active state in its section
 [STATE] Dependent default preselection holds when the parent value changes","[API] addItem configurationItems[] includes entry for the dependent section with default option id
 [CONSOLE] No JS errors during section reveal or auto-selection
-[NETWORK] No 4xx/5xx","Dependent section appears with no option pre-selected despite default configured; price does not include dependent section default surcharge; addItem omits dependent section default from configurationItems","Remove cart item after test","VCST-4715; Synced: PR #880 vc-module-catalog (2026-05-27)","Draft"
+[NETWORK] No 4xx/5xx","Dependent section appears with no option pre-selected despite default configured; price does not include dependent section default surcharge; addItem omits dependent section default from configurationItems","Remove cart item after test",VCST-4715; Synced: PR #880 vc-module-catalog (2026-05-27) | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1431 (2026-12-18),Automated
+CFG-PDP-044,"Parent set, back to None, then another parent option: the dependent section returns unselected and the price and addItem drop the old choice",Configurable Products > PDP > Conditional sections,High,BL-CAT-006,ECL-14.5,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_REQ_CHILD_OPT_PARENT.name): optional Product section 'Add Extras' (root, last tile None) with Extra A and Extra B; required Product section 'Extra Type' that depends on it. Cart empty.","product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url), product_name=@td(CFG_REQ_CHILD_OPT_PARENT.name), base=@td(CFG_REQ_CHILD_OPT_PARENT.price)","[NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
+[WAIT] Page settles (UI and network idle)
+[ACT] In 'Add Extras' choose Extra A
+[WAIT] The dependent section 'Extra Type' appears
+[ACT] In 'Extra Type' choose Premium
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The Options row shows the sum of Extra A and Premium
+[ACT] In 'Add Extras' choose the None tile
+[WAIT] 'Extra Type' disappears and the Options row returns to the base state
+[ACT] In 'Add Extras' choose Extra B
+[WAIT] 'Extra Type' appears again
+[ASSERT] 'Extra Type' has no option selected (Premium is NOT kept), is listed under ""Before you add to cart"" as required, and Add to cart is disabled
+[ASSERT] The Options row shows Extra B only, not Extra B plus Premium
+[ACT] In 'Extra Type' choose Standard
+[WAIT] Page settles (UI and network idle)
+[ACT] Click ""Add to cart"" while recording the addItem request body
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The addItem request carries the Extra B section and the Standard section and does NOT carry Extra A or Premium
+[NAV] Open the cart
+[ASSERT] The configured line lists Extra B and Standard only, and its price equals the base price plus Extra B","[STATE] After parent None then Extra B, the dependent section is unselected and required; the old choice is not restored {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] Options row = price of Extra B (35) with no Premium (15) added, so Options = 35 not 50 {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] Add to cart is disabled while the dependent required section is unset {BL} BL-CAT-006
+[DOM] The addItem variable command.configurationSections holds exactly two entries of type Product (the Add Extras sectionId with the Extra B option productId and the Extra Type sectionId with the Standard option productId, option.quantity 1 each) and no entry for Extra A or Premium; the cart Components table (main table tbody tr) has exactly two rows reading ""Extra Type: <prefix>Standard"" and ""Add Extras: <prefix>Extra B +$<Extra B price>"" and no row whose text contains Extra A or Premium {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] cart line price = PDP Total read before the click {BL} BL-CAT-006","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Mid-journey: the dependent section comes back with Premium still selected; Options still includes Premium after the parent was set to None; addItem or the cart line carries Extra A or Premium; Add to cart enabled while Extra Type is unset,Open the cart and remove the configured line created by this case; leave the cart empty,VCST-7308 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal · Catches: a hidden dependent section keeps its old selection and price when the parent changes | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated

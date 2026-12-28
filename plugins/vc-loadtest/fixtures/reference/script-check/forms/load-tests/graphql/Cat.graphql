@@ -1,0 +1,1 @@
+query Cat($id: String!) { category(id: $id) { id name } }

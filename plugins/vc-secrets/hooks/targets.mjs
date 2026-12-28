@@ -19,8 +19,8 @@ const PATCH_PATH_HEADER_RE = /^\*\*\* (?:Add File|Delete File|Update File|Move t
 const PATH_FIELD_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const PATCH_TOOL = "apply_patch";
 
-// A note the shared hook file cannot carry, because it is JSON. That file's matcher is
-// `Edit|Write|NotebookEdit` and does NOT list apply_patch, so this reader is reached only because the
+// A note the shared hook file cannot carry, because it is JSON. That file's matcher
+// lists the edit and the shell tools and does NOT list apply_patch, so this reader is reached only because the
 // client sending apply_patch matches on ALIASES of those names while the payload keeps its canonical
 // one. That is a load-bearing assumption about a client, taken from its source and not verifiable
 // from this repository — so it is written down rather than left implicit, and if it is ever wrong the
