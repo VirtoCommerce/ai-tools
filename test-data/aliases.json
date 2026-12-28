@@ -13403,5 +13403,461 @@
     },
     "notes": "One-entry variations parent for suite 001 CAT-082 (VCST-6046): an in-stock master with exactly ONE variation, which is out of stock. The storefront card's variations button counts in-stock-and-buyable master + variations with Show in stock on (here 1, the singular form) and variations.length + 1 with it off (here 2), and the panel lists the master as a row, so with the default filter the panel lists exactly one entry. Search it by @td(PROD_VAR_ONE_ENTRY.name) or open {{FRONT_URL}}@td(PROD_VAR_ONE_ENTRY.url). Seeded by scripts/seed-data/compare/seed-compare.mjs (alone in the Compare Fixtures > Group D tab); runtime id in aliases.<env>.json only.",
     "_status": "authored-20261120"
+  },
+  "SUBS_FX_CARD_OK": {
+    "_inline": true,
+    "test_number": "4242",
+    "last4": "4242",
+    "behaviour": "authorizes at checkout and on renewal",
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 4242: authorizes at checkout and on renewal. Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CARD_3DS_SAVE": {
+    "_inline": true,
+    "test_number": "3220",
+    "last4": "3220",
+    "behaviour": "3-D Secure required when the card is saved",
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 3220: 3-D Secure required when the card is saved. Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CARD_3DS_RENEW": {
+    "_inline": true,
+    "test_number": "3184",
+    "last4": "3184",
+    "behaviour": "3-D Secure required on renewal (PaymentActionRequired)",
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 3184: 3-D Secure required on renewal (PaymentActionRequired). Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CARD_SOFT": {
+    "_inline": true,
+    "test_number": "9995",
+    "last4": "9995",
+    "behaviour": "soft decline on renewal (RetryScheduled)",
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 9995: soft decline on renewal (RetryScheduled). Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CARD_EXPIRED": {
+    "_inline": true,
+    "test_number": "0069",
+    "last4": "0069",
+    "behaviour": "expired: refused at checkout and on add-card (hard)",
+    "add_card_parameters": [
+      {
+        "key": "last4",
+        "value": "0069"
+      },
+      {
+        "key": "firstDigit",
+        "value": "4"
+      },
+      {
+        "key": "expMonth",
+        "value": "12"
+      },
+      {
+        "key": "expYear",
+        "value": "2030"
+      },
+      {
+        "key": "cardholderName",
+        "value": "AGENT-TEST-VCST-6507 expired"
+      },
+      {
+        "key": "threeDsCompleted",
+        "value": "false"
+      }
+    ],
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour",
+      "add_card_parameters": "add_card_parameters"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 0069: expired: refused at checkout and on add-card (hard). Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CARD_HARD": {
+    "_inline": true,
+    "test_number": "0021",
+    "last4": "0021",
+    "behaviour": "hard decline on renewal (recurring cancelled)",
+    "fields": {
+      "test_number": "test_number",
+      "last4": "last4",
+      "behaviour": "behaviour"
+    },
+    "notes": "VCST-6507 MockStoredCardPaymentMethod test card 0021: hard decline on renewal (recurring cancelled). Static, env-invariant (the storefront Add-card form offers the test cards as chips labelled by the last 4 — KB-CCCDDDE6). Values are derived from CARDS in the spec module; the guard fails on any mismatch. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PLAN_PCT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "discount_percent": "discount_percent",
+      "max_quantity_plus_one": "max_quantity_plus_one"
+    },
+    "notes": "VCST-6507. The \"AGENT-TEST-VCST-6507 Percent 10 monthly\" plan, found by name. id/name/discount_percent from the plan; max_quantity_plus_one = quantityRules.maxQuantity + 1 read from the freshly minted SUBS_FX_SUB_CARD_OK (empty when the rule is unbounded). Runtime, aliases.<env>.json only. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PRODUCT_PCT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "sku": "sku"
+    },
+    "notes": "VCST-6507. The single product of the PERCENT plan (resolved from the plan, never by SKU). Runtime, aliases.<env>.json only. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PRODUCT_FIX": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "sku": "sku"
+    },
+    "notes": "VCST-6507. The single product of the FIXED-AMOUNT plan. Runtime. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PRODUCT_NOPLAN_PLAN": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "sku": "sku"
+    },
+    "notes": "VCST-6507. The single product of the NO-DISCOUNT (yearly) plan — a product WITH a plan whose discount is None. Runtime. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PRODUCT_NOPLAN": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "sku": "sku"
+    },
+    "notes": "VCST-6507. Control product in NO subscription plan: live-discovered via xAPI (buyable, in stock, priced USD, physical, no variations, lowest code; the previous one is kept while it still qualifies). Runtime. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_CUSTOMER_WITH_CARD": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "card_id": "card_id"
+    },
+    "notes": "VCST-6507. USER2 customer id (the id the saved-payment-methods endpoint takes) + the card paying SUBS_FX_SUB_CARD_OK. Written when SUBS_FX_SUB_CARD_OK is minted. Runtime. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_DUE_DATE": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "iso": "iso",
+      "plus_1_day": "plus_1_day",
+      "plus_2_days": "plus_2_days",
+      "skip_plus_3_days": "skip_plus_3_days"
+    },
+    "notes": "VCST-6507. Seed-time dates: iso = seed minute (past by the time a case runs → PUT nextOrderDate makes it due), plus_1_day / plus_2_days around a 1-day reminder lead; skip_plus_3_days = SUBS_FX_SUB_CARD_OK nextOrderDate + 3 days (SUB-GQL-011). Re-seed per run. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_IMPORT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "run_suffix": "run_suffix"
+    },
+    "notes": "VCST-6507. run_suffix — unique per seed (timestamp + random), for the AGENT-TEST- legacy import outer ids of SUBA-013. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_CARD_OK": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK. renewal_id comes from a SIBLING subscription (SUBS_FX_SUB_CARD_OK_RENEWAL scenario, same buyer/plan/card) so SUB-GQL-008 order-now runs on a subscription with no renewal yet. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_FIXEDRATE_OK": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_FIXEDRATE_OK. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_GROUP_A": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_GROUP_B": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan FIX, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_B. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_OTHERCARD": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 4242 (a second saved card: same number, other expiry), plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_OTHERCARD. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_CARD_SOFT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 9995, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_CARD_SOFT_RETRYING": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 9995, then order-now once (renewal left RetryScheduled), plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT_RETRYING. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_CARD_HARD": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 0021, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_HARD. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_CARD_3DS_RENEW": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan PCT, card 3184, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_3DS_RENEW. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_YEARLY": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan NONE, card 4242, interval YEAR 1; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_YEARLY. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_OWN_PRODUCT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER2, plan OWN, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_OWN_PRODUCT. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_OWNED_BY_USER_DEFAULT": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER_DEFAULT, plan PCT, card 4242, then order-now once (renewal_id recorded), plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_OWNED_BY_USER_DEFAULT. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_ACTIVE": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by USER_DEFAULT, plan PCT, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_SUB_ACTIVE_MULTI_ORG": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "number": "number",
+      "status": "status",
+      "customer_id": "customer_id",
+      "card_id": "card_id",
+      "order_number": "order_number",
+      "payment_id": "payment_id",
+      "renewal_id": "renewal_id",
+      "renewal_state": "renewal_state",
+      "product_id": "product_id",
+      "next_order_date": "next_order_date",
+      "minted_at": "minted_at"
+    },
+    "notes": "VCST-6507 PER-RUN subscription (FIFTH RULE, SCENARIO): owned by MULTI_ORG_TF_BR, plan PCT, card 4242, plan default interval; Fixed Rate Ground. Minted through the storefront xAPI chain; cases consume (skip/cancel/renew) it, so mint a fresh one before each run: npm run seed:subscriptions -- --only SUBS_FX_SUB_ACTIVE_MULTI_ORG. Owned by the multi-org buyer that SUBS-016 signs in as (SUBS_FX_SUB_ACTIVE belongs to USER_DEFAULT). Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
+  },
+  "SUBS_FX_PLAN_OWN": {
+    "seed": "seed:subscriptions",
+    "_inline": true,
+    "fields": {
+      "id": "id",
+      "name": "name",
+      "product_id": "product_id",
+      "max_quantity": "max_quantity",
+      "max_quantity_plus_one": "max_quantity_plus_one"
+    },
+    "notes": "VCST-6507. The \"AGENT-TEST-VCST-6507 Own product price review\" plan on the ticket's own disposable product AGENT-TEST-VCST-6507-OWN, which carries a BOUNDED quantity rule (maxQuantity from OWN_PRODUCT in the spec, below its stock so an over-max refusal can only be the rule). max_quantity is read back from the storefront product, max_quantity_plus_one = max_quantity + 1 (SUB-GQL-006). The shared plan products stay unbounded and untouched. Runtime, aliases.<env>.json only. Spec scripts/seed-data/subscriptions/subscriptions-specs.mjs; guard npm run td:validate:subscriptions."
   }
 }

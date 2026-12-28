@@ -1509,5 +1509,223 @@
     "role_id": "AGENT-TEST-imp-role",
     "userName": "agent-test-imp-customer@test-agent.com",
     "contact_id": "2a802475-a165-42f5-87e0-741cc0cb7506"
+  },
+  "SUBS_FX_PRODUCT_PCT": {
+    "id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "name": "PEPSI COLA REGULAR CRATE 28X0.20L",
+    "sku": "201482"
+  },
+  "SUBS_FX_PRODUCT_FIX": {
+    "id": "fa5c5851-a262-46f2-9f14-bc2a1af3097e",
+    "name": "LIPTON ICE TEA SPARKLING CRATE 28X0,20L",
+    "sku": "261082"
+  },
+  "SUBS_FX_PRODUCT_NOPLAN_PLAN": {
+    "id": "6410c133-7a4d-423f-8b57-733abe6ce6a0",
+    "name": "CAPRI-SUN MULTIVITAMIN POUCH BOX 4X10X0,20L",
+    "sku": "229032"
+  },
+  "SUBS_FX_PLAN_PCT": {
+    "id": "f8b5ba39-c232-42b9-bd06-3a64b4c78dd0",
+    "name": "AGENT-TEST-VCST-6507 Percent 10 monthly",
+    "discount_percent": "10"
+  },
+  "SUBS_FX_PRODUCT_NOPLAN": {
+    "id": "e968c73f-e066-4419-bb6c-dfc7d3f69a9e",
+    "name": "Efes Pilsner Bottle 50cl",
+    "sku": "0003283-1"
+  },
+  "SUBS_FX_DUE_DATE": {
+    "iso": "2026-11-19T10:48:00.000Z",
+    "plus_1_day": "2026-11-20T10:48:00.000Z",
+    "plus_2_days": "2026-11-21T10:48:00.000Z",
+    "skip_plus_3_days": "2026-12-22T10:48:39.685Z"
+  },
+  "SUBS_FX_IMPORT": {
+    "run_suffix": "20261119104805-dm38"
+  },
+  "SUBS_FX_CUSTOMER_WITH_CARD": {
+    "id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "a23bb7dd-04d9-42f3-aebc-2d37729a8459"
+  },
+  "SUBS_FX_SUB_CARD_OK": {
+    "id": "12b5a494-083f-4837-974d-1ca3cc6b1ab2",
+    "number": "SUB261119-00023",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "a23bb7dd-04d9-42f3-aebc-2d37729a8459",
+    "order_number": "CO261119-00030",
+    "payment_id": "7d6bfd03-66a1-4b91-b483-b398e59b0445",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-19T10:48:39.6857718Z",
+    "minted_at": "2026-11-19T10:48:43.035Z",
+    "renewal_id": "c065b793-4d28-4d8d-a0c3-566989f5205d"
+  },
+  "SUBS_FX_SUB_FIXEDRATE_OK": {
+    "id": "b963f48c-fbf9-443b-a0c7-c655ad8ea641",
+    "number": "SUB261118-00063",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "63b1bd77-8ae4-44d5-9c63-ecb3072f20cc",
+    "order_number": "CO261118-00086",
+    "payment_id": "a2d7e1af-eda3-46f8-9ed8-574b72437437",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T16:44:34.6495817Z",
+    "minted_at": "2026-11-18T16:44:42.602Z"
+  },
+  "SUBS_FX_SUB_GROUP_A": {
+    "id": "c5108f46-8d25-4ae1-98f1-64cff40400fc",
+    "number": "SUB261119-00022",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "a23bb7dd-04d9-42f3-aebc-2d37729a8459",
+    "order_number": "CO261119-00029",
+    "payment_id": "ecb2b42e-e19c-4452-b50b-a539f12d1141",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-19T10:48:31.8378859Z",
+    "minted_at": "2026-11-19T10:48:35.247Z"
+  },
+  "SUBS_FX_SUB_GROUP_B": {
+    "id": "87648ff0-f6f6-4a8f-8529-20f3b34cb65c",
+    "number": "SUB261118-00070",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "63b1bd77-8ae4-44d5-9c63-ecb3072f20cc",
+    "order_number": "CO261118-00096",
+    "payment_id": "49c7d323-3395-4751-a5fd-077bc4543fc7",
+    "product_id": "fa5c5851-a262-46f2-9f14-bc2a1af3097e",
+    "next_order_date": "2026-11-25T16:49:34.2879532Z",
+    "minted_at": "2026-11-18T16:49:38.905Z"
+  },
+  "SUBS_FX_SUB_OTHERCARD": {
+    "id": "8d09140c-22e8-4ece-8d8e-2335b1cc97dd",
+    "number": "SUB261118-00069",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "ff3458ce-8b88-44c5-8b95-e6f9017ca831",
+    "order_number": "CO261118-00095",
+    "payment_id": "725d93f6-25f8-4760-9b16-b8f2d39cadd1",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T16:49:09.9008625Z",
+    "minted_at": "2026-11-18T16:49:14.602Z"
+  },
+  "SUBS_FX_SUB_CARD_SOFT": {
+    "id": "43f1e205-a8a5-44b9-9e52-63f14007d387",
+    "number": "SUB261118-00071",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "d8f46b75-458e-4155-b202-8c173ded29ed",
+    "order_number": "CO261118-00099",
+    "payment_id": "8d630e9d-2dd6-4be3-b893-180c88589a51",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T16:51:08.5845949Z",
+    "minted_at": "2026-11-18T16:51:13.325Z"
+  },
+  "SUBS_FX_SUB_CARD_3DS_RENEW": {
+    "id": "11b5b136-6307-4915-8012-92b3bb2834ba",
+    "number": "SUB261118-00076",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "7c484551-ee9d-496f-b34d-984bb7e5c343",
+    "order_number": "CO261118-00107",
+    "payment_id": "e4b26528-4d4b-479c-9410-85277caa2e51",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T13:42:13.1822269Z",
+    "minted_at": "2026-11-18T13:42:15.207Z"
+  },
+  "SUBS_FX_SUB_YEARLY": {
+    "id": "f97b3e08-8b59-44c1-b11d-c2507d07dbb6",
+    "number": "SUB261118-00026",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "63b1bd77-8ae4-44d5-9c63-ecb3072f20cc",
+    "order_number": "CO261118-00031",
+    "payment_id": "444dfb27-44e2-4ac4-8452-63b878631235",
+    "product_id": "6410c133-7a4d-423f-8b57-733abe6ce6a0",
+    "next_order_date": "2027-11-18T13:42:22.0622468Z",
+    "minted_at": "2026-11-18T13:42:24.445Z"
+  },
+  "SUBS_FX_SUB_ACTIVE_MULTI_ORG": {
+    "id": "7190b0ec-123f-464a-88a7-b320022164f9",
+    "number": "SUB261118-00027",
+    "status": "Active",
+    "customer_id": "1fbedcd6-ccd1-4479-8f9a-6cff894ccf2f",
+    "card_id": "e1c1ed38-46da-4dde-acde-3d7d7032fd5f",
+    "order_number": "CO261118-00032",
+    "payment_id": "1e671977-c5ea-4ff5-ba5a-2f83ca0c818b",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T13:42:33.8345671Z",
+    "minted_at": "2026-11-18T13:42:35.994Z"
+  },
+  "SUBS_FX_SUB_CARD_HARD": {
+    "id": "430089cb-0321-48d6-b9eb-b5d5434bcfa2",
+    "number": "SUB261119-00021",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "046122b7-79c0-491d-a014-2a439ef697a3",
+    "order_number": "CO261119-00028",
+    "payment_id": "2551c749-6e4c-4857-aa8c-e24d121df1ea",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-19T10:48:24.0247828Z",
+    "minted_at": "2026-11-19T10:48:27.618Z"
+  },
+  "SUBS_FX_SUB_ACTIVE": {
+    "id": "fe009aae-a3a0-4b6e-a554-7227ed941c50",
+    "number": "SUB261118-00061",
+    "status": "Active",
+    "customer_id": "0ee9f803-2c31-4f7c-ae4a-9d1c6f23da55",
+    "card_id": "07d7cda3-3932-4d80-9056-f219bbcb7b41",
+    "order_number": "CO261118-00083",
+    "payment_id": "f0231812-43cb-4e2c-8f83-de379d7a6964",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T15:59:38.0948248Z",
+    "minted_at": "2026-11-18T15:59:39.620Z"
+  },
+  "SUBS_FX_SUB_OWNED_BY_USER_DEFAULT": {
+    "id": "343abb14-68e1-432b-994f-a0310c378c64",
+    "number": "SUB261118-00029",
+    "status": "Active",
+    "customer_id": "0ee9f803-2c31-4f7c-ae4a-9d1c6f23da55",
+    "card_id": "07d7cda3-3932-4d80-9056-f219bbcb7b41",
+    "order_number": "CO261118-00034",
+    "payment_id": "f362da6a-51bd-4046-999a-d99008819500",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T13:44:54.9929186Z",
+    "minted_at": "2026-11-18T13:44:56.572Z",
+    "renewal_id": "612f2c9b-b53c-4791-b42c-3430b909afb6",
+    "renewal_state": "Authorized"
+  },
+  "SUBS_FX_SUB_CARD_SOFT_RETRYING": {
+    "id": "8fdea6d6-619b-4be7-9eef-1cd01bf13953",
+    "number": "SUB261118-00032",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "d8f46b75-458e-4155-b202-8c173ded29ed",
+    "order_number": "CO261118-00037",
+    "payment_id": "3f92117e-3e64-478c-8239-c4e11b1e2b50",
+    "product_id": "8d77666d-70d7-4b3c-a071-a2d0f376d63f",
+    "next_order_date": "2026-12-18T13:45:20.0761936Z",
+    "minted_at": "2026-11-18T13:45:21.702Z",
+    "renewal_id": "9d35ee4e-26f7-4186-86e6-21bb874a6d1f",
+    "renewal_state": "RetryScheduled"
+  },
+  "SUBS_FX_SUB_OWN_PRODUCT": {
+    "id": "198fee63-0815-47ac-afcb-af80d00c3042",
+    "number": "SUB261119-00020",
+    "status": "Active",
+    "customer_id": "488ab8fd-98b4-4ce5-8c88-b56e3f30fe1c",
+    "card_id": "a23bb7dd-04d9-42f3-aebc-2d37729a8459",
+    "order_number": "CO261119-00027",
+    "payment_id": "41b60723-6c1a-4bb1-9a6c-550f39e89a07",
+    "product_id": "dce1c11a-b92e-4004-b543-7faf44fca596",
+    "next_order_date": "2026-12-19T10:48:13.8659835Z",
+    "minted_at": "2026-11-19T10:48:19.521Z"
+  },
+  "SUBS_FX_PLAN_OWN": {
+    "id": "4ac17ba1-810f-457e-ac7e-da0d3be974d8",
+    "name": "AGENT-TEST-VCST-6507 Own product price review",
+    "product_id": "dce1c11a-b92e-4004-b543-7faf44fca596",
+    "max_quantity": "5",
+    "max_quantity_plus_one": "6"
   }
 }

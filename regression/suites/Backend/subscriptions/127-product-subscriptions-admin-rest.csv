@@ -1,0 +1,380 @@
+ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
+SUBA-001,"Renewal with paid Fixed Rate shipping reaches Ordered, the order carries the shipment at its fixed price and the payment is Authorized",Product Subscriptions > Admin REST > Renewal > Shipping,Critical,,,"Admin token. Own subscription with Fixed Rate (Ground) shipping paid by the test card that authorizes. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_FIXEDRATE_OK`. The fixed-rate amount is not hardcoded: the renewal's shippingTotal must be positive and the order's shipment price must equal it (the failure this guards is a renewal that drops the shipping). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_FIXEDRATE_OK.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP make_due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC make_due]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP find]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 5}
+[REST-EXEC find]
+[REST-CAPTURE find.body.results.0.orderId -> ORDER_ID]
+[REST-CAPTURE find.body.results.0.shippingTotal -> SHIPPING_TOTAL]
+[REST-OP order]
+GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC order]","[ERRORS label=find] HTTP 200 {SPEC} (AC-9)
+[DATA label=find] body.results.0.state = Ordered {SPEC} (AC-9)
+[DATA label=find] body.results.0.shippingTotal > 0 {SPEC} (AC-9)
+[DATA label=order] body.shipments.0.price = {{SHIPPING_TOTAL}} {SPEC} (AC-9, F-1)
+[DATA label=order] body.inPayments.0.paymentStatus = Authorized {SPEC} (AC-11)",[ADMIN] renewal order shows the shipment and an Authorized payment; [API] subscriptionRenewals(subscriptionId) agrees,"renewal stuck in Notified or Failed; order without shipment; total missing the shipping amount
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] POST /subscriptions/{{SUB_ID}}/cancel so the subscription never renews again; no deletion,"VCST-6507 AC-9, AC-11 · Catches: bugs/fixed/BUG-Renewal-Paid-Shipping-Never-Becomes-Order.md (VCST key not yet filed) · Purpose:FUNC · Archetype:LIFECYCLE · Technique:EG | observed live B1 (R2): REN261117-00001 -> CO261117-00005 $31.50 + $10",Draft
+SUBA-002,"Renewal grouping - two subscriptions with the same date, address and card become one renewal order with shipping charged once",Product Subscriptions > Admin REST > Renewal > Grouping,High,,,"Two own subscriptions (percent and fixed plan) with the same card, address and Fixed Rate shipping, plus a third on another card. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B, SUBS_FX_SUB_OTHERCARD`. Which of the two grouped renewals carries the shipping total is confirmed in the proof run (the ren_b assertion assumes the first carries it). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id); SUB_C=@td(SUBS_FX_SUB_OTHERCARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_a]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_A}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_A}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_a]
+[REST-OP due_b]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_B}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_B}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_b]
+[REST-OP due_c]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_C}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_C}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_c]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP ren_a]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_A}}""}
+[REST-EXEC ren_a]
+[REST-OP ren_b]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_B}}""}
+[REST-EXEC ren_b]
+[REST-OP ren_c]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_C}}""}
+[REST-EXEC ren_c]
+[REST-CAPTURE ren_a.body.results.0.orderId -> ORDER_A]
+[REST-CAPTURE ren_c.body.results.0.orderId -> ORDER_C]","[DATA label=ren_b] body.results.0.orderId = {{ORDER_A}} {SPEC} (AC-9: A and B share ONE order)
+[DATA label=ren_a] body.results.0.shippingTotal > 0 {SPEC} (AC-9)
+[DATA label=ren_b] body.results.0.shippingTotal = 0 {SPEC} (AC-9: the grouped order carries the shipping once, on the first renewal)
+[REL] ORDER_C != ORDER_A: the subscription on another card is a separate renewal order {OBSERVED} (vcptcore_qa1 2026-11-16, R1-B7)",[ADMIN] one renewal order with two lines at the plan prices; [API] orders of A and B equal,"two orders for A and B; shipping charged twice; C merged into the same order
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] cancel the three subscriptions; no deletion,VCST-6507 AC-9 · Purpose:FUNC · Archetype:MONEY · Technique:DT | observed live B2 (R2) SUB261117-00005/-00006 -> CO261117-00007; R1-B7,Draft
+SUBA-003,Soft decline at renewal - each process or retry-payment call is exactly one payment attempt and the subscription stays Active,Product Subscriptions > Admin REST > Renewal > Payment retry,Critical,,,"Own subscription paid with the soft-decline-on-renewal test card, no earlier renewal. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_SOFT.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP make_due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC make_due]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP find]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC find]
+[REST-CAPTURE find.body.results.0.id -> REN_ID]
+[REST-OP process]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/process
+Content-Type: application/json
+[REST-EXEC process]
+[REST-OP after_process]
+GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
+Content-Type: application/json
+[REST-EXEC after_process]
+[REST-OP retry]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/retry-payment
+Content-Type: application/json
+[REST-EXEC retry]
+[REST-OP after_retry]
+GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
+Content-Type: application/json
+[REST-EXEC after_retry]
+[REST-OP sub]
+GET {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+[REST-EXEC sub]","[DATA label=find] body.results.0.attemptCount = 1 {OBSERVED} (vcptcore_qa1 2026-11-17, KB-32FABE4B: the scheduler run placed the delivery: one attempt)
+[DATA label=after_process] body.attemptCount = 2 {SPEC} (AC-12, F-2: one process call = exactly one more attempt)
+[DATA label=after_process] body.state = RetryScheduled {SPEC} (AC-12)
+[DATA label=after_retry] body.attemptCount = 3 {SPEC} (AC-12: one retry-payment call = exactly one more attempt)
+[DATA label=sub] body.status = Active {SPEC} (AC-12)","[API] next attempt date is later than the call time by the configured retry schedule (+24 h, then +72 h observed); order payment not charged twice","one call produces two attempts (double charge); subscription goes PastDue after the first soft decline
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] cancel the subscription; no deletion,VCST-6507 AC-12 · Catches: bugs/fixed/BUG-Manual-Renewal-Process-Double-Charge.md (VCST key not yet filed) · Purpose:FUNC · Archetype:REPLAY · Technique:EG | observed live B5 (R2) REN261117-00006,Draft
+SUBA-004,Retry schedule - repeated scheduler runs make no attempt before the scheduled time and PastDue comes only after the last scheduled retry,Product Subscriptions > Admin REST > Renewal > Retry schedule,High,,,"The renewal left RetryScheduled by SUBA-003's setup, re-created in this case on its own subscription. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_SOFT_RETRYING.id),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP find0]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC find0]
+[REST-OP run1]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run1]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[REST-OP run3]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run3]
+[REST-OP find1]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC find1]","[DATA label=find1] body.results.0.attemptCount = {{ATTEMPTS_AT_START}} {SPEC} (AC-12: no attempt before its time)
+[DATA label=find1] body.results.0.state = RetryScheduled {SPEC} (AC-12)
+[REL] body.results.0.nextAttemptDate is unchanged {SPEC} (AC-12)","[API] the subscription stays Active until the last scheduled retry has failed, then PastDue (observed after attempt 4 with schedule 24,72,120 h) - needs the retry dates moved with the renewal's own date fields, not by waiting","scheduler attempts payment again within minutes; PastDue after the first failure
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] cancel the subscription,VCST-6507 AC-12 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | observed live B6 (R2),Draft
+SUBA-005,"Hard decline at renewal stops retries, fails the renewal, makes the subscription PastDue and flags the card",Product Subscriptions > Admin REST > Renewal > Decline classes,High,,,"Own subscription paid with the hard-decline-on-renewal test card, no earlier renewal. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_HARD`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_HARD=@td(SUBS_FX_SUB_CARD_HARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day); HARD_CUSTOMER_ID=@td(SUBS_FX_SUB_CARD_HARD.customer_id),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_h]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_HARD}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_HARD}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_h]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP ren_h]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_HARD}}""}
+[REST-EXEC ren_h]
+[REST-OP sub_h]
+GET {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_HARD}}
+Content-Type: application/json
+[REST-EXEC sub_h]
+[REST-OP cards]
+GET {{BACK_URL}}/api/product-subscription/customers/{{HARD_CUSTOMER_ID}}/saved-payment-methods
+Content-Type: application/json
+[REST-EXEC cards]","[DATA label=ren_h] body.results.0.state = Failed {SPEC} (AC-12)
+[DATA label=ren_h] body.results.0.attemptCount = 1 {SPEC} (AC-12: no retry after a hard decline)
+[DATA label=sub_h] body.status = PastDue {SPEC} (AC-12)
+[DATA label=cards] body.[0].status = NeedsUpdate {OBSERVED} (vcptcore_qa1 2026-11-17, B7: the hard-declined card is flagged)",[API] the subscription's payment is not retried on the next scheduler run,"a hard decline is retried
+the subscription stays Active after a hard decline",[REST] cancel the subscription,VCST-6507 AC-12 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:DT | observed live B7 (R2) / R1-B11. The 3DS-on-renewal half is SUBA-014,Draft
+SUBA-014,A card that needs 3-D Secure at renewal puts the renewal in PaymentActionRequired and the order is Authorized once the buyer confirms,Product Subscriptions > Admin REST > Renewal > Decline classes,High,,,"SEMI-AUTOMATED: the subscription on the 3DS-on-renewal test card cannot be minted by the seeder - the card's 3-D Secure challenge fires at CHECKOUT, so an agent must place the subscription order in the storefront with that card and approve the challenge once (the card then saves and the subscription turns Active); the REST steps below then run on it. Test-data-engineer: either teach the seeder a browser-assisted step or keep this as an agent-set-up fixture (SUBS_FX_SUB_CARD_3DS_RENEW with customer_id). The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_3DS=@td(SUBS_FX_SUB_CARD_3DS_RENEW.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_3]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_3DS}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_3DS}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_3]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP ren_3]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_3DS}}""}
+[REST-EXEC ren_3]","[DATA label=ren_3] body.results.0.state = PaymentActionRequired {SPEC} (AC-16)
+[DATA label=ren_3] body.results.0.attemptCount = 1 {SPEC} (AC-16)",[API] after the buyer confirms the 3DS link the renewal becomes Authorized (observed B7 R2); an email asks the customer to confirm (AC-13),"the renewal is declined or Failed instead of asking for payment action
+no confirmation email",[REST] cancel the subscription,VCST-6507 AC-13 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:DT | observed live B7 (R2): 3184 renewal -> PaymentActionRequired -> 3DS -> Authorized,Semi-Automated
+SUBA-006,"Price review - a list price raised above the subscription's maximum after the reminder holds the renewal for review, no charge; accepting orders it at the new price",Product Subscriptions > Admin REST > Renewal > Price review,High,,,"SEMI-AUTOMATED: the product's list price is raised and restored by an agent through the Admin pricing UI/API (no pricing REST step is spelled out for the runner yet). Own subscription on its own disposable product, so the price flip touches no shared product. The delivery is dated 2 days out - OUTSIDE CutoffHours=24 but inside the 3 reminder lead days - so the scheduler only reminds it (Notified); the price is raised AFTER that and BEFORE processing. Raising it earlier, or dating the delivery inside the cutoff, orders at the new price (the earlier draft did, and the case could not fail the way it targets). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_OWN_PRODUCT`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_OWN_PRODUCT.id); PRODUCT_ID=@td(SUBS_FX_SUB_OWN_PRODUCT.product_id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP make_due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC make_due]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP notified]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC notified]
+[REST-CAPTURE notified.body.results.0.id -> REN_ID]
+[ACT] raise the product's list price above the subscription's maximum price; record the old price
+[REST-OP process]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/process
+Content-Type: application/json
+[REST-EXEC process]
+[REST-OP after]
+GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
+Content-Type: application/json
+[REST-EXEC after]
+[REST-OP accept]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/accept
+Content-Type: application/json
+[REST-EXEC accept]
+[REST-OP accepted]
+GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
+Content-Type: application/json
+[REST-EXEC accepted]","[DATA label=notified] body.results.0.state = Notified {SPEC} (AC-10)
+[DATA label=after] body.state = ReviewRequired {SPEC} (AC-10)
+[DATA label=after] body.reviewReasonCode = PRICE_INCREASED {SPEC} (AC-10)
+[NULL label=after] body.orderId {SPEC} (AC-10: nothing is charged before the review)
+[DATA label=accepted] body.state = Ordered {SPEC} (AC-10)
+[REL] the accepted order total is above the subscription maximum {OBSERVED} (vcptcore_qa1 2026-11-17, B9)",[API] notification journal holds a rendered review email for the renewal,"the renewal is ordered at the new price without review
+the customer is charged before accepting",[ACT] restore the product's list price to the recorded old price; [REST] cancel the subscription,"VCST-6507 AC-10 · Purpose:FUNC · Archetype:MONEY · Technique:BVA | observed live B9 (R2) REN261117-00009 (price 35 -> 40: ReviewRequired PRICE_INCREASED, no charge; accept -> ordered 36.00)",Semi-Automated
+SUBA-007,"saved-payment-methods endpoint exposes no provider token, customer reference or secret",Product Subscriptions > Admin REST > Saved cards > Exposure,Critical,,,"Admin token; a customer with at least one saved card. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",CUSTOMER_ID=@td(SUBS_FX_CUSTOMER_WITH_CARD.id),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP cards]
+GET {{BACK_URL}}/api/product-subscription/customers/{{CUSTOMER_ID}}/saved-payment-methods
+Content-Type: application/json
+[REST-EXEC cards]","[ERRORS label=cards] HTTP 200 {SPEC} (AC-17)
+[COUNT label=cards] body > 0 cards {SPEC} (AC-17)
+[NULL label=cards] body.[0].token {SPEC} (AC-17, payment#81 security note)
+[NULL label=cards] body.[0].providerCustomerRef {SPEC} (AC-17)
+[NULL label=cards] body.[0].networkTransactionId {SPEC} (AC-17)
+[NULL label=cards] body.[0].fingerprint {SPEC} (AC-17)
+[REL] every card still has brand, last4 and expiry {SPEC} (AC-17)","[ADMIN] the Admin Shell card picker still shows brand, last 4, expiry and default flag","a populated token or providerCustomerRef in the response
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - read only,"VCST-6507 AC-17 · Catches: bugs/fixed/BUG-Admin-Saved-Payment-Methods-Exposes-Provider-Token.md (VCST key not yet filed) · Purpose:FUNC · Archetype:EXPOSE · Technique:SEC | observed live B10 (R2): values null on 8 cards, keys still present",Draft
+SUBA-008,A user without product-subscription read permission is refused by the server on every renewal and card endpoint,Product Subscriptions > Admin REST > Permissions,High,,,"USER2 is a storefront customer holding no product-subscription:* permission and no platform role; its token is sent to the admin REST endpoints (the previous draft used the ADMIN_DEFAULT alias with a user= argument the runner ignores, so every call ran as admin and returned 200). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",RENEWAL_ID=@td(SUBS_FX_SUB_CARD_OK.renewal_id); CUSTOMER_ID=@td(SUBS_FX_CUSTOMER_WITH_CARD.id),"[AUTH role=USER2]
+[REST-OP process]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{RENEWAL_ID}}/process
+Content-Type: application/json
+[REST-EXEC process]
+[REST-OP retry]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{RENEWAL_ID}}/retry-payment
+Content-Type: application/json
+[REST-EXEC retry]
+[REST-OP cards]
+GET {{BACK_URL}}/api/product-subscription/customers/{{CUSTOMER_ID}}/saved-payment-methods
+Content-Type: application/json
+[REST-EXEC cards]
+[REST-OP search]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/search
+Content-Type: application/json
+Body: {""take"": 1}
+[REST-EXEC search]
+[REST-OP sched]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC sched]","[ERRORS label=process] HTTP 403 {SPEC} (AC-20)
+[ERRORS label=retry] HTTP 403 {SPEC} (AC-20)
+[ERRORS label=cards] HTTP 403 {SPEC} (AC-20)
+[ERRORS label=search] HTTP 403 {SPEC} (AC-20)
+[ERRORS label=sched] HTTP 403 {SPEC} (AC-20)",[API] the same calls with the admin token succeed (control); the renewal is unchanged after the refused calls,"any 2xx for the no-role user; a refused call that still changed the renewal
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - every call is refused and nothing is created,VCST-6507 AC-20 · Purpose:FUNC · Archetype:SCOPE · Technique:SEC | observed live B11 (R2).,Draft
+SUBA-009,Order now twice in a row on one subscription produces one order; the second call is refused with a reason,Product Subscriptions > Admin REST > Order now,High,,,"Own active subscription with a card that authorizes. A subscription refuses Order now for 2 minutes after its last order (the checkout order included): 'This subscription was just ordered' (KB-EEB9B6FC), so the case waits 130 s before the first call. Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=ADMIN_DEFAULT]
+[WAIT seconds=130]
+[REST-OP first]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}/order-now
+Content-Type: application/json
+[REST-EXEC first]
+[REST-OP second]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}/order-now
+Content-Type: application/json
+[REST-EXEC second]
+[REST-OP ren]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC ren]","[ERRORS label=first] HTTP 200 {SPEC} (AC-15)
+[DATA label=first] body.orderId is non-null {SPEC} (AC-15)
+[ERRORS label=second] HTTP 400 {OBSERVED} (vcptcore_qa1 2026-11-18, KB-EEB9B6FC: 'This subscription was just ordered')
+[DATA label=ren] body.totalCount = 1 {SPEC} (AC-15)",[API] one customer order and one payment for the subscription after both calls,"two orders or two charges
+second call returns 2xx and a second orderId",[REST] cancel the subscription,VCST-6507 AC-15 · Catches: bugs/fixed/BUG-Manual-Renewal-Process-Double-Charge.md (VCST key not yet filed) · Purpose:FUNC · Archetype:RACE · Technique:EG | observed live B12 (R2). The parallel form is a storefront/Playwright concern (SUBS-009); this REST case is the sequential replay,Draft
+SUBA-010,ReminderLeadDays store override decides when the reminder is sent,Product Subscriptions > Admin REST > Settings > Reminder timing,Medium,,,"Shared window - run alone / serialised (flips a shared store setting): ProductSubscription.ReminderLeadDays is overridden on the shared B2B-store and restored; REST cannot remove an override, so it is restored to an explicit value equal to the inherited one (3). The delivery is dated 2 days out: outside CutoffHours=24 (a delivery dated tomorrow is placed and authorized in the same run, not just reminded) but inside 3 lead days. Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_FAR=@td(SUBS_FX_SUB_GROUP_A.id); DATE_PLUS_2_DAYS=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST] write ProductSubscription.ReminderLeadDays=1 for the store (full-body PUT /api/stores; the v2 tenant values endpoint leaves the store cache stale - KB-32FABE4B)
+[REST-OP far]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_FAR}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_FAR}}"", ""nextOrderDate"": ""{{DATE_PLUS_2_DAYS}}""}
+[REST-EXEC far]
+[REST-OP run1]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run1]
+[REST-OP ren_none]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_FAR}}""}
+[REST-EXEC ren_none]
+[REST] write ProductSubscription.ReminderLeadDays=3 for the store
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[REST-OP ren_far]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_FAR}}""}
+[REST-EXEC ren_far]
+[REST-CAPTURE ren_far.body.results.0.id -> REN_ID]
+[REST-OP journal]
+POST {{BACK_URL}}/api/notifications/journal
+Content-Type: application/json
+Body: {""objectIds"": [""{{REN_ID}}""], ""take"": 20}
+[REST-EXEC journal]","[DATA label=ren_none] body.totalCount = 0 {OBSERVED} (vcptcore_qa1 2026-11-17, KB-32FABE4B: lead 1: a delivery 2 days out gets no renewal and no reminder)
+[DATA label=ren_far] body.results.0.state = Notified {SPEC} (AC-8: lead 3: the same delivery is now inside the lead days and outside the cutoff)
+[REL] the renewal carries an event of type ReminderSent - ReminderSent is an event, not a state; the event field name is confirmed from the response in the proof run {OBSERVED} (vcptcore_qa1 2026-11-17, KB-32FABE4B)
+[REL] the journal holds one RenewalReminderEmailNotification for the renewal {OBSERVED} (vcptcore_qa1 2026-11-17, KB-32FABE4B)","[API] exactly one reminder email, none while the lead was 1","a reminder or renewal while the lead is 1; no reminder once the lead is 3; the delivery ordered instead of reminded; setting not restored
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] ReminderLeadDays stays at the explicit 3 written by the case (the inherited value); [REST] cancel the subscription,VCST-6507 AC-8 · Purpose:FUNC · Archetype:CONFIG · Technique:BVA | observed live C4 (R2),Draft
+SUBA-011,"Annual reminder - sent once per customer when enabled, never when disabled, never twice",Product Subscriptions > Admin REST > Settings > Annual reminder,Medium,,,"MANUAL: needs the subscription's StartDate and LastAnnualReminderDate backdated by 13 months in the database (operator SQL) - no REST path writes them. Shared window: AnnualReminder.Enabled flipped and restored. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_YEARLY.id),"[ACT] operator backdates StartDate and LastAnnualReminderDate by 13 months for the subscription
+[ACT] set AnnualReminder.Enabled=false; POST scheduler/run; read the notification journal and the subscription's LastAnnualReminderDate
+[ACT] set AnnualReminder.Enabled=true; POST scheduler/run; read the journal and the date
+[ACT] POST scheduler/run again; read the journal","[REL] disabled: no yearly-reminder email and LastAnnualReminderDate unchanged {SPEC} (AC-18)
+[REL] enabled: exactly one yearly-reminder email listing the customer's active subscriptions, cancelled ones excluded, LastAnnualReminderDate = now {SPEC} (AC-18)
+[REL] third run: no duplicate email {SPEC} (AC-18)",[API] notification journal,"email while disabled; duplicate email; cancelled subscription listed
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[ACT] restore AnnualReminder.Enabled to its previous value,VCST-6507 AC-18 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | observed live C5 (R2). Automation_Status Manual: database backdate,Manual
+SUBA-012,Every subscription email is rendered in the notification journal - the payment-failed email too,Product Subscriptions > Admin REST > Notifications,High,,,"Admin token; the case makes the hard-decline subscription due (tomorrow) and runs the scheduler itself, so the renewal exists before the journal is read (the earlier draft read the journal of a subscription that had no renewal yet). The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_HARD`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE). EXPECTED behaviour is {SPEC}; the build is known to FAIL it for the payment-failed email (F-3) until fixed.",SUB_ID=@td(SUBS_FX_SUB_CARD_HARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP make_due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC make_due]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP find]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}""}
+[REST-EXEC find]
+[REST-CAPTURE find.body.results.0.id -> REN_ID]
+[REST-OP journal]
+POST {{BACK_URL}}/api/notifications/journal
+Content-Type: application/json
+Body: {""objectIds"": [""{{REN_ID}}""], ""take"": 50, ""sort"": ""createdDate:desc""}
+[REST-EXEC journal]","[REL] the RenewalPaymentFailedEmailNotification entry has non-empty to, subject and body, no 'must not be empty' error {SPEC} (AC-12)
+[REL] the entries for created, reminder, review, action required and cancelled are rendered with customer name, product, dates and manage link {SPEC} (AC-7, AC-8, AC-10, AC-13, AC-18)",[API] GET /api/notifications/{type} shows the template body present for each type,"journal entry with subject/body null; 'Subject must not be empty'; template mixing two template languages
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - read only,"VCST-6507 AC-7, AC-8, AC-10, AC-12, AC-13, AC-18 · Catches: bugs/medium/BUG-Subscription-Emails-Never-Sent-Templates-Not-Packaged.md (F-3, part still open; VCST key not yet filed) - EXPECTED to fail until fixed · Purpose:FUNC · Archetype:FALLBACK · Technique:EG | B8 FAIL (R2)",Draft
+SUBA-013,"Legacy import - a dry run writes nothing, the real import creates the records, a re-import creates nothing new",Product Subscriptions > Admin REST > Legacy import,Medium,,,"Admin token. Input has 2 records with AGENT-TEST- customer ids and a unique run suffix generated in the case. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",PRODUCT_ID=@td(SUBS_FX_PRODUCT_NOPLAN.id); STORE_ID={{STORE_ID}}; RUN=@td(SUBS_FX_IMPORT.run_suffix),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP dry]
+POST {{BACK_URL}}/api/product-subscription/import/legacy?dryRun=true
+Content-Type: application/json
+Body: {""totalCount"":2,""results"":[{""id"":""AGENT-TEST-VCST-6507-L1-{{RUN}}"",""number"":""AGENT-TEST-SU-1-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""customerName"":""AGENT-TEST Legacy Customer 1"",""interval"":""Months"",""intervalCount"":1,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":2,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}},{""id"":""AGENT-TEST-VCST-6507-L2-{{RUN}}"",""number"":""AGENT-TEST-SU-2-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""customerName"":""AGENT-TEST Legacy Customer 2"",""interval"":""Weeks"",""intervalCount"":2,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":3,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}}]}
+[REST-EXEC dry]
+[REST-OP find_dry]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/search
+Content-Type: application/json
+Body: {""outerIds"": [""legacy:AGENT-TEST-VCST-6507-L1-{{RUN}}"", ""legacy:AGENT-TEST-VCST-6507-L2-{{RUN}}""]}
+[REST-EXEC find_dry]
+[REST-OP real]
+POST {{BACK_URL}}/api/product-subscription/import/legacy?dryRun=false
+Content-Type: application/json
+Body: {""totalCount"":2,""results"":[{""id"":""AGENT-TEST-VCST-6507-L1-{{RUN}}"",""number"":""AGENT-TEST-SU-1-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""customerName"":""AGENT-TEST Legacy Customer 1"",""interval"":""Months"",""intervalCount"":1,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":2,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}},{""id"":""AGENT-TEST-VCST-6507-L2-{{RUN}}"",""number"":""AGENT-TEST-SU-2-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""customerName"":""AGENT-TEST Legacy Customer 2"",""interval"":""Weeks"",""intervalCount"":2,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":3,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}}]}
+[REST-EXEC real]
+[REST-OP again]
+POST {{BACK_URL}}/api/product-subscription/import/legacy?dryRun=false
+Content-Type: application/json
+Body: {""totalCount"":2,""results"":[{""id"":""AGENT-TEST-VCST-6507-L1-{{RUN}}"",""number"":""AGENT-TEST-SU-1-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""customerName"":""AGENT-TEST Legacy Customer 1"",""interval"":""Months"",""intervalCount"":1,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-1"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":2,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}},{""id"":""AGENT-TEST-VCST-6507-L2-{{RUN}}"",""number"":""AGENT-TEST-SU-2-{{RUN}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""customerName"":""AGENT-TEST Legacy Customer 2"",""interval"":""Weeks"",""intervalCount"":2,""subscriptionStatus"":""Active"",""isCancelled"":false,""balance"":0,""startDate"":""2026-01-01T00:00:00Z"",""currentPeriodStart"":""2026-10-01T00:00:00Z"",""currentPeriodEnd"":""2027-09-01T00:00:00Z"",""customerOrderPrototype"":{""storeId"":""{{STORE_ID}}"",""customerId"":""AGENT-TEST-VCST-6507-cust-2"",""currency"":""USD"",""languageCode"":""en-US"",""items"":[{""productId"":""{{PRODUCT_ID}}"",""sku"":""AGENT-TEST-LEGACY"",""name"":""AGENT-TEST legacy line"",""quantity"":3,""placedPrice"":7.5,""isGift"":false,""isCancelled"":false}],""shipments"":[{""shipmentMethodCode"":""FixedRate"",""shipmentMethodOption"":""Ground"",""deliveryAddress"":{""firstName"":""AGENT-TEST"",""lastName"":""Legacy"",""line1"":""1 Main St"",""city"":""Springfield"",""postalCode"":""12345"",""countryCode"":""USA"",""countryName"":""United States""}}],""inPayments"":[{""gatewayCode"":""DefaultManualPaymentMethod""}]}}]}
+[REST-EXEC again]
+[REST-OP find_real]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/search
+Content-Type: application/json
+Body: {""outerIds"": [""legacy:AGENT-TEST-VCST-6507-L1-{{RUN}}"", ""legacy:AGENT-TEST-VCST-6507-L2-{{RUN}}""]}
+[REST-EXEC find_real]","[DATA label=dry] body.createdCount = 2 {SPEC} (AC-21)
+[DATA label=find_dry] body.totalCount = 0 {SPEC} (AC-21: a dry run persists nothing)
+[DATA label=real] body.createdCount = 2 {SPEC} (AC-21)
+[DATA label=again] body.createdCount = 0 {SPEC} (AC-21)
+[DATA label=again] body.skippedCount = 2 {SPEC} (AC-21)
+[DATA label=find_real] body.totalCount = 2 {SPEC} (AC-21)",[API] subscriptions search by outer id returns exactly 2,"dry run creates rows
+re-import creates duplicates",[REST] DELETE /subscriptions?ids=... for the 2 imported ids only (own AGENT-TEST- data this case created),VCST-6507 AC-21 · Purpose:FUNC · Archetype:REPLAY · Technique:EG | observed live R1-B5.,Draft
