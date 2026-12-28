@@ -1972,7 +1972,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 11,
+      "testCount": 15,
       "estimatedMinutes": 0,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1990,7 +1990,7 @@
       "customerApplicability": "reference",
       "notes": "VCST-6507 Product Subscriptions Phase 1 (vc-module-product-subscription, vc-frontend #2671/#2669). All cases Draft; SUBS_FX_* fixture aliases are authored by test-data-engineer, so cases BLOCK until they exist. Cases that assert the correct behaviour of an open bug (F-3, F-5, F-10) are expected to fail until it is fixed. Customer actions need ProductSubscription.Customer.Allow* store settings true; shared-window cases flip store settings and must run alone. SUB-GQL-011 is a characterization of the current unguarded changeProductSubscription, not a spec.",
       "lanes": {
-        "machine": 10,
+        "machine": 14,
         "browser": 1,
         "manual": 0
       }
@@ -4915,7 +4915,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 20,
+      "testCount": 40,
       "estimatedMinutes": 0,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -4942,7 +4942,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 14,
+      "testCount": 20,
       "estimatedMinutes": 0,
       "agent": "qa-backend-expert",
       "tags": [
@@ -4959,7 +4959,7 @@
       "customerApplicability": "reference",
       "notes": "VCST-6507 Product Subscriptions Phase 1 (vc-module-product-subscription, vc-frontend #2671/#2669). All cases Draft; SUBS_FX_* fixture aliases are authored by test-data-engineer, so cases BLOCK until they exist. Cases that assert the correct behaviour of an open bug (F-3, F-5, F-10) are expected to fail until it is fixed. Customer actions need ProductSubscription.Customer.Allow* store settings true; shared-window cases flip store settings and must run alone. SUBA-011 is Manual (database backdate).",
       "lanes": {
-        "machine": 10,
+        "machine": 16,
         "browser": 3,
         "manual": 1
       }

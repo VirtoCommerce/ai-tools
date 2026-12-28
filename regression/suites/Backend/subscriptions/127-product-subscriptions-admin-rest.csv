@@ -1,5 +1,5 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-SUBA-001,"Renewal with paid Fixed Rate shipping reaches Ordered, the order carries the shipment at its fixed price and the payment is Authorized",Product Subscriptions > Admin REST > Renewal > Shipping,Critical,,,"Admin token. Own subscription with Fixed Rate (Ground) shipping paid by the test card that authorizes. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_FIXEDRATE_OK`. The fixed-rate amount is not hardcoded: the renewal's shippingTotal must be positive and the order's shipment price must equal it (the failure this guards is a renewal that drops the shipping). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_FIXEDRATE_OK.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+SUBA-001,"A scheduled delivery places exactly one order with the subscribed product, quantity and total, the paid shipping and an Authorized payment",Product Subscriptions > Admin REST > Renewal > Shipping,Critical,,,"Admin token. Own subscription with Fixed Rate (Ground) shipping paid by the test card that authorizes. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_FIXEDRATE_OK`. The fixed-rate amount is not hardcoded: the renewal's shippingTotal must be positive and the order's shipment price must equal it (the failure this guards is a renewal that drops the shipping). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_FIXEDRATE_OK.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP make_due]
 PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
 Content-Type: application/json
@@ -17,14 +17,35 @@ Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 5}
 [REST-EXEC find]
 [REST-CAPTURE find.body.results.0.orderId -> ORDER_ID]
 [REST-CAPTURE find.body.results.0.shippingTotal -> SHIPPING_TOTAL]
+[REST-OP sub]
+GET {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+[REST-EXEC sub]
+[REST-CAPTURE sub.body.productId -> SUB_PRODUCT]
+[REST-CAPTURE sub.body.quantity -> SUB_QTY]
+[REST-CAPTURE find.body.results.0.orderTotal -> ORDER_TOTAL]
+[REST-OP run_again]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run_again]
+[WAIT seconds=20]
+[REST-OP find_again]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 10}
+[REST-EXEC find_again]
 [REST-OP order]
 GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
 [REST-EXEC order]","[ERRORS label=find] HTTP 200 {SPEC} (AC-9)
 [DATA label=find] body.results.0.state = Ordered {SPEC} (AC-9)
 [DATA label=find] body.results.0.shippingTotal > 0 {SPEC} (AC-9)
 [DATA label=order] body.shipments.0.price = {{SHIPPING_TOTAL}} {SPEC} (AC-9, F-1)
-[DATA label=order] body.inPayments.0.paymentStatus = Authorized {SPEC} (AC-11)",[ADMIN] renewal order shows the shipment and an Authorized payment; [API] subscriptionRenewals(subscriptionId) agrees,"renewal stuck in Notified or Failed; order without shipment; total missing the shipping amount
-an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] POST /subscriptions/{{SUB_ID}}/cancel so the subscription never renews again; no deletion,"VCST-6507 AC-9, AC-11 · Catches: bugs/fixed/BUG-Renewal-Paid-Shipping-Never-Becomes-Order.md (VCST key not yet filed) · Purpose:FUNC · Archetype:LIFECYCLE · Technique:EG | observed live B1 (R2): REN261117-00001 -> CO261117-00005 $31.50 + $10",Draft
+[DATA label=order] body.inPayments.0.paymentStatus = Authorized {SPEC} (AC-11)
+[DATA label=find_again] body.totalCount = 1 {SPEC} (VCST-6864 AC-9: one delivery, one order; a second run places nothing)
+[DATA label=order] body.items.0.productId = {{SUB_PRODUCT}} {SPEC} (VCST-6864 AC-9)
+[DATA label=order] body.items.0.quantity = {{SUB_QTY}} {SPEC} (VCST-6864 AC-9)
+[DATA label=order] body.total = {{ORDER_TOTAL}} {SPEC} (VCST-6864 AC-9: the price at the time it was placed)",[ADMIN] renewal order shows the shipment and an Authorized payment; [API] subscriptionRenewals(subscriptionId) agrees,"renewal stuck in Notified or Failed; order without shipment; total missing the shipping amount
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] POST /subscriptions/{{SUB_ID}}/cancel so the subscription never renews again; no deletion,"VCST-6507 AC-9, AC-11 · VCST-6864 AC-9 · Catches: bugs/fixed/BUG-Renewal-Paid-Shipping-Never-Becomes-Order.md (VCST key not yet filed) · Purpose:FUNC · Archetype:LIFECYCLE · Technique:EG | observed live B1 (R2): REN261117-00001 -> CO261117-00005 $31.50 + $10",Draft
 SUBA-002,"Renewal grouping - two subscriptions with the same date, address and card become one renewal order with shipping charged once",Product Subscriptions > Admin REST > Renewal > Grouping,High,,,"Two own subscriptions (percent and fixed plan) with the same card, address and Fixed Rate shipping, plus a third on another card. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B, SUBS_FX_SUB_OTHERCARD`. Which of the two grouped renewals carries the shipping total is confirmed in the proof run (the ren_b assertion assumes the first carries it). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id); SUB_C=@td(SUBS_FX_SUB_OTHERCARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP due_a]
 PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_A}}
@@ -115,6 +136,8 @@ POST {{BACK_URL}}/api/product-subscription/renewals/search
 Content-Type: application/json
 Body: {""subscriptionId"": ""{{SUB_ID}}""}
 [REST-EXEC find0]
+[REST-CAPTURE find0.body.results.0.attemptCount -> ATTEMPTS_AT_START]
+[REST-CAPTURE find0.body.results.0.nextAttemptDate -> NEXT_AT_START]
 [REST-OP run1]
 POST {{BACK_URL}}/api/product-subscription/scheduler/run
 Content-Type: application/json
@@ -133,7 +156,7 @@ Content-Type: application/json
 Body: {""subscriptionId"": ""{{SUB_ID}}""}
 [REST-EXEC find1]","[DATA label=find1] body.results.0.attemptCount = {{ATTEMPTS_AT_START}} {SPEC} (AC-12: no attempt before its time)
 [DATA label=find1] body.results.0.state = RetryScheduled {SPEC} (AC-12)
-[REL] body.results.0.nextAttemptDate is unchanged {SPEC} (AC-12)","[API] the subscription stays Active until the last scheduled retry has failed, then PastDue (observed after attempt 4 with schedule 24,72,120 h) - needs the retry dates moved with the renewal's own date fields, not by waiting","scheduler attempts payment again within minutes; PastDue after the first failure
+[DATA label=find1] body.results.0.nextAttemptDate = {{NEXT_AT_START}} {SPEC} (AC-12)","[API] the subscription stays Active until the last scheduled retry has failed, then PastDue (observed after attempt 4 with schedule 24,72,120 h) - needs the retry dates moved with the renewal's own date fields, not by waiting","scheduler attempts payment again within minutes; PastDue after the first failure
 an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[REST] cancel the subscription,VCST-6507 AC-12 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | observed live B6 (R2),Draft
 SUBA-005,"Hard decline at renewal stops retries, fails the renewal, makes the subscription PastDue and flags the card",Product Subscriptions > Admin REST > Renewal > Decline classes,High,,,"Own subscription paid with the hard-decline-on-renewal test card, no earlier renewal. The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_HARD`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_HARD=@td(SUBS_FX_SUB_CARD_HARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day); HARD_CUSTOMER_ID=@td(SUBS_FX_SUB_CARD_HARD.customer_id),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP due_h]
@@ -163,7 +186,7 @@ Content-Type: application/json
 [DATA label=sub_h] body.status = PastDue {SPEC} (AC-12)
 [DATA label=cards] body.[0].status = NeedsUpdate {OBSERVED} (vcptcore_qa1 2026-11-17, B7: the hard-declined card is flagged)",[API] the subscription's payment is not retried on the next scheduler run,"a hard decline is retried
 the subscription stays Active after a hard decline",[REST] cancel the subscription,VCST-6507 AC-12 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:DT | observed live B7 (R2) / R1-B11. The 3DS-on-renewal half is SUBA-014,Draft
-SUBA-014,A card that needs 3-D Secure at renewal puts the renewal in PaymentActionRequired and the order is Authorized once the buyer confirms,Product Subscriptions > Admin REST > Renewal > Decline classes,High,,,"SEMI-AUTOMATED: the subscription on the 3DS-on-renewal test card cannot be minted by the seeder - the card's 3-D Secure challenge fires at CHECKOUT, so an agent must place the subscription order in the storefront with that card and approve the challenge once (the card then saves and the subscription turns Active); the REST steps below then run on it. Test-data-engineer: either teach the seeder a browser-assisted step or keep this as an agent-set-up fixture (SUBS_FX_SUB_CARD_3DS_RENEW with customer_id). The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_3DS=@td(SUBS_FX_SUB_CARD_3DS_RENEW.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+SUBA-014,A card that needs 3-D Secure at renewal puts the renewal in PaymentActionRequired and the order is Authorized once the buyer confirms,Product Subscriptions > Admin REST > Renewal > Decline classes,High,,,"SEMI-AUTOMATED (agent sets up the card): the subscription on the 3DS-on-renewal test card cannot be minted by the seeder - the card's 3-D Secure challenge fires at CHECKOUT, so an agent must place the subscription order in the storefront with that card and approve the challenge once (the card then saves and the subscription turns Active); the REST steps below then run on it. Test-data-engineer: either teach the seeder a browser-assisted step or keep this as an agent-set-up fixture (SUBS_FX_SUB_CARD_3DS_RENEW with customer_id). The earliest allowed nextOrderDate is tomorrow (UTC calendar date; today is refused with 400 'must be between tomorrow and one year from now'); a delivery inside CutoffHours=24 is placed in the SAME scheduler run (KB-32FABE4B). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_3DS=@td(SUBS_FX_SUB_CARD_3DS_RENEW.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP due_3]
 PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_3DS}}
 Content-Type: application/json
@@ -178,9 +201,16 @@ Content-Type: application/json
 POST {{BACK_URL}}/api/product-subscription/renewals/search
 Content-Type: application/json
 Body: {""subscriptionId"": ""{{SUB_3DS}}""}
-[REST-EXEC ren_3]","[DATA label=ren_3] body.results.0.state = PaymentActionRequired {SPEC} (AC-16)
-[DATA label=ren_3] body.results.0.attemptCount = 1 {SPEC} (AC-16)",[API] after the buyer confirms the 3DS link the renewal becomes Authorized (observed B7 R2); an email asks the customer to confirm (AC-13),"the renewal is declined or Failed instead of asking for payment action
-no confirmation email",[REST] cancel the subscription,VCST-6507 AC-13 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:DT | observed live B7 (R2): 3184 renewal -> PaymentActionRequired -> 3DS -> Authorized,Semi-Automated
+[REST-EXEC ren_3]
+[AUTH role=USER2]
+[GQL-OP buyer]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { state requiresPaymentAction orderId } } }
+[GQL-VARS buyer] {""id"": ""{{SUB_3DS}}""}
+[GQL-EXEC buyer]","[DATA label=ren_3] body.results.0.state = PaymentActionRequired {SPEC} (AC-16)
+[DATA label=ren_3] body.results.0.attemptCount = 1 {SPEC} (AC-16)
+[DATA label=buyer] data.subscriptionRenewals.items.0.requiresPaymentAction = true {SPEC} (VCST-6865 AC-15: the card carries Confirm payment)
+[DATA label=buyer] data.subscriptionRenewals.items.0.orderId is non-null {SPEC} (VCST-6865 AC-16: Confirm payment opens the order payment page)",[API] after the buyer confirms the 3DS link the renewal becomes Authorized (observed B7 R2); an email asks the customer to confirm (AC-13),"the renewal is declined or Failed instead of asking for payment action
+no confirmation email",[REST] cancel the subscription,"VCST-6507 AC-13 · VCST-6865 AC-15, AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:DT | observed live B7 (R2): 3184 renewal -> PaymentActionRequired -> 3DS -> Authorized",Draft
 SUBA-006,"Price review - a list price raised above the subscription's maximum after the reminder holds the renewal for review, no charge; accepting orders it at the new price",Product Subscriptions > Admin REST > Renewal > Price review,High,,,"SEMI-AUTOMATED: the product's list price is raised and restored by an agent through the Admin pricing UI/API (no pricing REST step is spelled out for the runner yet). Own subscription on its own disposable product, so the price flip touches no shared product. The delivery is dated 2 days out - OUTSIDE CutoffHours=24 but inside the 3 reminder lead days - so the scheduler only reminds it (Notified); the price is raised AFTER that and BEFORE processing. Raising it earlier, or dating the delivery inside the cutoff, orders at the new price (the earlier draft did, and the case could not fail the way it targets). Fixtures are per-run: re-mint before this case with `npm run seed:subscriptions -- --only SUBS_FX_SUB_OWN_PRODUCT`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_OWN_PRODUCT.id); PRODUCT_ID=@td(SUBS_FX_SUB_OWN_PRODUCT.product_id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP make_due]
 PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
@@ -207,10 +237,17 @@ Content-Type: application/json
 GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
 Content-Type: application/json
 [REST-EXEC after]
-[REST-OP accept]
-POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/accept
-Content-Type: application/json
-[REST-EXEC accept]
+[AUTH role=USER2]
+[GQL-OP buyer]
+query($id: String!) { subscriptionRenewal(id: $id) { state reviewReasonCode canAcceptReview previewTotalMoney { amount } } }
+[GQL-VARS buyer] {""id"": ""{{REN_ID}}""}
+[GQL-EXEC buyer]
+[GQL-CAPTURE buyer.data.subscriptionRenewal.previewTotalMoney.amount -> SHOWN_TOTAL]
+[GQL-OP accept]
+mutation($i: InputSubscriptionRenewalId!) { acceptSubscriptionRenewal(command: $i) { state orderId } }
+[GQL-VARS accept] {""i"": {""renewalId"": ""{{REN_ID}}""}}
+[GQL-EXEC accept]
+[AUTH role=ADMIN_DEFAULT]
 [REST-OP accepted]
 GET {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}
 Content-Type: application/json
@@ -218,9 +255,12 @@ Content-Type: application/json
 [DATA label=after] body.state = ReviewRequired {SPEC} (AC-10)
 [DATA label=after] body.reviewReasonCode = PRICE_INCREASED {SPEC} (AC-10)
 [NULL label=after] body.orderId {SPEC} (AC-10: nothing is charged before the review)
-[DATA label=accepted] body.state = Ordered {SPEC} (AC-10)
-[REL] the accepted order total is above the subscription maximum {OBSERVED} (vcptcore_qa1 2026-11-17, B9)",[API] notification journal holds a rendered review email for the renewal,"the renewal is ordered at the new price without review
-the customer is charged before accepting",[ACT] restore the product's list price to the recorded old price; [REST] cancel the subscription,"VCST-6507 AC-10 · Purpose:FUNC · Archetype:MONEY · Technique:BVA | observed live B9 (R2) REN261117-00009 (price 35 -> 40: ReviewRequired PRICE_INCREASED, no charge; accept -> ordered 36.00)",Semi-Automated
+[DATA label=buyer] data.subscriptionRenewal.canAcceptReview = true {SPEC} (VCST-6865 AC-15: the card carries Confirm delivery)
+[DATA label=accepted] body.state matches /^(Ordered|Authorized|Completed)$/ {SPEC} (VCST-6865 AC-15)
+[DATA label=accepted] body.orderTotal = {{SHOWN_TOTAL}} {SPEC} (VCST-6865 AC-24: ordered at the total the buyer confirmed)
+[REL] the accepted order total is above the subscription maximum {OBSERVED} (vcptcore_qa1 2026-11-17, B9)
+[ERRORS label=accept] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[API] notification journal holds a rendered review email for the renewal,"the renewal is ordered at the new price without review
+the customer is charged before accepting",[ACT] restore the product's list price to the recorded old price; [REST] cancel the subscription,"VCST-6507 AC-10 · VCST-6865 AC-10, AC-15, AC-24 · Purpose:FUNC · Archetype:MONEY · Technique:BVA | observed live B9 (R2) REN261117-00009 (price 35 -> 40: ReviewRequired PRICE_INCREASED, no charge; accept -> ordered 36.00)",Draft
 SUBA-007,"saved-payment-methods endpoint exposes no provider token, customer reference or secret",Product Subscriptions > Admin REST > Saved cards > Exposure,Critical,,,"Admin token; a customer with at least one saved card. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17 (ProductSubscription 3.1000.0-pr-1, Payment 3.1012.0-pr-81, XOrder 3.1018.0-pr-56). SUBS_FX_* aliases are a FIXTURE GAP: each is a per-run subscription the creator (test-data-engineer) builds through the storefront chain with the named test card - never a shared fixed subscription (FIFTH RULE).",CUSTOMER_ID=@td(SUBS_FX_CUSTOMER_WITH_CARD.id),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP cards]
 GET {{BACK_URL}}/api/product-subscription/customers/{{CUSTOMER_ID}}/saved-payment-methods
@@ -378,3 +418,395 @@ Body: {""outerIds"": [""legacy:AGENT-TEST-VCST-6507-L1-{{RUN}}"", ""legacy:AGENT
 [DATA label=again] body.skippedCount = 2 {SPEC} (AC-21)
 [DATA label=find_real] body.totalCount = 2 {SPEC} (AC-21)",[API] subscriptions search by outer id returns exactly 2,"dry run creates rows
 re-import creates duplicates",[REST] DELETE /subscriptions?ids=... for the 2 imported ids only (own AGENT-TEST- data this case created),VCST-6507 AC-21 · Purpose:FUNC · Archetype:REPLAY · Technique:EG | observed live R1-B5.,Draft
+SUBA-015,"Skipping a prepared delivery drops it: no order and no charge at its time, the next date is one interval later, a repeat is refused",Product Subscriptions > Admin REST > Prepared delivery > Skip,Critical,,,"Own active USER2 subscription with no open renewal. The delivery is prepared inside the case (dated 2 days out: reminded, not yet ordered); processing the renewal afterwards stands for its cut-off being reached. If it is not Notified or holds a subscription of another case the case is BLOCKED. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`.",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP prepared]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 10}
+[REST-EXEC prepared]
+[REST-CAPTURE prepared.body.results.0.id -> REN_ID]
+[AUTH role=USER2]
+[GQL-OP s0]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s0] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC s0]
+[GQL-CAPTURE s0.data.productSubscription.nextOrderDate -> D0]
+[GQL-CAPTURE s0.data.productSubscription.lastOrderId -> LAST_ORDER]
+[GQL-OP skip]
+mutation($i: InputSubscriptionRenewalId!) { skipSubscriptionRenewal(command: $i) { id state } }
+[GQL-VARS skip] {""i"": {""renewalId"": ""{{REN_ID}}""}}
+[GQL-EXEC skip]
+[GQL-OP replay]
+mutation($i: InputSubscriptionRenewalId!) { skipSubscriptionRenewal(command: $i) { id state } }
+[GQL-VARS replay] {""i"": {""renewalId"": ""{{REN_ID}}""}}
+[GQL-EXEC replay]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP at_cutoff]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/process
+Content-Type: application/json
+[REST-EXEC at_cutoff]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[WAIT seconds=20]
+[REST-OP after]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 10}
+[REST-EXEC after]
+[AUTH role=USER2]
+[GQL-OP s1]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s1] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC s1]","[DATA label=prepared] body.results.0.state = Notified {SPEC} (VCST-6866 AC-3)
+[DATA label=skip] data.skipSubscriptionRenewal.state = Skipped {SPEC} (VCST-6866 AC-3)
+[DATA label=replay] errors[0].extensions.data.reason = DELIVERY_ALREADY_SKIPPED {SPEC} (VCST-6866 AC-17: a stale page cannot skip twice)
+[DATA label=after] body.results[?id={{REN_ID}}].orderId is null {SPEC} (VCST-6864 AC-10)
+[DATA label=after] body.results[?id={{REN_ID}}].state = Skipped {SPEC} (VCST-6866 AC-3)
+[DATA label=s1] data.productSubscription.lastOrderId = {{LAST_ORDER}} {SPEC} (VCST-6864 AC-10: no order, no charge)
+[DATA label=s1] data.productSubscription.nextOrderDate > {{D0}} {SPEC} (VCST-6866 AC-3: the next delivery appears)
+[DATA label=s1] data.productSubscription.skipCount = 1 {SPEC} (VCST-6866 AC-3: only that delivery is skipped)
+[DATA label=s1] data.productSubscription.status = Active {SPEC} (VCST-6866 AC-3)
+[ERRORS label=skip] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[ADMIN] the renewal reads Skipped; the reminder is followed by a skipped email,an order or payment after the skip; the next date unchanged or moved two intervals,[REST] POST /subscriptions/{{SUB_ID}}/cancel,"VCST-6866 AC-3, AC-17 · VCST-6864 AC-10 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBA-016,Pause and cancel with a delivery already prepared drop it: no order and no charge afterwards,Product Subscriptions > Admin REST > Prepared delivery > Pause and cancel,Critical,,,"Two own active USER2 subscriptions on DIFFERENT cards, so each gets its own delivery: one is paused, one cancelled. The delivery is prepared inside the case (dated 2 days out: reminded, not yet ordered); processing the renewal afterwards stands for its cut-off being reached. If it is not Notified or holds a subscription of another case the case is BLOCKED. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK, SUBS_FX_SUB_OTHERCARD`.",SUB_P=@td(SUBS_FX_SUB_CARD_OK.id); SUB_C=@td(SUBS_FX_SUB_OTHERCARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_p]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_P}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_P}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_p]
+[REST-OP due_c]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_C}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_C}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_c]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP prep_p]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_P}}"", ""take"": 10}
+[REST-EXEC prep_p]
+[REST-CAPTURE prep_p.body.results.0.id -> REN_P]
+[REST-OP prep_c]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_C}}"", ""take"": 10}
+[REST-EXEC prep_c]
+[REST-CAPTURE prep_c.body.results.0.id -> REN_C]
+[AUTH role=USER2]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_P}}""}}
+[GQL-EXEC pause]
+[GQL-OP cancel]
+mutation($i: InputCancelProductSubscription!) { cancelProductSubscription(command: $i) { id status } }
+[GQL-VARS cancel] {""i"": {""subscriptionId"": ""{{SUB_C}}""}}
+[GQL-EXEC cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP cut_p]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_P}}/process
+Content-Type: application/json
+[REST-EXEC cut_p]
+[REST-OP cut_c]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_C}}/process
+Content-Type: application/json
+[REST-EXEC cut_c]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[WAIT seconds=20]
+[REST-OP after_p]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_P}}"", ""take"": 10}
+[REST-EXEC after_p]
+[REST-OP after_c]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_C}}"", ""take"": 10}
+[REST-EXEC after_c]
+[AUTH role=USER2]
+[GQL-OP open_p]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS open_p] {""id"": ""{{SUB_P}}""}
+[GQL-EXEC open_p]
+[GQL-OP open_c]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS open_c] {""id"": ""{{SUB_C}}""}
+[GQL-EXEC open_c]
+[GQL-OP s_p]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s_p] {""id"": ""{{SUB_P}}""}
+[GQL-EXEC s_p]
+[GQL-OP s_c]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s_c] {""id"": ""{{SUB_C}}""}
+[GQL-EXEC s_c]","[DATA label=prep_p] body.results.0.state = Notified {SPEC} (VCST-6866 AC-5)
+[DATA label=prep_c] body.results.0.state = Notified {SPEC} (VCST-6866 AC-11)
+[DATA label=after_p] body.results[?id={{REN_P}}].orderId is null {SPEC} (VCST-6864 AC-10; VCST-6866 AC-6)
+[DATA label=after_c] body.results[?id={{REN_C}}].orderId is null {SPEC} (VCST-6864 AC-10; VCST-6866 AC-12)
+[COUNT label=open_p] data.subscriptionRenewals.totalCount = 0 {SPEC} (VCST-6866 AC-5: the delivery leaves the page)
+[COUNT label=open_c] data.subscriptionRenewals.totalCount = 0 {SPEC} (VCST-6866 AC-11)
+[DATA label=s_p] data.productSubscription.status = Paused {SPEC} (VCST-6866 AC-5)
+[DATA label=s_p] data.productSubscription.canResume = true {SPEC} (VCST-6866 AC-7)
+[DATA label=s_c] data.productSubscription.status = Cancelled {SPEC} (VCST-6866 AC-12)
+[DATA label=s_c] data.productSubscription.canResume = false {SPEC} (VCST-6866 AC-12)
+[ERRORS label=pause] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=cancel] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[ADMIN] both renewals read Cancelled with no order,an order placed for a paused or cancelled subscription; the prepared delivery still open,"[REST] POST /subscriptions/{{SUB_P}}/cancel
+[REST] POST /subscriptions/{{SUB_C}}/cancel","VCST-6866 AC-5, AC-6, AC-11, AC-12 · VCST-6864 AC-10 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST",Draft
+SUBA-017,"Pausing one product of a prepared delivery leaves the other to be ordered alone, without the paused one in items or total",Product Subscriptions > Admin REST > Prepared delivery > One of two,High,,,"Two own active USER2 subscriptions of different products with the same date, address and card: one delivery. The delivery is prepared inside the case (dated 2 days out: reminded, not yet ordered); processing the renewal afterwards stands for its cut-off being reached. If it is not Notified or holds a subscription of another case the case is BLOCKED. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B`. If they are not in one delivery the case is BLOCKED.",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id); PRODUCT_B=@td(SUBS_FX_SUB_GROUP_B.product_id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_a]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_A}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_A}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_a]
+[REST-OP due_b]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_B}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_B}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_b]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[AUTH role=USER2]
+[GQL-OP before]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS before] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC before]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.id -> REN_ID]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.previewTotalMoney.amount -> BOTH_TOTAL]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_A}}""}}
+[GQL-EXEC pause]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP cut]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_ID}}/process
+Content-Type: application/json
+[REST-EXEC cut]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[WAIT seconds=20]
+[REST-OP ren_b]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_B}}"", ""take"": 10}
+[REST-EXEC ren_b]
+[REST-OP ren_a]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_A}}"", ""take"": 10}
+[REST-EXEC ren_a]
+[REST-CAPTURE ren_b.body.results.0.orderId -> ORDER_ID]
+[REST-OP order]
+GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+Content-Type: application/json
+[REST-EXEC order]","[COUNT label=before] data.subscriptionRenewals.items.0.items = 2 {SPEC} (VCST-6866 AC-15: one delivery of two products)
+[DATA label=pause] data.pauseProductSubscription.status = Paused {SPEC} (VCST-6866 AC-15)
+[DATA label=ren_b] body.totalCount = 1 {SPEC} (VCST-6866 AC-15: one delivery, not a second one)
+[COUNT label=order] body.items = 1 {SPEC} (VCST-6866 AC-15)
+[DATA label=order] body.items.0.productId = {{PRODUCT_B}} {SPEC} (VCST-6866 AC-15: the other product is still ordered)
+[DATA label=order] body.total < {{BOTH_TOTAL}} {SPEC} (VCST-6866 AC-15: the paused product is not charged)
+[DATA label=ren_a] body.results[*?orderId={{ORDER_ID}}].length = 0 {SPEC} (VCST-6866 AC-15)
+[ERRORS label=pause] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[ADMIN] the renewal history names the removed product,the paused product ordered or charged; the other product not ordered; the whole delivery dropped,"[REST] POST /subscriptions/{{SUB_A}}/cancel
+[REST] POST /subscriptions/{{SUB_B}}/cancel",VCST-6866 AC-15 · Purpose:FUNC · Archetype:SCOPE · Technique:DT,Draft
+SUBA-018,Resume of a subscription whose delivery date is already due gives a later date and places no order then,Product Subscriptions > Admin REST > Resume,High,,,"Own active USER2 subscription, ReminderLeadDays 3. It is paused first and only then dated tomorrow (so the scheduler cannot order it): tomorrow is inside the reminder lead, the same situation as a date that passed during the pause. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`.",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=USER2]
+[GQL-OP s0]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s0] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC s0]
+[GQL-CAPTURE s0.data.productSubscription.lastOrderId -> LAST_ORDER]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC pause]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due]
+[AUTH role=USER2]
+[GQL-OP resume]
+mutation($i: InputProductSubscriptionId!) { resumeProductSubscription(command: $i) { id status } }
+[GQL-VARS resume] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC resume]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP after]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_ID}}"", ""take"": 10}
+[REST-EXEC after]
+[AUTH role=USER2]
+[GQL-OP s1]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS s1] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC s1]","[DATA label=resume] data.resumeProductSubscription.status = Active {SPEC} (VCST-6866 AC-8)
+[DATA label=s1] data.productSubscription.nextOrderDate > {{DUE_DATE}} {SPEC} (VCST-6866 AC-8: a new next delivery, not the old due one)
+[DATA label=after] body.results.0.orderId is null {SPEC} (VCST-6866 AC-8: resume charges nothing by surprise)
+[DATA label=s1] data.productSubscription.lastOrderId = {{LAST_ORDER}} {SPEC} (VCST-6866 AC-8)
+[ERRORS label=pause] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=resume] errors[] empty {SPEC} (the step must succeed for the case to prove anything)","[ADMIN] at most one upcoming renewal, with no order",an order placed right after Resume now; the old due date kept,[REST] POST /subscriptions/{{SUB_ID}}/cancel,VCST-6866 AC-8 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA · a date truly in the past needs a real wait and is not covered,Draft
+SUBA-019,"Cancel after a failed payment ends the failed delivery: no further attempt, no retry offered, gone from the open list",Product Subscriptions > Admin REST > Cancel after a failed payment,Critical,,,"Two own USER2 subscriptions: one whose renewal is RetryScheduled (soft decline), one whose card is hard-declined at renewal (made due inside the case: renewal Failed, subscription PastDue). Processing the renewal after the cancel stands for the retry time being reached. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT_RETRYING, SUBS_FX_SUB_CARD_HARD`. If the states are not reached the case is BLOCKED.",SUB_S=@td(SUBS_FX_SUB_CARD_SOFT_RETRYING.id); SUB_H=@td(SUBS_FX_SUB_CARD_HARD.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_1_day),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_h]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_H}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_H}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_h]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP before_s]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_S}}"", ""take"": 10}
+[REST-EXEC before_s]
+[REST-CAPTURE before_s.body.results.0.id -> REN_S]
+[REST-CAPTURE before_s.body.results.0.attemptCount -> ATT_S]
+[REST-OP before_h]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_H}}"", ""take"": 10}
+[REST-EXEC before_h]
+[REST-CAPTURE before_h.body.results.0.id -> REN_H]
+[AUTH role=USER2]
+[GQL-OP cancel_s]
+mutation($i: InputCancelProductSubscription!) { cancelProductSubscription(command: $i) { id status } }
+[GQL-VARS cancel_s] {""i"": {""subscriptionId"": ""{{SUB_S}}""}}
+[GQL-EXEC cancel_s]
+[GQL-OP cancel_h]
+mutation($i: InputCancelProductSubscription!) { cancelProductSubscription(command: $i) { id status } }
+[GQL-VARS cancel_h] {""i"": {""subscriptionId"": ""{{SUB_H}}""}}
+[GQL-EXEC cancel_h]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP at_retry]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_S}}/process
+Content-Type: application/json
+[REST-EXEC at_retry]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[WAIT seconds=20]
+[REST-OP after_s]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_S}}"", ""take"": 10}
+[REST-EXEC after_s]
+[AUTH role=USER2]
+[GQL-OP retry_h]
+mutation($i: InputSubscriptionRenewalId!) { retrySubscriptionRenewalPayment(command: $i) { state attemptCount } }
+[GQL-VARS retry_h] {""i"": {""renewalId"": ""{{REN_H}}""}}
+[GQL-EXEC retry_h]
+[GQL-OP open_s]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS open_s] {""id"": ""{{SUB_S}}""}
+[GQL-EXEC open_s]
+[GQL-OP page_h]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, first: 5) { items { canRetryPayment } } }
+[GQL-VARS page_h] {""id"": ""{{SUB_H}}""}
+[GQL-EXEC page_h]","[DATA label=before_s] body.results.0.state = RetryScheduled {SPEC} (VCST-6866 comment 113165)
+[DATA label=before_h] body.results.0.state = Failed {SPEC} (VCST-6866 comment 113165)
+[DATA label=after_s] body.results[?id={{REN_S}}].attemptCount = {{ATT_S}} {SPEC} (VCST-6866 AC-12: nothing is charged after cancel)
+[COUNT label=open_s] data.subscriptionRenewals.totalCount = 0 {SPEC} (VCST-6866 comment 113165: the failed delivery leaves the page)
+[ERRORS label=retry_h] errors[] non-empty {SPEC} (VCST-6866 AC-12: no retry on a cancelled subscription)
+[DATA label=page_h] data.subscriptionRenewals.items.0.canRetryPayment = false {SPEC} (VCST-6866 comment 113165)",[ADMIN] neither order gets an authorized payment after the cancel,a new payment attempt after cancel; Retry payment still offered; the delivery still counted as needing action,"[REST] POST /subscriptions/{{SUB_S}}/cancel
+[REST] POST /subscriptions/{{SUB_H}}/cancel","VCST-6866 AC-12, comment 113165 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST · not yet run on a stand; source of the deployed build detaches only deliveries not yet ordered on cancel, so a failure here is likely a product defect, not a case error",Draft
+SUBA-020,"Skip, pause and cancel of two subscriptions in one call each send one email listing both; a replayed skip is refused and moves nothing",Product Subscriptions > Admin REST > Notifications > Several at once,High,,,"Two own active USER2 subscriptions with the same next date, never skipped. The three notification types are active for the store. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B`.",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id),"[AUTH role=USER2]
+[GQL-OP a0]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS a0] {""id"": ""{{SUB_A}}""}
+[GQL-EXEC a0]
+[GQL-CAPTURE a0.data.productSubscription.nextOrderDate -> DA]
+[GQL-OP b0]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS b0] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC b0]
+[GQL-CAPTURE b0.data.productSubscription.nextOrderDate -> DB]
+[GQL-OP skip]
+mutation($i: InputSkipProductSubscriptions!) { skipProductSubscriptions(command: $i) { id status } }
+[GQL-VARS skip] {""i"": {""items"": [{""subscriptionId"": ""{{SUB_A}}"", ""expectedNextOrderDate"": ""{{DA}}""}, {""subscriptionId"": ""{{SUB_B}}"", ""expectedNextOrderDate"": ""{{DB}}""}]}}
+[GQL-EXEC skip]
+[GQL-OP a1]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS a1] {""id"": ""{{SUB_A}}""}
+[GQL-EXEC a1]
+[GQL-CAPTURE a1.data.productSubscription.nextOrderDate -> DA1]
+[GQL-OP replay]
+mutation($i: InputSkipProductSubscriptions!) { skipProductSubscriptions(command: $i) { id status } }
+[GQL-VARS replay] {""i"": {""items"": [{""subscriptionId"": ""{{SUB_A}}"", ""expectedNextOrderDate"": ""{{DA}}""}, {""subscriptionId"": ""{{SUB_B}}"", ""expectedNextOrderDate"": ""{{DB}}""}]}}
+[GQL-EXEC replay]
+[GQL-OP a2]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS a2] {""id"": ""{{SUB_A}}""}
+[GQL-EXEC a2]
+[AUTH role=ADMIN_DEFAULT]
+[WAIT seconds=10]
+[REST-OP j_skip]
+POST {{BACK_URL}}/api/notifications/journal
+Content-Type: application/json
+Body: {""objectIds"": [""{{SUB_A}}"", ""{{SUB_B}}""], ""take"": 50}
+[REST-EXEC j_skip]
+[AUTH role=USER2]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscriptions!) { pauseProductSubscriptions(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionIds"": [""{{SUB_A}}"", ""{{SUB_B}}""]}}
+[GQL-EXEC pause]
+[AUTH role=ADMIN_DEFAULT]
+[WAIT seconds=10]
+[REST-OP j_pause]
+POST {{BACK_URL}}/api/notifications/journal
+Content-Type: application/json
+Body: {""objectIds"": [""{{SUB_A}}"", ""{{SUB_B}}""], ""take"": 50}
+[REST-EXEC j_pause]
+[AUTH role=USER2]
+[GQL-OP cancel]
+mutation($i: InputCancelProductSubscriptions!) { cancelProductSubscriptions(command: $i) { id status } }
+[GQL-VARS cancel] {""i"": {""subscriptionIds"": [""{{SUB_A}}"", ""{{SUB_B}}""]}}
+[GQL-EXEC cancel]
+[AUTH role=ADMIN_DEFAULT]
+[WAIT seconds=10]
+[REST-OP j_cancel]
+POST {{BACK_URL}}/api/notifications/journal
+Content-Type: application/json
+Body: {""objectIds"": [""{{SUB_A}}"", ""{{SUB_B}}""], ""take"": 50}
+[REST-EXEC j_cancel]
+[AUTH role=USER2]
+[GQL-OP b3]
+query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
+[GQL-VARS b3] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC b3]","[ERRORS label=skip] errors[] empty {SPEC} (VCST-6866 AC-16)
+[DATA label=a1] data.productSubscription.nextOrderDate > {{DA}} {SPEC} (VCST-6866 AC-3)
+[DATA label=replay] errors[0].extensions.data.reason = DELIVERY_ALREADY_SKIPPED {SPEC} (VCST-6866 AC-17)
+[DATA label=a2] data.productSubscription.nextOrderDate = {{DA1}} {SPEC} (VCST-6866 AC-17)
+[DATA label=j_skip] body.results[*?notificationType=DeliverySkippedEmailNotification].length = 1 {DOC} (module contract: one call, one email listing them all)
+[DATA label=j_pause] body.results[*?notificationType=SubscriptionPausedEmailNotification].length = 1 {DOC} (module contract)
+[DATA label=j_cancel] body.results[*?notificationType=SubscriptionCancelledEmailNotification].length = 1 {DOC} (module contract)
+[DATA label=b3] data.productSubscription.status = Cancelled {SPEC} (VCST-6866 AC-14: the whole delivery)",[ADMIN] each email body lists both products,one email per product; no email; a replayed skip accepted,"[REST] POST /subscriptions/{{SUB_A}}/cancel
+[REST] POST /subscriptions/{{SUB_B}}/cancel","VCST-6866 AC-3, AC-14, AC-16, AC-17 · Purpose:FUNC · Archetype:REPLAY · Technique:DT · journal type field and the object id of a multi-subscription email to be confirmed by the proof run",Draft

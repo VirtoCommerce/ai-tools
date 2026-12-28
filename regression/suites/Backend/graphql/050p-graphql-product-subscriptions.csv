@@ -56,7 +56,7 @@ an unexpected JS error or 4xx/5xx beyond the refusal the case provokes","[AUTH r
 [GQL-OP clear_final]
 mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
 [GQL-EXEC clear_final]",VCST-6507 AC-4 · Purpose:FUNC · Archetype:BOUNDARY · Technique:EP | observed live R1-A1; 37 x YEAR chosen as outside any plan's intervals - author proof must confirm the plan's real interval set,Draft
-SUB-GQL-003,acceptSubscriptionTerms records the consent with the current terms version; a wrong hash is refused,GraphQL > Product Subscriptions > Consent,High,,,Buyer token with a cart holding a subscribed line (created in the case). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).,STORE_ID={{STORE_ID}}; P_PCT=@td(SUBS_FX_PRODUCT_PCT.id); PLAN_ID=@td(SUBS_FX_PLAN_PCT.id),"[AUTH role=USER_DEFAULT]
+SUB-GQL-003,"acceptSubscriptionTerms records buyer, terms version, text hash and time; a wrong hash is refused",GraphQL > Product Subscriptions > Consent,High,,,Buyer token with a cart holding a subscribed line (created in the case). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).,STORE_ID={{STORE_ID}}; P_PCT=@td(SUBS_FX_PRODUCT_PCT.id); PLAN_ID=@td(SUBS_FX_PLAN_PCT.id),"[AUTH role=USER_DEFAULT]
 [GQL-OP me]
 query { me { id } }
 [GQL-EXEC me]
@@ -99,8 +99,10 @@ mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}
 [ERRORS label=accept] errors[] empty {DOC} (ECL-14.1)
 [ERRORS label=consent] HTTP 200 {SPEC} (AC-6)
 [DATA label=consent] body.termsVersion = {{TERMS_VERSION}} {SPEC} (AC-6)
-[DATA label=consent] body.termsHash = {{TERMS_HASH}} {SPEC} (AC-6)",[STOREFRONT] SUBS-004 checks the same consent from the UI,"consent recorded for a wrong hash; consent version differing from the terms version
-an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[GQL] clear the cart (clear_post above),"VCST-6507 AC-6, AC-6 · Purpose:FUNC · Archetype:TAMPER · Technique:EG | observed live R1-A6. Return value of acceptSubscriptionTerms is a String - the consent id is assumed; author proof must confirm",Draft
+[DATA label=consent] body.termsHash = {{TERMS_HASH}} {SPEC} (AC-6)
+[DATA label=consent] body.customerId = {{USER_ID}} {SPEC} (VCST-6863 AC-7: the record names the buyer who accepted)
+[DATA label=consent] body.acceptedDate is non-null {SPEC} (VCST-6863 AC-7: the record holds the time)",[STOREFRONT] SUBS-004 checks the same consent from the UI,"consent recorded for a wrong hash; consent version differing from the terms version
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",[GQL] clear the cart (clear_post above),VCST-6507 AC-6 · VCST-6863 AC-7 · Purpose:FUNC · Archetype:TAMPER · Technique:EG | observed live R1-A6. Return value of acceptSubscriptionTerms is a String - the consent id is assumed; author proof must confirm,Draft
 SUB-GQL-004,"skipProductSubscription - a stale expectedNextOrderDate is refused and changes nothing, the current one skips exactly once, a replay is refused",GraphQL > Product Subscriptions > Skip guard,Critical,,,"Buyer token for the owner of an own, active subscription. Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false; KB-CBC27C31); with a flag off the mutation answers SUBSCRIPTION_ACTION_DISABLED, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=USER2]
 [GQL-OP before]
 query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
@@ -134,11 +136,13 @@ query($id: String!) { productSubscription(id: $id) { id number status skipCount 
 [DATA label=good] data.skipProductSubscription.skipCount = {{SKIPS0}} + 1 {SPEC} (AC-16)
 [REL] data.skipProductSubscription.nextOrderDate is later than {{D0}} by exactly one interval {SPEC} (AC-16)
 [ERRORS label=replay] errors[] non-empty - the same expected date no longer matches {SPEC} (AC-16)
-[DATA label=after_replay] data.productSubscription.nextOrderDate = {{D1}} {SPEC} (AC-16)","[API] REST GET /subscriptions/{id} skipCount agrees; the omitted/null expectedNextOrderDate form (skips unguarded, PO question X7) is NOT asserted","stale date accepted; replay skips a second time
+[DATA label=after_replay] data.productSubscription.nextOrderDate = {{D1}} {SPEC} (AC-16)
+[DATA label=stale] errors[0].extensions.data.reason matches /^DELIVERY_/ {DOC} (the refusal carries a reason the storefront can tell the buyer)
+[DATA label=replay] errors[0].extensions.data.reason = DELIVERY_ALREADY_SKIPPED {DOC} (VCST-6866 AC-17)","[API] REST GET /subscriptions/{id} skipCount agrees; the omitted/null expectedNextOrderDate form (skips unguarded, PO question X7) is NOT asserted","stale date accepted; replay skips a second time
 an unexpected JS error or 4xx/5xx beyond the refusal the case provokes","[AUTH role=USER2]
 [GQL-OP cancel]
 mutation { cancelProductSubscription(command: { subscriptionId: ""{{SUB_ID}}"", reason: ""AGENT-TEST cleanup"" }) { id status } }
-[GQL-EXEC cancel]",VCST-6507 AC-16 · Catches: bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md (VCST key not yet filed) · Purpose:FUNC · Archetype:STALE · Technique:EG | observed live C2 (R2),Draft
+[GQL-EXEC cancel]","VCST-6507 AC-16 · VCST-6866 AC-3, AC-17 · Catches: bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md (VCST key not yet filed) · Purpose:FUNC · Archetype:STALE · Technique:EG | observed live C2 (R2)",Draft
 SUB-GQL-005,"Subscription lifecycle - pause, resume, cancel move status and the can* flags consistently; actions the state forbids are refused by the server",GraphQL > Product Subscriptions > Lifecycle,High,,,"Owner token, own active subscription. Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false; KB-CBC27C31); with a flag off the mutation answers SUBSCRIPTION_ACTION_DISABLED, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=USER2]
 [GQL-OP s0]
 query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
@@ -168,7 +172,15 @@ mutation($i: InputCancelProductSubscription!) { cancelProductSubscription(comman
 [GQL-OP pause_cancelled]
 mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id } }
 [GQL-VARS pause_cancelled] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
-[GQL-EXEC pause_cancelled]","[DATA label=s0] data.productSubscription.status = Active {SPEC} (AC-16)
+[GQL-EXEC pause_cancelled]
+[GQL-OP resume_cancelled]
+mutation($i: InputProductSubscriptionId!) { resumeProductSubscription(command: $i) { id } }
+[GQL-VARS resume_cancelled] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC resume_cancelled]
+[GQL-OP after]
+query($id: String!) { productSubscription(id: $id) { status canResume canCancel cancelledDate } }
+[GQL-VARS after] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC after]","[DATA label=s0] data.productSubscription.status = Active {SPEC} (AC-16)
 [DATA label=s0] data.productSubscription.canPause = true {SPEC} (AC-16)
 [DATA label=pause] data.pauseProductSubscription.status = Paused {SPEC} (AC-16)
 [DATA label=pause] data.pauseProductSubscription.canResume = true {SPEC} (AC-16)
@@ -180,8 +192,12 @@ mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command:
 [DATA label=cancel] data.cancelProductSubscription.canSkip = false {SPEC} (AC-16)
 [DATA label=cancel] data.cancelProductSubscription.canPause = false {SPEC} (AC-16)
 [DATA label=cancel] data.cancelProductSubscription.canOrderNow = false {SPEC} (AC-16)
-[ERRORS label=pause_cancelled] errors[] non-empty {SPEC} (AC-16)","[STOREFRONT] the page shows the same status (SUBS-008, SUBS-010)","forbidden transition accepted as a no-op with success shape; can* flags disagree with the status
-an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - the case ends with the subscription cancelled,VCST-6507 AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | observed live A9 (R2); server refusal text of stale Skip/Resume seen in X1. D0 for skip_paused is captured from s0.nextOrderDate,Draft
+[ERRORS label=pause_cancelled] errors[] non-empty {SPEC} (AC-16)
+[DATA label=resume] data.resumeProductSubscription.canResume = false {SPEC} (VCST-6866 AC-18)
+[ERRORS label=resume_cancelled] errors[] non-empty {SPEC} (VCST-6866 AC-12: cancel ends the subscription)
+[DATA label=after] data.productSubscription.status = Cancelled {SPEC} (VCST-6866 AC-12)
+[DATA label=after] data.productSubscription.cancelledDate is non-null {SPEC} (VCST-6866 AC-11: the row reads Cancelled with its date)","[STOREFRONT] the page shows the same status (SUBS-008, SUBS-010)","forbidden transition accepted as a no-op with success shape; can* flags disagree with the status
+an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - the case ends with the subscription cancelled,"VCST-6507 AC-16 · VCST-6866 AC-6, AC-12, AC-18 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | observed live A9 (R2); server refusal text of stale Skip/Resume seen in X1. D0 for skip_paused is captured from s0.nextOrderDate",Draft
 SUB-GQL-006,"changeProductSubscription refuses a quantity outside the plan's rules, an interval the plan does not offer and a next date in the past",GraphQL > Product Subscriptions > Change validation,High,,,"Owner token, own active subscription. Fixture SUBS_FX_SUB_OWN_PRODUCT is shared with the price-review case of the Admin REST suite and is re-minted before a run with `npm run seed:subscriptions -- --only SUBS_FX_SUB_OWN_PRODUCT`. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false; KB-CBC27C31); with a flag off the mutation answers SUBSCRIPTION_ACTION_DISABLED, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_OWN_PRODUCT.id); MAXQ_PLUS_1=@td(SUBS_FX_PLAN_OWN.max_quantity_plus_one),"[AUTH role=USER2]
 [GQL-OP rules]
 query($id: String!) { productSubscription(id: $id) { nextOrderDate quantity intervalUnit intervalCount quantityRules { packSize minQuantity maxQuantity } availableIntervals { unit count } } }
@@ -211,7 +227,7 @@ an unexpected JS error or 4xx/5xx beyond the refusal the case provokes","[AUTH r
 [GQL-OP cancel]
 mutation { cancelProductSubscription(command: { subscriptionId: ""{{SUB_ID}}"", reason: ""AGENT-TEST cleanup"" }) { id } }
 [GQL-EXEC cancel]",VCST-6507 AC-16 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | observed live R1-A10 (min/max/date validation OK). MAXQ_PLUS_1 is computed by the author proof (the runner has no arithmetic) - use a plan whose maxQuantity is fixed in the fixture and state it in Test_Data,Draft
-SUB-GQL-007,"Ownership - another customer's token cannot read, change, skip, cancel or order-now a subscription, nor touch its card",GraphQL > Product Subscriptions > Ownership,Critical,,,Subscription and card owned by USER_DEFAULT; the intruder token is USER2 (another personal account). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).,SUB_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.id); REN_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.renewal_id); CARD_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.card_id); PAYMENT_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.payment_id),"[AUTH role=USER_DEFAULT]
+SUB-GQL-007,"Ownership - another customer's token cannot read, list, change, skip, pause, resume, cancel (one or several) or order-now a subscription, nor touch its card",GraphQL > Product Subscriptions > Ownership,Critical,,,Subscription and card owned by USER_DEFAULT; the intruder token is USER2 (another personal account). {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).,SUB_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.id); REN_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.renewal_id); CARD_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.card_id); PAYMENT_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.payment_id),"[AUTH role=USER_DEFAULT]
 [GQL-OP owner_before]
 query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
 [GQL-VARS owner_before] {""id"": ""{{SUB_ID}}""}
@@ -250,6 +266,30 @@ mutation($i: InputSavedPaymentMethodId!) { removeSavedPaymentMethod(command: $i)
 mutation($i: InputSavedPaymentMethodId!) { setDefaultSavedPaymentMethod(command: $i) { id } }
 [GQL-VARS def_card] {""i"": {""id"": ""{{CARD_ID}}""}}
 [GQL-EXEC def_card]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC pause]
+[GQL-OP resume]
+mutation($i: InputProductSubscriptionId!) { resumeProductSubscription(command: $i) { id } }
+[GQL-VARS resume] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC resume]
+[GQL-OP skip_many]
+mutation($i: InputSkipProductSubscriptions!) { skipProductSubscriptions(command: $i) { id } }
+[GQL-VARS skip_many] {""i"": {""items"": [{""subscriptionId"": ""{{SUB_ID}}"", ""expectedNextOrderDate"": ""{{OWNER_DATE}}""}]}}
+[GQL-EXEC skip_many]
+[GQL-OP pause_many]
+mutation($i: InputPauseProductSubscriptions!) { pauseProductSubscriptions(command: $i) { id } }
+[GQL-VARS pause_many] {""i"": {""subscriptionIds"": [""{{SUB_ID}}""]}}
+[GQL-EXEC pause_many]
+[GQL-OP cancel_many]
+mutation($i: InputCancelProductSubscriptions!) { cancelProductSubscriptions(command: $i) { id } }
+[GQL-VARS cancel_many] {""i"": {""subscriptionIds"": [""{{SUB_ID}}""]}}
+[GQL-EXEC cancel_many]
+[GQL-OP list_foreign]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, first: 5) { totalCount } }
+[GQL-VARS list_foreign] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC list_foreign]
 [AUTH role=USER_DEFAULT]
 [GQL-OP owner_after]
 query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
@@ -262,8 +302,16 @@ query($id: String!) { productSubscription(id: $id) { id number status skipCount 
 [ERRORS label=order_now] errors[] non-empty {SPEC} (AC-17: Forbidden)
 [ERRORS label=rm_card] errors[] non-empty {SPEC} (AC-17: card not found / Forbidden)
 [ERRORS label=def_card] errors[] non-empty {SPEC} (AC-17)
-[REL] status, quantity, skipCount and nextOrderDate equal owner_before {SPEC} (AC-17)",[API] authorizePayment with the owner's saved card by USER2 returns isSuccess false (observed 'This saved card can't be used') - add as a step once the payment id fixture exists,"any foreign call returns data or changes state
-a Forbidden response that still modified the owner's subscription or card",none - the owner's subscription is untouched; cancel it through the fixture teardown,"VCST-6507 AC-17 · Purpose:FUNC · Archetype:SCOPE · Technique:SEC | observed live B13 (R2) / B14 (R1): every call Forbidden, nothing changed. OWNER_DATE is captured from owner_before",Draft
+[REL] status, quantity, skipCount and nextOrderDate equal owner_before {SPEC} (AC-17)
+[ERRORS label=pause] errors[] non-empty {SPEC} (VCST-6866 AC-14, AC-15: only the owner acts; VCST-6521)
+[ERRORS label=resume] errors[] non-empty {SPEC} (VCST-6866 AC-7; VCST-6521)
+[ERRORS label=skip_many] errors[] non-empty {SPEC} (VCST-6866 AC-2; VCST-6521)
+[ERRORS label=pause_many] errors[] non-empty {SPEC} (VCST-6866 AC-14; VCST-6521)
+[ERRORS label=cancel_many] errors[] non-empty {SPEC} (VCST-6866 AC-14; VCST-6521)
+[DATA label=list_foreign] data.subscriptionRenewals.totalCount = 0 OR errors[] non-empty {SPEC} (VCST-6521: another buyer sees no delivery of this subscription)
+[DATA label=owner_after] data.productSubscription.status = Active {SPEC} (VCST-6866 AC-15)
+[DATA label=owner_after] data.productSubscription.nextOrderDate = {{OWNER_DATE}} {SPEC} (VCST-6866 AC-3)",[API] authorizePayment with the owner's saved card by USER2 returns isSuccess false (observed 'This saved card can't be used') - add as a step once the payment id fixture exists,"any foreign call returns data or changes state
+a Forbidden response that still modified the owner's subscription or card",none - the owner's subscription is untouched; cancel it through the fixture teardown,"VCST-6507 AC-17 · VCST-6863 · VCST-6866 AC-14, AC-15 · Purpose:FUNC · Archetype:SCOPE · Technique:SEC | observed live B13 (R2) / B14 (R1): every call Forbidden, nothing changed. OWNER_DATE is captured from owner_before",Draft
 SUB-GQL-008,Order now - two consecutive calls create one renewal order; the second is refused with a reason,GraphQL > Product Subscriptions > Order now,High,,,"Owner token, own active subscription on a card that authorizes, last order older than 2 minutes (a subscription refuses Order now for 2 minutes after its last order: KB-EEB9B6FC). Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false; KB-CBC27C31); with a flag off the mutation answers SUBSCRIPTION_ACTION_DISABLED, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=USER2]
 [GQL-OP first]
 mutation($i: InputProductSubscriptionId!) { orderProductSubscriptionNow(command: $i) { id orderId orderNumber state } }
@@ -300,8 +348,8 @@ query($s: String!) { savedPaymentMethods(storeId: $s) { id last4 status isDefaul
 [ERRORS label=add_expired] errors[] non-empty and the message says the card has expired {SPEC} (AC-16)
 [DATA label=cards] data.savedPaymentMethods[?id={{CARD_ID}}].id = {{CARD_ID}} {SPEC} (AC-16)","[STOREFRONT] SUBS-011 requires the page to show these exact reasons (F-5 is the page dropping them); this case guards the server half, observed correct","in-use card removed; expired card saved; error without a reason
 an unexpected JS error or 4xx/5xx beyond the refusal the case provokes",none - no card removed,VCST-6507 AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:EG | observed live R2-A4 (server returned 'This card pays for 7 subscriptions...' and 'Your card has expired.'). EXPIRED_PARAMS: the mock form's key-value list for the 0069 card must be captured from the author proof,Draft
-SUB-GQL-010,Customer actions off in the store settings - skipProductSubscription and orderProductSubscriptionNow answer SUBSCRIPTION_ACTION_DISABLED and the can* flags are false,GraphQL > Product Subscriptions > Store settings,High,,,"Shared window - run alone / serialised (flips shared store settings): AllowSkip and AllowOrderNow are written false on the shared B2B-store and restored to true afterwards. Owner token, own active subscription. Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=ADMIN_DEFAULT]
-[REST] write ProductSubscription.Customer.AllowSkip=false and ProductSubscription.Customer.AllowOrderNow=false for the store (store settings endpoint)
+SUB-GQL-010,"Customer actions off in the store settings - Skip, Pause and Order now answer SUBSCRIPTION_ACTION_DISABLED and their can* flags are false, Cancel stays",GraphQL > Product Subscriptions > Store settings,High,,,"Shared window - run alone / serialised (flips shared store settings): AllowSkip, AllowPause and AllowOrderNow are written false on the shared B2B-store and restored to true afterwards. Owner token, own active subscription. Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE).",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id),"[AUTH role=ADMIN_DEFAULT]
+[REST] write ProductSubscription.Customer.AllowSkip=false, ProductSubscription.Customer.AllowPause=false and ProductSubscription.Customer.AllowOrderNow=false for the store (store settings endpoint)
 [WAIT seconds=30]
 [AUTH role=USER2]
 [GQL-OP flags]
@@ -317,33 +365,337 @@ mutation($i: InputSkipProductSubscription!) { skipProductSubscription(command: $
 mutation($i: InputProductSubscriptionId!) { orderProductSubscriptionNow(command: $i) { id } }
 [GQL-VARS order_now] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
 [GQL-EXEC order_now]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_ID}}""}}
+[GQL-EXEC pause]
 [GQL-OP after]
 query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
 [GQL-VARS after] {""id"": ""{{SUB_ID}}""}
 [GQL-EXEC after]","[DATA label=flags] data.productSubscription.canSkip = false and canOrderNow = false {OBSERVED} (vcptcore_qa1 2026-11-18, KB-CBC27C31)
 [ERRORS label=skip] errors[] non-empty with code SUBSCRIPTION_ACTION_DISABLED {OBSERVED} (vcptcore_qa1 2026-11-18, KB-CBC27C31)
 [ERRORS label=order_now] errors[] non-empty with code SUBSCRIPTION_ACTION_DISABLED {OBSERVED} (vcptcore_qa1 2026-11-18, KB-CBC27C31)
-[DATA label=after] nextOrderDate = {{D0}} and skipCount unchanged {SPEC} (AC-16)",[API] the admin REST order-now is NOT gated by the flag (KB-CBC27C31); [STOREFRONT] SUBS-013 shows the same hidden actions,"a disabled action succeeds
+[DATA label=after] nextOrderDate = {{D0}} and skipCount unchanged {SPEC} (AC-16)
+[DATA label=flags] data.productSubscription.canPause = false {SPEC} (VCST-6866 AC-18)
+[DATA label=flags] data.productSubscription.canCancel = true {SPEC} (VCST-6866 AC-18: only what the backend allows; cancel has no store switch)
+[DATA label=pause] errors[0].extensions.code = SUBSCRIPTION_ACTION_DISABLED {SPEC} (VCST-6866 AC-18)
+[DATA label=after] data.productSubscription.status = Active {SPEC} (VCST-6866 AC-18)",[API] the admin REST order-now is NOT gated by the flag (KB-CBC27C31); [STOREFRONT] SUBS-013 shows the same hidden actions,"a disabled action succeeds
 can* flags true while the mutation refuses","[AUTH role=ADMIN_DEFAULT]
-[REST] write AllowSkip=true and AllowOrderNow=true for the store (the state before the case)","VCST-6507 AC-16 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | observed R3-B3, C3 (KB-CBC27C31, KB-1F89A6A9)",Draft
-SUB-GQL-011,"changeProductSubscription carries no expected-date guard - a nextOrderDate sent after a skip is accepted (characterization, F-9 API half)",GraphQL > Product Subscriptions > Change guard,Medium,,,"Owner token, own active subscription. Fixture SUBS_FX_SUB_CARD_OK is single-use: SUB-GQL-005 cancels it and other cases cancel it in Cleanup, so it is re-minted before each case that needs it with `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. Store settings ProductSubscription.Customer.AllowSkip / AllowOrderNow / AllowChangePaymentMethod / AllowPause / AllowChangeFrequency are TRUE for the store (defaults: Skip, OrderNow, ChangePaymentMethod = false; KB-CBC27C31); with a flag off the mutation answers SUBSCRIPTION_ACTION_DISABLED, so the case is BLOCKED (config), not FAIL. {SPEC} = AC of VCST-6507 + vc-module-product-subscription README; {OBSERVED} = vcptcore_qa1 2026-11-16/17. Operations validated against the live schema 2026-11-17 (introspection). SUBS_FX_* aliases are a FIXTURE GAP: per-run subscription / plan / product aliases the creator builds (FIFTH RULE). THIS CASE RECORDS THE CURRENT BEHAVIOUR ({OBSERVED}), IT IS NOT A SPEC: the F-9 expectation (a stale date save is refused or warned, the skip is kept) has no API contract in the AC, and the storefront can no longer send a date. If the module gains a guard, this case must be REPLACED by one that expects the refusal - never softened to pass.",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id); D_BACK=@td(SUBS_FX_DUE_DATE.skip_plus_3_days),"[AUTH role=USER2]
-[GQL-OP s0]
-query($id: String!) { productSubscription(id: $id) { id number status skipCount nextOrderDate pausedUntil quantity intervalUnit intervalCount canSkip canPause canResume canCancel canOrderNow canChange storeId } }
-[GQL-VARS s0] {""id"": ""{{SUB_ID}}""}
-[GQL-EXEC s0]
-[GQL-CAPTURE s0.data.productSubscription.nextOrderDate -> D0]
-[GQL-OP skip]
-mutation($i: InputSkipProductSubscription!) { skipProductSubscription(command: $i) { id nextOrderDate skipCount } }
-[GQL-VARS skip] {""i"": {""subscriptionId"": ""{{SUB_ID}}"", ""expectedNextOrderDate"": ""{{D0}}""}}
-[GQL-EXEC skip]
-[GQL-CAPTURE skip.data.skipProductSubscription.skipCount -> SKIPS1]
-[GQL-OP change_date]
-mutation($i: InputChangeProductSubscription!) { changeProductSubscription(command: $i) { id nextOrderDate skipCount } }
-[GQL-VARS change_date] {""i"": {""subscriptionId"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{D_BACK}}""}}
-[GQL-EXEC change_date]","[ERRORS label=change_date] errors[] empty: the change is accepted with no expected-date guard {OBSERVED} (vcptcore_qa1 2026-11-18, KB-90A60DB7)
-[DATA label=change_date] data.changeProductSubscription.skipCount = {{SKIPS1}} {OBSERVED} (vcptcore_qa1 2026-11-18, KB-90A60DB7)
-[DATA label=change_date] data.changeProductSubscription.nextOrderDate = {{D_BACK}} {OBSERVED} (vcptcore_qa1 2026-11-18, KB-90A60DB7: the skipped date is overwritten without a warning)",[STOREFRONT] SUBS-016 covers the stale Skip; the rebuilt page has no date field,"the change is refused (a guard now exists: replace this case)
-a server error instead of an accepted or refused change","[AUTH role=USER2]
+[REST] write AllowSkip=true, AllowPause=true and AllowOrderNow=true for the store (the state before the case)","VCST-6507 AC-16 · VCST-6866 AC-18 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | observed R3-B3, C3 (KB-CBC27C31, KB-1F89A6A9)",Draft
+SUB-GQL-012,createOrderFromCart for a subscribed cart is refused until the buyer's own consent exists for this checkout; a one-time cart needs none,GraphQL > Product Subscriptions > Consent gate,Critical,,,"USER2 buyer, USER_DEFAULT as the other buyer. The store has ProductSubscription on and the test card method (MockStoredCardPaymentMethod) and Fixed Rate Ground shipping; otherwise BLOCKED. The carts are built in the case and the buyer has no other named cart. The order is left unpaid and its subscription is cancelled in the case.",STORE_ID={{STORE_ID}}; P_PCT=@td(SUBS_FX_PRODUCT_PCT.id); PLAN_ID=@td(SUBS_FX_PLAN_PCT.id),"[AUTH role=USER2]
+[GQL-OP me]
+query { me { id } }
+[GQL-EXEC me]
+[GQL-CAPTURE me.data.me.id -> USER_ID]
+[GQL-OP clear_pre]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_pre]
+[GQL-OP add]
+mutation { addItem(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", productId: ""{{P_PCT}}"", quantity: 1 }) { id items { id productId } } }
+[GQL-EXEC add]
+[GQL-CAPTURE add.data.addItem.id -> CART_ID]
+[GQL-CAPTURE add.data.addItem.items[?productId={{P_PCT}}].id -> LINE_ID]
+[GQL-OP set]
+mutation { setCartItemSubscription(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", lineItemId: ""{{LINE_ID}}"", planId: ""{{PLAN_ID}}"", intervalUnit: MONTH, intervalCount: 1 }) { lineItemId } }
+[GQL-EXEC set]
+[GQL-OP ship]
+mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", shipment: { shipmentMethodCode: ""FixedRate"", shipmentMethodOption: ""Ground"", deliveryAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 2} } }) { total { amount } } }
+[GQL-EXEC ship]
+[GQL-CAPTURE ship.data.addOrUpdateCartShipment.total.amount -> CART_TOTAL]
+[GQL-OP payment]
+mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", payment: { paymentGatewayCode: ""MockStoredCardPaymentMethod"", amount: {{CART_TOTAL}}, billingAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 1} } }) { id payments { paymentGatewayCode } validationErrors { errorCode } } }
+[GQL-EXEC payment]
+[GQL-OP terms]
+query { subscriptionTerms(storeId: ""{{STORE_ID}}"", cultureName: ""{{CULTURE_NAME}}"") { version hash } }
+[GQL-EXEC terms]
+[GQL-CAPTURE terms.data.subscriptionTerms.version -> TERMS_VERSION]
+[GQL-CAPTURE terms.data.subscriptionTerms.hash -> TERMS_HASH]
+[GQL-OP no_consent]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC no_consent]
+[GQL-OP why]
+query { cart(storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", currencyCode: ""{{CURRENCY_CODE}}"", cultureName: ""{{CULTURE_NAME}}"") { id items { id } validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC why]
+[AUTH role=USER_DEFAULT]
+[GQL-OP foreign_accept]
+mutation { acceptSubscriptionTerms(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", termsVersion: ""{{TERMS_VERSION}}"", termsHash: ""{{TERMS_HASH}}"", cultureName: ""{{CULTURE_NAME}}"" }) }
+[GQL-EXEC foreign_accept]
+[AUTH role=USER2]
+[GQL-OP after_foreign]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC after_foreign]
+[GQL-OP accept]
+mutation { acceptSubscriptionTerms(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", termsVersion: ""{{TERMS_VERSION}}"", termsHash: ""{{TERMS_HASH}}"", cultureName: ""{{CULTURE_NAME}}"" }) }
+[GQL-EXEC accept]
+[GQL-OP with_consent]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC with_consent]
+[GQL-CAPTURE with_consent.data.createOrderFromCart.id -> ORDER_ID]
+[GQL-OP clear_mid]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_mid]
+[GQL-OP add2]
+mutation { addItem(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", productId: ""{{P_PCT}}"", quantity: 1 }) { id items { id productId } } }
+[GQL-EXEC add2]
+[GQL-CAPTURE add2.data.addItem.id -> CART_ID]
+[GQL-CAPTURE add2.data.addItem.items[?productId={{P_PCT}}].id -> LINE_ID]
+[GQL-OP set2]
+mutation { setCartItemSubscription(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", lineItemId: ""{{LINE_ID}}"", planId: ""{{PLAN_ID}}"", intervalUnit: MONTH, intervalCount: 1 }) { lineItemId } }
+[GQL-EXEC set2]
+[GQL-OP ship2]
+mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", shipment: { shipmentMethodCode: ""FixedRate"", shipmentMethodOption: ""Ground"", deliveryAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 2} } }) { total { amount } } }
+[GQL-EXEC ship2]
+[GQL-CAPTURE ship2.data.addOrUpdateCartShipment.total.amount -> CART_TOTAL]
+[GQL-OP payment2]
+mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", payment: { paymentGatewayCode: ""MockStoredCardPaymentMethod"", amount: {{CART_TOTAL}}, billingAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 1} } }) { id payments { paymentGatewayCode } validationErrors { errorCode } } }
+[GQL-EXEC payment2]
+[GQL-OP next_checkout]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC next_checkout]
+[GQL-OP clear_mid2]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_mid2]
+[GQL-OP add3]
+mutation { addItem(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", productId: ""{{P_PCT}}"", quantity: 1 }) { id items { id productId } } }
+[GQL-EXEC add3]
+[GQL-CAPTURE add3.data.addItem.id -> CART_ID]
+[GQL-CAPTURE add3.data.addItem.items[?productId={{P_PCT}}].id -> LINE_ID]
+[GQL-OP ship3]
+mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", shipment: { shipmentMethodCode: ""FixedRate"", shipmentMethodOption: ""Ground"", deliveryAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 2} } }) { total { amount } } }
+[GQL-EXEC ship3]
+[GQL-CAPTURE ship3.data.addOrUpdateCartShipment.total.amount -> CART_TOTAL]
+[GQL-OP payment3]
+mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"", amount: {{CART_TOTAL}}, billingAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 1} } }) { id payments { paymentGatewayCode } validationErrors { errorCode } } }
+[GQL-EXEC payment3]
+[GQL-OP one_time]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC one_time]
+[GQL-CAPTURE one_time.data.createOrderFromCart.id -> PLAIN_ORDER_ID]
+[GQL-OP infos_plain]
+query($ids: [String!]!) { orderSubscriptionInfos(orderIds: $ids) { orderId } }
+[GQL-VARS infos_plain] {""ids"": [""{{PLAIN_ORDER_ID}}""]}
+[GQL-EXEC infos_plain]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP subs]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/search
+Content-Type: application/json
+Body: {""initialOrderId"": ""{{ORDER_ID}}"", ""take"": 5}
+[REST-EXEC subs]
+[REST-CAPTURE subs.body.results.0.id -> NEW_SUB_ID]
+[REST POST /api/product-subscription/subscriptions/{{NEW_SUB_ID}}/cancel]
+[AUTH role=USER2]
+[GQL-OP clear_post]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_post]","[ERRORS label=no_consent] errors[] non-empty {SPEC} (VCST-6863 AC-6)
+[DATA label=no_consent] data.createOrderFromCart is null {SPEC} (VCST-6863 AC-6: no order)
+[DATA label=why] data.cart.validationErrors[?errorCode=SUBSCRIPTION_TERMS_NOT_ACCEPTED].errorCode = SUBSCRIPTION_TERMS_NOT_ACCEPTED {SPEC} (VCST-6863 AC-6: refused for the terms, not for another reason)
+[DATA label=why] data.cart.items.0.id = {{LINE_ID}} {SPEC} (VCST-6863 AC-6: the cart is kept)
+[ERRORS label=foreign_accept] errors[] non-empty {SPEC} (VCST-6863 AC-7: another buyer cannot consent for this cart)
+[ERRORS label=after_foreign] errors[] non-empty {SPEC} (VCST-6863 AC-6)
+[ERRORS label=with_consent] errors[] empty {SPEC} (VCST-6863 AC-6: the consent given after a refused attempt counts at once)
+[DATA label=with_consent] data.createOrderFromCart.number is non-null {SPEC} (VCST-6863 AC-1)
+[ERRORS label=next_checkout] errors[] non-empty {SPEC} (VCST-6863 AC-6: the consent of the previous order does not cover the next one)
+[ERRORS label=one_time] errors[] empty {SPEC} (VCST-6863 AC-6: the gate applies to subscribed carts only)
+[COUNT label=infos_plain] data.orderSubscriptionInfos = 0 {SPEC} (VCST-6864 AC-18: an order without subscription lines carries none)
+[DATA label=subs] body.totalCount = 1 {SPEC} (VCST-6863 AC-2: one subscription per subscribed line)",[STOREFRONT] the consent box of the checkout is the storefront suite,an order created without consent or on another buyer's consent; a refusal that persists after a valid consent; a one-time cart blocked,"[AUTH role=USER2]
+[GQL-OP clear_final]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_final]","VCST-6863 AC-1, AC-2, AC-6, AC-7 · Purpose:FUNC · Archetype:TAMPER · Technique:DT · unpaid test orders stay on the stand (no payment is initialized)",Draft
+SUB-GQL-013,"A subscribed cart and its unpaid order offer only payment methods that can save a card, and the server refuses an offline one",GraphQL > Product Subscriptions > Payment methods,Critical,,,USER2 buyer. The store has MockStoredCardPaymentMethod and the offline DefaultManualPaymentMethod active (otherwise BLOCKED: the case cannot tell the filter from a store that has no offline method). Fixed Rate Ground shipping. The order is left unpaid and its subscription is cancelled in the case.,STORE_ID={{STORE_ID}}; P_PCT=@td(SUBS_FX_PRODUCT_PCT.id); PLAN_ID=@td(SUBS_FX_PLAN_PCT.id),"[AUTH role=USER2]
+[GQL-OP me]
+query { me { id } }
+[GQL-EXEC me]
+[GQL-CAPTURE me.data.me.id -> USER_ID]
+[GQL-OP clear_pre]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_pre]
+[GQL-OP add]
+mutation { addItem(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", productId: ""{{P_PCT}}"", quantity: 1 }) { id items { id productId } } }
+[GQL-EXEC add]
+[GQL-CAPTURE add.data.addItem.id -> CART_ID]
+[GQL-CAPTURE add.data.addItem.items[?productId={{P_PCT}}].id -> LINE_ID]
+[GQL-OP ship]
+mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", shipment: { shipmentMethodCode: ""FixedRate"", shipmentMethodOption: ""Ground"", deliveryAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 2} } }) { total { amount } } }
+[GQL-EXEC ship]
+[GQL-CAPTURE ship.data.addOrUpdateCartShipment.total.amount -> CART_TOTAL]
+[GQL-OP one_time]
+query { cart(storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", currencyCode: ""{{CURRENCY_CODE}}"", cultureName: ""{{CULTURE_NAME}}"") { availablePaymentMethods { code } payments { paymentGatewayCode } } }
+[GQL-EXEC one_time]
+[GQL-OP set]
+mutation { setCartItemSubscription(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", lineItemId: ""{{LINE_ID}}"", planId: ""{{PLAN_ID}}"", intervalUnit: MONTH, intervalCount: 1 }) { lineItemId } }
+[GQL-EXEC set]
+[GQL-OP subscribed]
+query { cart(storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", currencyCode: ""{{CURRENCY_CODE}}"", cultureName: ""{{CULTURE_NAME}}"") { availablePaymentMethods { code } payments { paymentGatewayCode } } }
+[GQL-EXEC subscribed]
+[GQL-OP offline]
+mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"", amount: {{CART_TOTAL}}, billingAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 1} } }) { id payments { paymentGatewayCode } validationErrors { errorCode } } }
+[GQL-EXEC offline]
+[GQL-OP after_offline]
+query { cart(storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"", currencyCode: ""{{CURRENCY_CODE}}"", cultureName: ""{{CULTURE_NAME}}"") { availablePaymentMethods { code } payments { paymentGatewayCode } } }
+[GQL-EXEC after_offline]
+[GQL-OP card]
+mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", userId: ""{{USER_ID}}"", payment: { paymentGatewayCode: ""MockStoredCardPaymentMethod"", amount: {{CART_TOTAL}}, billingAddress: {firstName: ""AGENT-TEST"", lastName: ""Subscriber"", line1: ""123 Test Street"", city: ""New York"", postalCode: ""10001"", countryCode: ""USA"", countryName: ""United States"", regionId: ""NY"", regionName: ""New York"", addressType: 1} } }) { id payments { paymentGatewayCode } validationErrors { errorCode } } }
+[GQL-EXEC card]
+[GQL-OP terms]
+query { subscriptionTerms(storeId: ""{{STORE_ID}}"", cultureName: ""{{CULTURE_NAME}}"") { version hash } }
+[GQL-EXEC terms]
+[GQL-CAPTURE terms.data.subscriptionTerms.version -> TERMS_VERSION]
+[GQL-CAPTURE terms.data.subscriptionTerms.hash -> TERMS_HASH]
+[GQL-OP accept]
+mutation { acceptSubscriptionTerms(command: { storeId: ""{{STORE_ID}}"", cartId: ""{{CART_ID}}"", termsVersion: ""{{TERMS_VERSION}}"", termsHash: ""{{TERMS_HASH}}"", cultureName: ""{{CULTURE_NAME}}"" }) }
+[GQL-EXEC accept]
+[GQL-OP place]
+mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id -> ORDER_ID]
+[GQL-OP paid_page]
+query { order(id: ""{{ORDER_ID}}"") { cardSavingRequired availablePaymentMethods { code } } }
+[GQL-EXEC paid_page]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP subs]
+POST {{BACK_URL}}/api/product-subscription/subscriptions/search
+Content-Type: application/json
+Body: {""initialOrderId"": ""{{ORDER_ID}}"", ""take"": 5}
+[REST-EXEC subs]
+[REST-CAPTURE subs.body.results.0.id -> NEW_SUB_ID]
+[REST POST /api/product-subscription/subscriptions/{{NEW_SUB_ID}}/cancel]
+[AUTH role=USER2]
+[GQL-OP clear_post]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_post]","[DATA label=one_time] data.cart.availablePaymentMethods[?code=DefaultManualPaymentMethod].code = DefaultManualPaymentMethod {SPEC} (VCST-6863 AC-11: a one-time cart keeps offline methods; control)
+[DATA label=subscribed] data.cart.availablePaymentMethods[?code=DefaultManualPaymentMethod] is null {SPEC} (VCST-6863 AC-11: offline methods are hidden)
+[DATA label=subscribed] data.cart.availablePaymentMethods[?code=MockStoredCardPaymentMethod].code = MockStoredCardPaymentMethod {SPEC} (VCST-6863 AC-9, AC-12)
+[DATA label=after_offline] data.cart.payments[?paymentGatewayCode=DefaultManualPaymentMethod] is null {SPEC} (VCST-6863 AC-9: the server does not take the offline method)
+[DATA label=paid_page] data.order.cardSavingRequired = true {SPEC} (VCST-6863 AC-9)
+[DATA label=paid_page] data.order.availablePaymentMethods[?code=DefaultManualPaymentMethod] is null {SPEC} (VCST-6863 AC-9, AC-11: the unpaid order cannot be switched to an offline method)
+[ERRORS label=add] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=ship] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=set] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=offline] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=card] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=accept] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=place] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[STOREFRONT] the checkout and the order payment page list the same methods,"an offline method offered or accepted for a subscribed cart or its unpaid order
+the one-time cart control loses its offline method as well","[AUTH role=USER2]
+[GQL-OP clear_final]
+mutation { clearCart(command: { storeId: ""{{STORE_ID}}"", userId: ""{{USER_ID}}"" }) { id } }
+[GQL-EXEC clear_final]","VCST-6863 AC-9, AC-11, AC-12 · Purpose:FUNC · Archetype:SCOPE · Technique:DT · Catches: the order payment page offering all methods (found in VCST-6863 round 1, fixed in round 2; no ticket)",Draft
+SUB-GQL-014,orderSubscriptionInfos answers only for the caller's own subscription orders and tells the first order from an automatic one,GraphQL > Product Subscriptions > Order marks,Critical,,,A subscription owned by USER_DEFAULT that already has one renewal order. USER2 is the other buyer. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_OWNED_BY_USER_DEFAULT`. If the renewal has no order the case is BLOCKED.,SUB_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.id); REN_ID=@td(SUBS_FX_SUB_OWNED_BY_USER_DEFAULT.renewal_id),"[AUTH role=USER_DEFAULT]
+[GQL-OP sub]
+query($id: String!) { productSubscription(id: $id) { initialOrderId } }
+[GQL-VARS sub] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC sub]
+[GQL-CAPTURE sub.data.productSubscription.initialOrderId -> INITIAL_ORDER]
+[GQL-OP ren]
+query($id: String!) { subscriptionRenewal(id: $id) { orderId scheduledDate } }
+[GQL-VARS ren] {""id"": ""{{REN_ID}}""}
+[GQL-EXEC ren]
+[GQL-CAPTURE ren.data.subscriptionRenewal.orderId -> RENEWAL_ORDER]
+[GQL-OP own]
+query($ids: [String!]!) { orderSubscriptionInfos(orderIds: $ids) { orderId renewalId renewalScheduledDate isManualRenewal subscriptions { subscriptionId isStartedByOrder intervalCount status } } }
+[GQL-VARS own] {""ids"": [""{{INITIAL_ORDER}}"", ""{{RENEWAL_ORDER}}""]}
+[GQL-EXEC own]
+[AUTH role=USER2]
+[GQL-OP foreign]
+query($ids: [String!]!) { orderSubscriptionInfos(orderIds: $ids) { orderId renewalId renewalScheduledDate isManualRenewal subscriptions { subscriptionId isStartedByOrder intervalCount status } } }
+[GQL-VARS foreign] {""ids"": [""{{INITIAL_ORDER}}"", ""{{RENEWAL_ORDER}}""]}
+[GQL-EXEC foreign]
+[AUTH role=ANONYMOUS]
+[GQL-OP anon]
+query($ids: [String!]!) { orderSubscriptionInfos(orderIds: $ids) { orderId renewalId renewalScheduledDate isManualRenewal subscriptions { subscriptionId isStartedByOrder intervalCount status } } }
+[GQL-VARS anon] {""ids"": [""{{INITIAL_ORDER}}"", ""{{RENEWAL_ORDER}}""]}
+[GQL-EXEC anon]","[COUNT label=own] data.orderSubscriptionInfos = 2 {SPEC} (VCST-6864 AC-1, AC-16)
+[DATA label=own] data.orderSubscriptionInfos[?orderId={{INITIAL_ORDER}}].renewalId is null {SPEC} (VCST-6864 AC-17: the first order is not an automatic one)
+[DATA label=own] data.orderSubscriptionInfos[?orderId={{INITIAL_ORDER}}].subscriptions.0.isStartedByOrder = true {SPEC} (VCST-6864 AC-17)
+[DATA label=own] data.orderSubscriptionInfos[?orderId={{RENEWAL_ORDER}}].renewalId = {{REN_ID}} {SPEC} (VCST-6864 AC-13)
+[DATA label=own] data.orderSubscriptionInfos[?orderId={{RENEWAL_ORDER}}].renewalScheduledDate is non-null {SPEC} (VCST-6864 AC-13: the alert names the delivery date)
+[DATA label=own] data.orderSubscriptionInfos[?orderId={{RENEWAL_ORDER}}].subscriptions.0.subscriptionId = {{SUB_ID}} {SPEC} (VCST-6864 AC-16)
+[COUNT label=foreign] data.orderSubscriptionInfos = 0 {SPEC} (VCST-6521: nothing about another buyer's orders)
+[DATA label=anon] errors[0].extensions.code = Unauthorized {SPEC} (VCST-6864 AC-19: nothing for a guest)",[STOREFRONT] the badge and the alert are the storefront suite,another buyer's or a guest's call returns entries; the first order marked automatic; a renewal order without its renewal,"[AUTH role=USER_DEFAULT]
 [GQL-OP cancel]
 mutation { cancelProductSubscription(command: { subscriptionId: ""{{SUB_ID}}"", reason: ""AGENT-TEST cleanup"" }) { id } }
-[GQL-EXEC cancel]","VCST-6507 AC-16 · Catches: bugs/medium/BUG-Stale-Date-Save-Undoes-Skip.md (F-9, API half: characterization only; VCST key not yet filed) · Purpose:FUNC · Archetype:STALE · Technique:EG | R3-C1 (UI path gone, xAPI still accepts nextOrderDate unguarded). D_BACK = D0 + 3 days from the fixture alias SUBS_FX_DUE_DATE",Draft
+[GQL-EXEC cancel]","VCST-6864 AC-1, AC-13, AC-16, AC-17, AC-19 · Purpose:FUNC · Archetype:SCOPE · Technique:SEC · observed KB-E1DC5787 (same contract)",Draft
+SUB-GQL-015,"A prepared delivery's preview total is what the order then charges, and the ordered delivery stays in the open list",GraphQL > Product Subscriptions > Delivery preview,High,,,"Own active USER2 subscription with no open renewal, on a card that authorizes. The delivery is prepared inside the case (dated 2 days out: reminded, not yet ordered). Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_OK`. If the delivery is not Notified or holds another subscription the case is BLOCKED.",SUB_ID=@td(SUBS_FX_SUB_CARD_OK.id); PRODUCT_ID=@td(SUBS_FX_SUB_CARD_OK.product_id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_ID}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_ID}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due]
+[REST POST /api/product-subscription/scheduler/run]
+[WAIT seconds=20]
+[AUTH role=USER2]
+[GQL-OP before]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS before] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC before]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.id -> REN_ID]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.previewTotalMoney.amount -> PREVIEW]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.items.0.quantity -> QTY]
+[AUTH role=ADMIN_DEFAULT]
+[REST POST /api/product-subscription/renewals/{{REN_ID}}/process]
+[WAIT seconds=20]
+[AUTH role=USER2]
+[GQL-OP after]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS after] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC after]
+[GQL-CAPTURE after.data.subscriptionRenewals.items.0.orderId -> ORDER_ID]
+[GQL-OP order]
+query { order(id: ""{{ORDER_ID}}"") { total { amount } items { productId quantity } } }
+[GQL-EXEC order]","[DATA label=before] data.subscriptionRenewals.items.0.state = Notified {SPEC} (VCST-6865 AC-6)
+[COUNT label=before] data.subscriptionRenewals.items.0.items = 1 {SPEC} (VCST-6865 AC-17)
+[DATA label=before] data.subscriptionRenewals.items.0.previewTotalMoney.amount > 0 {SPEC} (VCST-6865 AC-24)
+[COUNT label=after] data.subscriptionRenewals.totalCount = 1 {SPEC} (VCST-6865 AC-6: an ordered delivery stays on the page; no second delivery)
+[DATA label=after] data.subscriptionRenewals.items.0.id = {{REN_ID}} {SPEC} (VCST-6865 AC-6)
+[DATA label=after] data.subscriptionRenewals.items.0.orderTotalMoney.amount = {{PREVIEW}} {SPEC} (VCST-6865 AC-23, AC-24: what was shown is what is ordered)
+[DATA label=order] data.order.total.amount = {{PREVIEW}} {SPEC} (VCST-6865 AC-24)
+[DATA label=order] data.order.items.0.productId = {{PRODUCT_ID}} {SPEC} (VCST-6864 AC-9)
+[DATA label=order] data.order.items.0.quantity = {{QTY}} {SPEC} (VCST-6864 AC-9)",[STOREFRONT] the card shows these amounts,the order total differs from the preview; the ordered delivery drops from the open list; two orders,"[AUTH role=USER2]
+[GQL-OP cancel]
+mutation { cancelProductSubscription(command: { subscriptionId: ""{{SUB_ID}}"", reason: ""AGENT-TEST cleanup"" }) { id } }
+[GQL-EXEC cancel]","VCST-6865 AC-6, AC-23, AC-24 · VCST-6864 AC-9 · Purpose:FUNC · Archetype:PARITY · Technique:ST",Draft
+SUB-GQL-016,"Retry payment after a decline makes one attempt per call, and with a working card pays the same order without a second one",GraphQL > Product Subscriptions > Retry payment,Critical,,,USER2 subscription whose renewal is RetryScheduled (card declines on renewal). Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT_RETRYING`. USER2 has an active saved card ending in the authorizing test number (any seeded subscription saves one); ProductSubscription.Customer.AllowChangePaymentMethod is TRUE. Otherwise BLOCKED.,SUB_ID=@td(SUBS_FX_SUB_CARD_SOFT_RETRYING.id); GOOD_LAST4=@td(SUBS_FX_CARD_OK.last4),"[AUTH role=USER2]
+[GQL-OP before]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS before] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC before]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.id -> REN_ID]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.orderId -> ORDER_ID]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.attemptCount -> A0]
+[GQL-OP declined]
+mutation($i: InputSubscriptionRenewalId!) { retrySubscriptionRenewalPayment(command: $i) { id state attemptCount orderId canRetryPayment } }
+[GQL-VARS declined] {""i"": {""renewalId"": ""{{REN_ID}}""}}
+[GQL-EXEC declined]
+[GQL-OP cards]
+query { savedPaymentMethods(storeId: ""{{STORE_ID}}"") { id last4 status isExpired } }
+[GQL-EXEC cards]
+[GQL-CAPTURE cards.data.savedPaymentMethods[?last4={{GOOD_LAST4}}].id -> GOOD_CARD]
+[GQL-OP card]
+mutation($i: InputChangeProductSubscription!) { changeProductSubscription(command: $i) { id storedPaymentMethodId } }
+[GQL-VARS card] {""i"": {""subscriptionId"": ""{{SUB_ID}}"", ""savedPaymentMethodId"": ""{{GOOD_CARD}}""}}
+[GQL-EXEC card]
+[GQL-OP paid]
+mutation($i: InputSubscriptionRenewalId!) { retrySubscriptionRenewalPayment(command: $i) { id state attemptCount orderId canRetryPayment } }
+[GQL-VARS paid] {""i"": {""renewalId"": ""{{REN_ID}}""}}
+[GQL-EXEC paid]
+[GQL-OP after]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state scheduledDate cutoffDate canSkip canRetryPayment attemptCount orderId previewTotalMoney { amount } orderTotalMoney { amount } items { subscriptionId productId quantity totalMoney { amount } } } } }
+[GQL-VARS after] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC after]
+[GQL-OP sub]
+query($id: String!) { productSubscription(id: $id) { status } }
+[GQL-VARS sub] {""id"": ""{{SUB_ID}}""}
+[GQL-EXEC sub]","[DATA label=before] data.subscriptionRenewals.items.0.state = RetryScheduled {SPEC} (VCST-6865 AC-10, AC-15)
+[DATA label=before] data.subscriptionRenewals.items.0.canRetryPayment = true {SPEC} (VCST-6865 AC-15: the alert carries Retry payment)
+[DATA label=declined] data.retrySubscriptionRenewalPayment.attemptCount = {{A0}} + 1 {SPEC} (VCST-6865 AC-15: one click, one attempt)
+[DATA label=declined] data.retrySubscriptionRenewalPayment.state = RetryScheduled {SPEC} (VCST-6865 AC-15: the buyer learns it failed again)
+[ERRORS label=card] errors[] empty {DOC}
+[DATA label=paid] data.retrySubscriptionRenewalPayment.state matches /^(Authorized|Completed)$/ {SPEC} (VCST-6865 AC-15)
+[DATA label=paid] data.retrySubscriptionRenewalPayment.orderId = {{ORDER_ID}} {SPEC} (VCST-6865 AC-15: the same order is paid)
+[DATA label=paid] data.retrySubscriptionRenewalPayment.canRetryPayment = false {SPEC} (VCST-6865 AC-15)
+[COUNT label=after] data.subscriptionRenewals.totalCount = 1 {SPEC} (VCST-6865 AC-6: no second delivery)
+[DATA label=sub] data.productSubscription.status = Active {SPEC} (VCST-6865 AC-10)
+[ERRORS label=declined] errors[] empty {SPEC} (the step must succeed for the case to prove anything)
+[ERRORS label=paid] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[ADMIN] one order and one authorized payment,two attempts per call; a second order; the card change ignored by the retry; the subscription left PastDue after the payment,"[AUTH role=USER2]
+[GQL-OP cancel]
+mutation { cancelProductSubscription(command: { subscriptionId: ""{{SUB_ID}}"", reason: ""AGENT-TEST cleanup"" }) { id } }
+[GQL-EXEC cancel]","VCST-6865 AC-10, AC-15 · Purpose:FUNC · Archetype:REPLAY · Technique:ST",Draft

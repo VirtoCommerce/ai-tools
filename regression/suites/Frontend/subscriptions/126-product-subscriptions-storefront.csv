@@ -820,7 +820,7 @@ One order subscribing p1 (percent plan, quantity 2) and p2 (quantity 1).",p1=@td
 [ACT] press the p1 name link
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] URL","[REL] price per item == the current catalog price of each product {SPEC} (VCST-6865 AC-20)
-[MATH] price per item x quantity = line total; the line total == subscription price x quantity from the server {SPEC} (VCST-6865 AC-22, AC-24)
+[MATH] price per item x quantity = line total, or the plan discount is shown next to it; the line total == subscription price x quantity from the server {SPEC} (VCST-6865 AC-22, AC-24)
 [MATH] header total == Estimated total == sum of line totals {SPEC} (VCST-6865 AC-23, AC-27)
 [DOM] 'Subscription SUB-...' under each name is plain text, not a link; quantity is read-only {SPEC} (VCST-6865 AC-17, AC-18)
 [NAV] the product name opens the product page {SPEC} (VCST-6865 AC-17)
@@ -828,7 +828,7 @@ One order subscribing p1 (percent plan, quantity 2) and p2 (quantity 1).",p1=@td
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
 [API] page totals equal the server delivery preview","totals that do not add up
 price per item shows the discounted price
-quantity editable",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-17, AC-18, AC-20, AC-22..AC-24, AC-26, AC-27 · Purpose:FUNC · Archetype:MONEY · Technique:BVA",Draft
+quantity editable",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-17, AC-18, AC-20, AC-22..AC-24, AC-26, AC-27 · Purpose:FUNC · Archetype:MONEY · Technique:BVA | KNOWN FAILURE (VCST-6865 run, 2026-12-28): $12.00 x 2 is shown as $21.60 and the 10% plan discount is not shown anywhere; record that assertion FAIL and run the rest",Draft
 SUBS-031,"Pause, resume a whole delivery - red dialog names every product, Paused block, Resume now without a dialog, other deliveries untouched",Product Subscriptions > Storefront > Subscriptions page > Pause and Resume,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1000,7 +1000,7 @@ Own subscriptions on cards that fail at renewal (hard decline) and need confirma
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
 [API] renewal states match the alerts; one order per delivery","failed delivery missing from the list
 counter wrong
-Retry reports success while the card declines",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-3, AC-4, AC-6, AC-10, AC-15, AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | payment-failed reason texts are VCST-7181 and not asserted",Draft
+Retry reports success while the card declines",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-3, AC-4, AC-6, AC-10, AC-15, AC-16 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | payment-failed reason texts are VCST-7181 and not asserted | KNOWN FAILURE (VCST-6865 run, 2026-12-28): a retry that is declined again shows the green message ""Payment retried.""",Draft
 SUBS-036,"Price increase waiting for review - warning alert with Confirm delivery, no price per item, total from the server; confirm orders once",Product Subscriptions > Storefront > Subscriptions page > Needs action,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1024,7 +1024,8 @@ Delivery prepared in the case (admin REST + scheduler, reminder sent), price rai
 [COUNT] after Confirm the alert is gone, the counter drops by 1, exactly one order at the confirmed total {SPEC} (VCST-6865 AC-15)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","catalog price shown that does not add up to the line total
 order at a price never shown
-price left raised",Restore the own product price; Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-10, AC-15, AC-21, AC-23, AC-24 · Purpose:FUNC · Archetype:MONEY · Technique:ST",Draft
+price left raised
+""N/A"" in the price column",Restore the own product price; Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-10, AC-15, AC-21, AC-23, AC-24 · Purpose:FUNC · Archetype:MONEY · Technique:ST | KNOWN FAILURE (VCST-6865 run, 2026-12-28): a prepared delivery whose price changed shows ""N/A"" as the price per item and no line total",Draft
 SUBS-037,"One delivery through its stages - upcoming, prepared with a change deadline, ordered; old ordered deliveries leave after 14 days",Product Subscriptions > Storefront > Subscriptions page > Delivery stages,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1041,7 +1042,7 @@ Delivery prepared, then ordered, in the case (admin REST + scheduler). Not reach
 [SETUP] wait past the cut-off for the order
 [ACT] reload the page
 [WAIT] the page has settled with no spinner visible
-[CAPTURE] hint, total, actions, order link
+[CAPTURE] hint, line totals, total, actions, order link
 [NAV] open the order link
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] order total
@@ -1051,10 +1052,12 @@ Delivery prepared, then ordered, in the case (admin REST + scheduler). Not reach
 [DOM] prepared: 'You can change or skip until <date>' with the cut-off date {SPEC} (VCST-6865 AC-25)
 [DOM] ordered: 'Ordered — it's on its way.' with no Skip {SPEC} (VCST-6865 AC-25)
 [REL] the ordered card total == the order total; before that == the server delivery preview {SPEC} (VCST-6865 AC-24)
-[COUNT] 13 days old is listed, 15 days old is not {SPEC} (VCST-6865 AC-6)","[CONSOLE] no unhandled JS error on the pages under test
+[COUNT] 13 days old is listed, 15 days old is not {SPEC} (VCST-6865 AC-6)
+[STATE] a prepared and an ordered card show a total for every line, like an upcoming one {SPEC} (VCST-6865 AC-17, AC-24)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","delivery listed twice
 Skip on an ordered delivery
-card total differs from the order",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-6, AC-24, AC-25 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA",Draft
+card total differs from the order
+line totals disappear once the delivery is prepared or ordered",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-6, AC-17, AC-24, AC-25 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | KNOWN FAILURE (VCST-6865 run, 2026-12-28): prepared and ordered cards have no line totals",Draft
 SUBS-038,"Empty, loading and load-error states of the Subscriptions page, with a working Try again",Product Subscriptions > Storefront > Subscriptions page > States,Medium,,,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
@@ -1080,3 +1083,39 @@ The buyer has no subscription.",front={{FRONT_URL}},"[NAV] {{FRONT_URL}}/account
 [STATE] Try again brings the page back {SPEC} (VCST-6865 AC-36)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","empty message shown for a failed request
 endless spinner",none,"VCST-6865 AC-34, AC-35, AC-36 · Purpose:FUNC · Archetype:FALLBACK · Technique:EP",Draft
+SUBS-039,"Order now on a page opened before the scheduler ordered the delivery - the buyer is told, no second order",Product Subscriptions > Storefront > Subscriptions page > Order now,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+AllowOrderNow is on for the store; with the flag off the item is hidden: BLOCKED (config).
+The delivery is ordered by the scheduler in the case (admin REST date + scheduler). Not ordered in 15 minutes: BLOCKED.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe product (card); record the subscription number S1
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the S1 card; leave the page open, do not reload it
+[SETUP] as ADMIN move the S1 next delivery date inside the cut-off; wait until the scheduler places its order (API); record the order number N1
+[ACT] on the page still open: S1 settings menu, 'Order now'
+[WAIT] the confirmation dialog is shown, or the page refuses
+[ACT] press 'OK' if the dialog is shown
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, the S1 cards
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] orders that hold S1 (API)","[COUNT] S1 has exactly one new order, N1 {SPEC} (VCST-6866 AC-17)
+[DOM] the buyer is told the delivery has already been ordered and the page catches up {SPEC} (VCST-6866 AC-17)","[CONSOLE] no unhandled JS error on the pages under test
+[API] one captured or authorized payment for S1 in this period","a second order for the same delivery
+a success message over a duplicate order",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-17; VCST-6865 exploratory E1 · Purpose:FUNC · Archetype:STALE · Technique:EG | KNOWN FAILURE (VCST-6865 run, 2026-12-28): a second order is placed and authorized with no warning. Order now is not described in any Cycle1 story: whether it stays is a PO question; if it is removed, retire this case and SUBS-011",Draft
+SUBS-040,A subscription that was never paid does not take Skip away from the paid ones in the same delivery,Product Subscriptions > Storefront > Subscriptions page > Skip,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer action AllowSkip is on for the store; with the flag off the action is hidden: BLOCKED (config), not FAIL.
+S1 is Active; S2 waits for its first payment (order placed, not paid); both have one next-delivery date (set the date in admin).",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 and pay (card): S1; subscribe p2 and leave the payment page without paying: S2
+[SETUP] as ADMIN set both next delivery dates to the same day
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the cards of that day: products, footer hint, actions offered; summary count
+[ACT] skip the S1 delivery if Skip is offered
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] S1 and S2 next delivery dates (API)","[DOM] Skip delivery is offered for S1 {SPEC} (VCST-6865 AC-12)
+[DOM] the footer hint and the actions agree: a card that says it can be skipped offers Skip {SPEC} (VCST-6865 AC-25)
+[REL] after the skip S1 moves by one frequency {SPEC} (VCST-6866 AC-3)",[CONSOLE] no unhandled JS error on the pages under test,no Skip on the whole card while the footer says it can be skipped,Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-12, AC-25; VCST-6866 AC-3 · Purpose:FUNC · Archetype:SCOPE · Technique:EG | KNOWN FAILURE (VCST-6865 run, 2026-12-28): Skip disappears for the whole card. Whether an unpaid subscription belongs in the list at all is a PO question",Draft
