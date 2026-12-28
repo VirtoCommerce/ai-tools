@@ -114,7 +114,14 @@
 [ACT] Select 'Personal account'
 [ACT] Fill every required field except the passwords with valid data
 [WAIT] the fields hold their values: a unique AGENT-TEST- email, a first and last name of letters only
-[CAPTURE] the password requirements the page lists (minimum length, minimum unique characters, required character kinds)
+[REST-OP policy]
+POST {{BACK_URL}}/graphql
+Content-Type: application/json
+Body: {""query"": ""{ store(storeId: \""{{STORE_ID}}\"") { settings { passwordRequirements { requiredLength requiredUniqueChars requireDigit requireLowercase requireUppercase requireNonAlphanumeric } } } }""}
+[REST-EXEC policy]
+[CAPTURE] POLICY = the store's passwordRequirements; LISTED = the password requirements the page lists (minimum length, minimum unique characters, required character kinds)
+[ASSERT] LISTED names every rule POLICY turns on, with the same numbers
+[ASSERT] POLICY is not weaker than the documented minimum: 8 characters, a digit, a lowercase letter, an uppercase letter and a special character. A stand whose own configuration sets a weaker policy (vcptcore-qa: 3 characters, 2 unique) is recorded as ENV_CONFIG in the notes; on any other stand a weaker policy is a FAIL
 [ACT] Fill 'Password' with a value that breaks one listed rule (for example one character shorter than the listed minimum)
 [ACT] Fill 'Confirm password' with the same value
 [WAIT] both fields hold the value
@@ -128,9 +135,11 @@
 [WAIT] both fields hold the value
 [ACT] Click 'Sign up'
 [WAIT] the 'Registration completed' page is shown
-[ASSERT] The registration is accepted","[DOM] The 'Sign up' form lists the password requirements by the 'Password' field
+[ASSERT] The registration is accepted","[DATA] POLICY requires at least 8 characters, a digit, a lowercase letter, an uppercase letter and a special character; on a stand configured weaker on purpose this is recorded as ENV_CONFIG, not as a pass of the policy {OBSERVED} (vcst-qa 8 characters and all four kinds, vcptcore-qa 3 characters and 2 unique; store.settings.passwordRequirements, 2026-12-28)
+[DOM] LISTED equals POLICY: no rule is missing and no number differs
+[DOM] The 'Sign up' form lists the password requirements by the 'Password' field
 [DOM] Each password that breaks a listed rule is refused with that rule's message, and no account is created
-[DOM] Submitting a password that meets every listed rule shows 'Registration completed'","[CONSOLE] no TypeError or JS errors",No password requirements listed; a password that breaks a listed rule is accepted or refused without a message; a password that meets every listed rule is refused; console TypeError,"Delete the registered account: GET {{BACK_URL}}/api/platform/security/users/{the AGENT-TEST email} to read id and memberId, DELETE {{BACK_URL}}/api/platform/security/users?names={userName}, DELETE {{BACK_URL}}/api/members?ids={memberId}. Do the same for any account a refused password created",regression-qa-theme-26.csv | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-c (2026-12-28),"Automated"
+[DOM] Submitting a password that meets every listed rule shows 'Registration completed'","[CONSOLE] no TypeError or JS errors",The page lists fewer rules than the store's policy; the policy is weaker than the documented minimum on a stand not configured so; No password requirements listed; a password that breaks a listed rule is accepted or refused without a message; a password that meets every listed rule is refused; console TypeError,"Delete the registered account: GET {{BACK_URL}}/api/platform/security/users/{the AGENT-TEST email} to read id and memberId, DELETE {{BACK_URL}}/api/platform/security/users?names={userName}, DELETE {{BACK_URL}}/api/members?ids={memberId}. Do the same for any account a refused password created",regression-qa-theme-26.csv | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-c (2026-12-28),"Automated"
 "AUTH-013","Email Verification - Without","Registration > Email","Medium","BL-AUTH-001","ECL-6.1","Email verification disabled in admin; test email available
 The store setting Stores.EmailVerificationEnabled=false on the store under test (a store-setting change). On vcst B2B-store it is true (Required=false), so on vcst this case is BLOCKED (condition not met) until the setting is changed (KB-AC4B6E46)","url={{FRONT_URL}}/sign-up;email=noverify+{{timestamp}}@example.com;password={{USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-up
 [ACT] Register new account with valid unique email
@@ -501,7 +510,8 @@ Storefront login page accessible; a DEDICATED lockout-test user exists (never us
 [NETWORK] No 5xx errors during any attempt
 [CONSOLE] No TypeError or JS errors","No error shown after failed attempts; 6th attempt with correct password succeeds and user logs in (VCST-5074 regression — lockout not enforced); account existence revealed in lockout message; console TypeError; 500 on any attempt","[SETUP] Create AGENT-TEST-lockout-sf@test.virtocommerce.com via admin if not exists
 [TEARDOWN] Unlock account via POST {{BACK_URL}}/api/platform/security/users/<id>/unlock with admin Bearer token; delete AGENT-TEST- user","VCST-5074, VCST-5149 | Behavior:auth.lockout.temporary | DataProfile:profile.auth.lockout-temporary | Promoted: REG-2026-11-26-0300-W1 (2026-11-26)",Automated
-"AUTH-028",Login on Behalf — Operator With an Organization Login on behalf Role Clicks 'Login on behalf' at /company/members — Confirmation Modal Then Impersonate Flow,Login > Impersonation > Company Members Entry Point,"High","BL-AUTH-005, BL-AUTH-006","ECL-14.1","[PRE:CLEAR_SESSION]
+"AUTH-028",Login on Behalf — Operator With an Organization Login on behalf Role Clicks 'Login on behalf' at /company/members — Confirmation Modal Then Impersonate Flow,Login > Impersonation > Company Members Entry Point,"High","BL-AUTH-005, BL-AUTH-006","ECL-14.1","[EXCLUSIVE:Customer.MembershipRolesWhitelist]
+[PRE:CLEAR_SESSION]
 [SETUP] TEST_ENV=<env> node scripts/seed-data/auth/lob-org-fixtures.mjs create --users op,tA
 The script creates its own disposable data and prints a handle H. op = the operator: a Customer holding no Org Maintainer role, whose Login on behalf comes from the script's own role (H.roles.ORG) on its membership in organization A (platform:security:loginOnBehalf, scope OrganizationScope). tA = an active member of A. A non-zero exit = BLOCKED with the script output, never FAIL. The stand needs VirtoCommerce.Customer with vc-module-customer#337 and a theme with vc-frontend#2830, else BLOCKED for the build. The script also appends its role name to the global Customer.MembershipRolesWhitelist for the duration of the run (shared by every store on the stand); teardown removes only that entry.
 The operator role needs a scope on the Login on behalf permission. /company/members is the operator's own organization's roster (KB-02238DE5). PR #2280 inserts a confirmation modal between clicking 'Login on behalf' and navigating to /account/impersonate/{userId}. State: authenticated as the operator → confirmation modal → OK → silent impersonation.",front_url={{FRONT_URL}}; password=env DEFAULT_TEST_PASSWORD; accounts=created by the case,"[SETUP] create the data as written in Preconditions

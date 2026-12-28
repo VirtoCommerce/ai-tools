@@ -2,12 +2,12 @@
 /**
  * lob-org-fixtures.mjs — per-case CREATOR for Login on behalf with the organization scope (VCST-6608 part 2).
  *
- * Used by cases of suites 008, 031, 049 and 082. Every run creates its own disposable data and removes it:
+ * Used by cases of suites 008, 031, 049b and 082. Every run creates its own disposable data and removes it:
  *   TEST_ENV=<env> node scripts/seed-data/auth/lob-org-fixtures.mjs create [--users a,b,c] [--out <handle.json>]
  *   TEST_ENV=<env> node scripts/seed-data/auth/lob-org-fixtures.mjs teardown --run <id>
  *
  * Creates: organizations A and B; role ORG (platform:security:loginOnBehalf, scope OrganizationScope),
- * appends that ONE role name to Customer.MembershipRolesWhitelist; and the accounts below.
+ * appends that ONE role name to Customer.MembershipRolesWhitelist (an empty list allows every role and is left empty); and the accounts below.
  *
  *   op          Customer, member of A (default) and B, role ORG in A only          (always created)
  *   opMfa       like op, with two-factor sign-in enabled
@@ -27,15 +27,15 @@
  */
 import '../../lib/sync-stdio.mjs';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync, lstatSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { assertSafeTarget, auth, api, log, STORE_ID } from '../../lib/seed-common.mjs';
 
 const WHITELIST = 'Customer.MembershipRolesWhitelist';
 const LOB = 'platform:security:loginOnBehalf';
 const PREFIX = 'AGENT-TEST-LOBORG';
-const DIR = join(tmpdir(), 'lob-org-fixtures');
+const DIR = join(tmpdir(), `lob-org-fixtures-${userInfo().username.replace(/[^\w.-]/g, '')}`);
 const STRONG_PERMISSIONS = ['platform:security:access', 'platform:security:read', 'platform:security:update', 'platform:security:update:role'];
 
 const ROSTER = {
@@ -58,10 +58,20 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const q = encodeURIComponent;
 const read = (path) => api('GET', path, null, { expectStatus: [200, 204, 404] }).then((r) => (r && r.id ? r : null));
 const ledgerPath = (run) => join(DIR, `ledger-${run}.json`);
-const save = (led) => { mkdirSync(DIR, { recursive: true }); writeFileSync(ledgerPath(led.run), JSON.stringify(led, null, 2)); };
+const save = (led) => { privateDir(); writeFileSync(ledgerPath(led.run), JSON.stringify(led, null, 2), { mode: 0o600 }); };
+const roleName = (run, key) => `${PREFIX}-${run}-${key}`;
+const userNameOf = (run, key) => `agent-test-lob-${key.toLowerCase()}-${run}@example.com`;
+
+/** The ledger names what teardown deletes, so its folder must be ours alone (POSIX; on Windows %TEMP% is per user). */
+function privateDir() {
+  mkdirSync(DIR, { recursive: true, mode: 0o700 });
+  const st = lstatSync(DIR);
+  const foreign = process.getuid && (st.uid !== process.getuid() || (st.mode & 0o022));
+  if (!st.isDirectory() || foreign) throw new Error(`refusing ${DIR}: another local user could have planted it`);
+}
 
 async function createRole(led, key, permissions) {
-  const name = `${PREFIX}-${led.run}-${key}`;
+  const name = roleName(led.run, key);
   const body = { id: name, name, description: 'VCST-6608 temporary QA role', permissions };
   led.roles.push({ key, id: name, name }); save(led);
   const scoped = permissions.some((p) => p.assignedScopes?.length);
@@ -80,18 +90,26 @@ async function createRole(led, key, permissions) {
   return { roleId: back.id, roleName: back.name };
 }
 
-/** Append or remove OUR role name only; the list is re-read right before the write. */
-async function whitelist(roleName, present) {
-  const setting = await api('GET', `/api/platform/settings/${WHITELIST}`);
-  const values = setting.allowedValues || [];
-  if (values.includes(roleName) === present) return;
-  setting.allowedValues = present ? [...values, roleName] : values.filter((v) => v !== roleName);
-  await api('POST', '/api/platform/settings', [setting], { expectStatus: [200, 204] });
+/**
+ * Append or remove OUR role name only. An empty list means "no restriction": appending to it would block every
+ * other role on the stand. The write replaces the whole list, so read it back: a parallel run can drop our entry.
+ */
+async function whitelist(name, present) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const setting = await api('GET', `/api/platform/settings/${WHITELIST}`);
+    const values = setting.allowedValues || [];
+    if (values.includes(name) === present || (present && !values.length)) return;
+    setting.allowedValues = present ? [...values, name] : values.filter((v) => v !== name);
+    await api('POST', '/api/platform/settings', [setting], { expectStatus: [200, 204] });
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  const values = (await api('GET', `/api/platform/settings/${WHITELIST}`)).allowedValues || [];
+  if (values.includes(name) !== present) throw new Error(`${WHITELIST}: ${name} was not ${present ? 'added' : 'removed'} (another session writes the list?)`);
 }
 
 async function createUser(led, key, roles) {
   const spec = ROSTER[key];
-  const userName = `agent-test-lob-${key.toLowerCase()}-${led.run}@example.com`;
+  const userName = userNameOf(led.run, key);
   const password = spec.randomPassword ? `Aa1!${randomBytes(12).toString('hex')}` : process.env.DEFAULT_TEST_PASSWORD;
   if (!password) throw new Error('DEFAULT_TEST_PASSWORD is not set');
   const fullName = `${spec.name} ${led.run}`;
@@ -164,13 +182,36 @@ async function create() {
   console.log(JSON.stringify(handle, null, 2));
 }
 
+/** Every ledger entry must carry this run's marker on the platform too; a foreign id stops the teardown. */
+async function assertOurs(led) {
+  const bad = [];
+  for (const r of led.roles) if (r.id !== roleName(led.run, r.key) || r.name !== r.id) bad.push(`role ${r.id}`);
+  for (const o of Object.values(led.orgs)) {
+    const org = await read(`/api/members/${q(o.id)}`);
+    if (org && org.outerId !== `${PREFIX}:${led.run}`) bad.push(`organization ${o.id}`);
+  }
+  for (const [key, u] of Object.entries(led.users)) {
+    const user = await read(`/api/platform/security/users/${q(u.userName)}`);
+    const contact = await read(`/api/members/${q(u.memberId)}`);
+    if (u.userName !== userNameOf(led.run, key) || (user && u.id && user.id !== u.id)) bad.push(`user ${u.userName}`);
+    if (contact && contact.outerId !== `${PREFIX}:${led.run}:${key}`) bad.push(`contact ${u.memberId}`);
+    for (const id of Object.values(u.memberships)) {
+      const m = await read(`/api/customer/organization-memberships/${q(id)}`);
+      if (m && m.userId !== u.id) bad.push(`membership ${id}`);
+    }
+  }
+  if (bad.length) throw new Error(`refusing to delete, not of run ${led.run}: ${bad.join('; ')}`);
+}
+
 async function teardown() {
   const run = arg('--run');
   if (!run || !/^[0-9a-f]{8}$/.test(run)) throw new Error('teardown needs --run <8 hex chars>');
+  privateDir();
   if (!existsSync(ledgerPath(run))) throw new Error(`no ledger for run ${run} at ${ledgerPath(run)}`);
   const led = JSON.parse(readFileSync(ledgerPath(run), 'utf8'));
   if (led.host !== new URL(process.env.BACK_URL).host) throw new Error(`run ${run} was created on ${led.host}; bind that env`);
   const del = (path) => api('DELETE', path, null, { expectStatus: [200, 204, 404] });
+  await assertOurs(led);
   const users = Object.values(led.users);
   // A case can make the platform recreate a membership, so delete what the user holds now, not only the ledger's ids.
   const held = async (u) => (u.id ? (await api('POST', '/api/customer/organization-memberships/search', { userId: u.id, take: 100 })).results || [] : []).map((m) => m.id);

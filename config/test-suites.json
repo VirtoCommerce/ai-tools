@@ -4,7 +4,7 @@
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
     "generated": "2026-12-28",
-    "totalSuites": 194,
+    "totalSuites": 195,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -1406,7 +1406,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P0",
-      "testCount": 82,
+      "testCount": 76,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1419,9 +1419,29 @@
       "customerApplicability": "universal",
       "lanes": {
         "machine": 3,
-        "browser": 79,
+        "browser": 73,
         "manual": 0
       }
+    },
+    {
+      "id": "049b",
+      "name": "Login on behalf API (organization scope)",
+      "file": "regression/suites/Backend/api/049b-login-on-behalf-api.csv",
+      "domain": "auth-security",
+      "layer": "backend",
+      "concern": "api",
+      "priority": "P0",
+      "testCount": 6,
+      "estimatedMinutes": 10,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "api",
+        "rest",
+        "auth",
+        "impersonation"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "universal"
     },
     {
       "id": "050a",
@@ -4897,7 +4917,8 @@
         "078d",
         "039",
         "044",
-        "049"
+        "049",
+        "049b"
       ]
     },
     "purchase-flow": {

@@ -1326,7 +1326,6 @@ The pre-state must be read under the ACTIVE organization @td(MULTI_ORG_TF_BR_ALT
 [ACT] add the second product with the quantity stepper
 [WAIT] the cart badge updates
 [ACT] record the quantity the stepper added
-[WAIT] the cart badge updates a second time
 [NAV] {{FRONT_URL}}/cart
 [WAIT] the cart page renders with its line items
 [ACT] record the pre-state line count
