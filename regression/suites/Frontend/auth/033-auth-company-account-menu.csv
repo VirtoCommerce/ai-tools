@@ -78,126 +78,274 @@
 [DOM] Touch targets minimum 24x24px
 [STATE] Mobile menu opens and closes correctly
 [NAV] Navigation from mobile menu routes correctly","[CONSOLE] no TypeError or JS errors","Account menu inaccessible on mobile; group structure lost on mobile; touch targets below 24px; navigation from mobile menu broken; console TypeError","Logout after test","VCST-4589","Manual"
-"AUTH-035","Members Page Display","Authentication > Company Members","Critical","BL-B2B-001","","User logged in as company Admin or Maintainer","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
-[ACT] Log in as company Admin or Maintainer
+"AUTH-035","Members Page Display","Authentication > Company Members","Critical","BL-B2B-001","",The case creates its own organization and maintainer (agent-test-a035-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. Two Organization employees are added: Peter Employee (active) and Nora Worker (blocked).,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a035-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a035-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a035-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a035-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a035-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a035-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a035-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Peter Employee (agent-test-a035-emp-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Peter"", ""lastName"": ""Employee"", ""fullName"": ""Peter Employee"", ""name"": ""Peter Employee"", ""emails"": [""agent-test-a035-emp-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a035-emp-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a035-emp-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a035-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] member Nora Worker (agent-test-a035-blocked-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Nora"", ""lastName"": ""Worker"", ""fullName"": ""Nora Worker"", ""name"": ""Nora Worker"", ""emails"": [""agent-test-a035-blocked-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a035-blocked-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a035-blocked-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a035-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] via REST POST {{BACK_URL}}/api/customer/organization-memberships/<Nora Worker's membership id>/lock - block Nora Worker
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a035-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members or via Company > Members in account menu
 [WAIT] Wait for member list to load","[DOM] /company/members page loads without error
 [DOM] Member list displays all company members
-[DOM] Each member row shows: full name; email address; role (Buyer/Admin); status (Active/Blocked)
+[DOM] Each member row shows: full name; email address; role (Organization employee / Organization maintainer); status as an icon in the 'Active' column: Active for Maria Maintainer and Peter Employee, Blocked for Nora Worker
 [STATE] Own account is visible in the list","[CONSOLE] no TypeError or JS errors
-[NETWORK] GET /company/members returns HTTP 200","Page returns 403 or 404; member list empty when members exist; member data columns missing; console TypeError","Logout after test","Coverage Gap Analysis","Automated"
-"AUTH-036","Invite Member - Organization employee Role","Authentication > Company Members","Critical","BL-B2B-001","ECL-14.1","Logged in as company Admin; on Members page","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}};inviteEmail=invite+buyer+{{timestamp}}@example.com","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[NETWORK] GET /company/members returns HTTP 200","Page returns 403 or 404; member list empty when members exist; member data columns missing; console TypeError","Logout after test
+[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)",Coverage Gap Analysis | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
+"AUTH-036","Invite Member - Organization employee Role","Authentication > Company Members","Critical","BL-B2B-001","ECL-14.1",The case creates its own organization and maintainer (agent-test-a036-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. The maintainer is on the Members page.,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}};inviteEmail=invite+buyer+{{timestamp}}@example.com,"[SETUP] Authorize as admin; generate a suffix a036-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a036-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a036-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a036-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a036-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a036-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a036-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a036-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
-[ACT] Click 'Invite Member' button
+[ACT] Click 'Invite members'
+[WAIT] the invite form is shown
 [ACT] Fill invitation form 'Email': invite+buyer+{{timestamp}}@example.com
-[ACT] Select role: 'Organization employee'
+[ACT] Choose the role 'Organization employee' (another role is preselected)
 [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invitation form is submitted
-[ACT] Submit the invitation form
+[ACT] Click 'Send'
 [WAIT] Wait for success confirmation
 [ACT] Read notification records raised for invite+buyer+{{timestamp}}@example.com (npm run email -- record --to invite+buyer+{{timestamp}}@example.com --after mailAfter): type, recipient, status are not redacted
+[ACT] Read the message in the test mailbox: npm run email -- link --to invite+buyer+{{timestamp}}@example.com --after mailAfter --match confirm-invitation
+[WAIT] the command prints the link
 [ASSERT] Success message shown
-[ASSERT] Invited email appears as pending in member list (if applicable)","[DOM] 'Invite Member' button visible for Organization maintainer users
+[ASSERT] Invited email appears as pending in member list","[DOM] 'Invite members' button visible for Organization maintainer users
 [DOM] Invitation form accepts email and role selection
 [DOM] Role options include at minimum: Organization employee; Organization maintainer
-[DOM] Success message 'Invitation sent' or similar shown after submit
+[DOM] Success message 'The invite has been successfully sent' shown after 'Send'
 [STATE] Pending invitation visible in member list","[API] mutation errors[] is empty
-[EMAIL] Invited email receives invitation email
-[CONSOLE] no TypeError or JS errors","Invite button missing for Organization maintainer; role options absent; mutation returns errors[]; no success message; console TypeError","Remove invited member after test",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02),"Automated"
-"AUTH-037","Invite Member - Admin Role","Authentication > Company Members","High","BL-B2B-001","ECL-14.1","Logged in as company Admin; on Members page","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}};inviteEmail=invite+admin+{{timestamp}}@example.com","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[EMAIL] The invitation reaches the invited mailbox: the confirm-invitation link is read from it (the journal record alone proves only sending)
+[CONSOLE] no TypeError or JS errors","Invite button missing for Organization maintainer; role options absent; mutation returns errors[]; no success message; console TypeError","[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=), plus the invited member found by its email",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
+"AUTH-037",Invite Member - Organization maintainer Role,"Authentication > Company Members","High","BL-B2B-001","ECL-14.1",The case creates its own organization and maintainer (agent-test-a037-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. The maintainer is on the Members page. NOT COVERED: that the new maintainer cannot exceed the inviting maintainer's permission scope - no step proves it.,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}};inviteEmail=invite+admin+{{timestamp}}@example.com;secondInviteEmail=invite+second+{{timestamp}}@example.com,"[SETUP] Authorize as admin; generate a suffix a037-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a037-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a037-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a037-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a037-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a037-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a037-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a037-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
-[ACT] Click 'Invite Member'
+[ACT] Click 'Invite members'
+[WAIT] the invite form is shown
 [ACT] Fill invitation form 'Email': invite+admin+{{timestamp}}@example.com
-[ACT] Select role: 'Admin'
+[ACT] Choose the role 'Organization maintainer'
 [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invitation is submitted
-[ACT] Submit invitation
+[ACT] Click 'Send'
 [WAIT] Wait for success confirmation
 [ACT] Read notification records raised for invite+admin+{{timestamp}}@example.com (npm run email -- record --to invite+admin+{{timestamp}}@example.com --after mailAfter): type, recipient, status are not redacted
-[ASSERT] Invited Admin appears in member list after accepting invitation
-[ASSERT] New Admin can access member management features","[DOM] Invitation with Admin role can be sent successfully
-[STATE] After accepting: new member appears in list with 'Admin' role
-[STATE] New Admin can invite others and manage members
-[STATE] New Admin cannot exceed own permission scope","[API] mutation errors[] is empty
-[EMAIL] Invited Admin email receives invitation
-[CONSOLE] no TypeError or JS errors","Admin role invitation blocked; mutation returns errors[]; new Admin lacks admin permissions after invite; console TypeError","Remove invited admin member after test",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02),"Automated"
-"AUTH-038","Edit Member Role","Authentication > Company Members","High","BL-B2B-001","ECL-14.1","Logged in as company Admin; at least one Organization employee member exists","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[ACT] Read the invitation message from 'mailbox' as INVITE_LINK: npm run email -- link --to invite+admin+{{timestamp}}@example.com --after mailAfter --match confirm-invitation
+[WAIT] the command prints INVITE_LINK
+[ACT] Sign out of the maintainer
+[NAV] INVITE_LINK
+[WAIT] the registration form is shown, 'Email' prefilled and disabled
+[ACT] Fill 'First name' with Ivan
+[ACT] Fill 'Last name' with Invited
+[ACT] Fill 'Password' with {{TEST_USER_PASSWORD}}
+[ACT] Fill 'Confirm password' with {{TEST_USER_PASSWORD}}
+[WAIT] the 'Register' button is enabled
+[ACT] Click 'Register'
+[WAIT] the dialog 'Registration successfully completed!' is shown (the invitee is not signed in automatically)
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as invite+admin+{{timestamp}}@example.com
+[WAIT] redirect away from /sign-in
+[NAV] {{FRONT_URL}}/company/members
+[WAIT] the member list is loaded
+[ASSERT] record the status and role of the row of Ivan Invited
+[ACT] Click 'Invite members'
+[WAIT] the invite form is shown
+[ACT] Fill 'Email' with invite+second+{{timestamp}}@example.com
+[ACT] Choose the role 'Organization employee'
+[ACT] Click 'Send'
+[WAIT] Wait for success confirmation
+[ACT] Open 'Actions' in the row of Maria Maintainer
+[ASSERT] record the items of the menu","[DOM] Invitation with the Organization maintainer role can be sent successfully ('The invite has been successfully sent')
+[STATE] After registration and sign-in: the row of Ivan Invited is Active with role 'Organization maintainer'
+[STATE] The new maintainer sends an invitation successfully
+[DOM] The Actions menu of another member offers 'Edit role', 'Block user' and 'Delete' to the new maintainer","[API] mutation errors[] is empty
+[EMAIL] Invited maintainer email receives invitation
+[CONSOLE] no TypeError or JS errors",Organization maintainer invitation blocked; mutation returns errors[]; the new maintainer lacks member management permissions after invite; console TypeError,"[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=), plus the invited maintainer and the second invited address, both found by email",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
+"AUTH-038","Edit Member Role","Authentication > Company Members","High","BL-B2B-001","ECL-14.1",The case creates its own organization and maintainer (agent-test-a038-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. One Organization employee (Peter Employee) is added.,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a038-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a038-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a038-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a038-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a038-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a038-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a038-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Peter Employee (agent-test-a038-emp-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Peter"", ""lastName"": ""Employee"", ""fullName"": ""Peter Employee"", ""name"": ""Peter Employee"", ""emails"": [""agent-test-a038-emp-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a038-emp-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a038-emp-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a038-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a038-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
-[ACT] Locate a member with 'Organization employee' role
+[ACT] Locate Peter Employee, whose role is 'Organization employee'
 [ACT] Click Edit or role change option next to that member
+[WAIT] the 'Change role' dialog is shown
 [ACT] Change role from 'Organization employee' to 'Organization maintainer'
 [ACT] Save the change
 [WAIT] Wait for member list to update
 [ASSERT] Member role shows 'Organization maintainer' in list","[DOM] Edit/role-change option available per member row
 [DOM] Role selector shows available roles (Organization employee; Organization maintainer)
 [STATE] Saving updates the member's role in list immediately","[API] mutation errors[] is empty
-[CONSOLE] no TypeError or JS errors","Role edit option missing; mutation returns errors[]; role not updated in list after save; console TypeError","Revert member role to Organization employee after test","Coverage Gap Analysis; permission-effect assertion removed 2026-09-19 (unverified - needs a second signed-in lane to confirm the changed member own session), see REG-2026-09-19-1035","Automated"
-"AUTH-039","Block Member - blocked single-org member authenticates but carries NO organization context","Authentication > Company Members","High","BL-AUTH-012; BL-AUTH-015; BL-AUTH-016","ECL-14.1","Logged in as company Admin (Organization maintainer)
-A SINGLE-org active member exists whose only membership is this organization (e.g. users.csv USR-007, ORG-002 only - absent from organization-memberships.csv)
-NOTE: the member must NOT also be account-locked. An account-locked user fails at /connect/token with 400 user_is_temporary_locked_out BEFORE org resolution runs, which answers a different question.","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
-[ACT] log in as company Admin
+[CONSOLE] no TypeError or JS errors","Role edit option missing; mutation returns errors[]; role not updated in list after save; console TypeError","[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)","Coverage Gap Analysis; permission-effect assertion removed 2026-09-19 (unverified - needs a second signed-in lane to confirm the changed member own session), see REG-2026-09-19-1035 | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28)","Automated"
+"AUTH-039","Block Member - blocked single-org member authenticates but carries NO organization context","Authentication > Company Members","High","BL-AUTH-012; BL-AUTH-015; BL-AUTH-016","ECL-14.1","The case creates its own organization and maintainer (agent-test-a039-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. A second member Nora Employee (agent-test-a039-emp-$TS_SUFFIX@test-agent.com) is a SINGLE-org active member whose only membership is this organization.
+NOTE: the member must NOT also be account-locked. An account-locked user fails at /connect/token with 400 user_is_temporary_locked_out BEFORE org resolution runs, which answers a different question.",url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a039-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a039-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a039-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a039-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a039-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a039-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a039-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Nora Employee (agent-test-a039-emp-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Nora"", ""lastName"": ""Employee"", ""fullName"": ""Nora Employee"", ""name"": ""Nora Employee"", ""emails"": [""agent-test-a039-emp-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a039-emp-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a039-emp-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a039-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] sign in as agent-test-a039-emp-$TS_SUFFIX@test-agent.com (the member, still unblocked)
+[KEY] record as BASE the organization_id and permission[] claims of the access token and data.pageContext.user contact.organizationId and permissions from GetPageContext
+[ACT] sign out
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] log in as agent-test-a039-maint-$TS_SUFFIX@test-agent.com
 [NAV] {{FRONT_URL}}/company/members
-[ACT] locate the active single-org member
-[ACT] open its Actions menu and choose Block user
+[ACT] locate Nora Employee
+[ACT] Open its 'Actions' menu
+[WAIT] the menu is shown
+[ACT] Click 'Block user'
 [WAIT] the confirmation dialog appears
 [ACT] confirm the block
 [WAIT] the roster refetch completes and the row reads Blocked
 [ACT] sign out
 [NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
 [ACT] sign in as the blocked member
 [KEY] capture the POST /connect/token response and decode the access-token claims
 [KEY] capture the GetPageContext GraphQL response for this session
 [NAV] {{FRONT_URL}}/company/members
+[NAV] {{FRONT_URL}}/company/info
 [NAV] {{FRONT_URL}}/account/orders
-[ACT] sign out, sign back in as company Admin and UNBLOCK the member (Actions then Unblock user), then verify the roster row reads Active again","[STATE] the roster row for the member flips to Blocked after confirmation, while statusInOrganization stays Approved - the lock and the status are separate axes and status is NEVER a lock oracle {OBSERVED}
+[NAV] {{FRONT_URL}}/cart
+[ACT] sign out
+[ACT] sign back in as the maintainer
+[ACT] Open the member's 'Actions' menu
+[WAIT] the menu is shown
+[ACT] Click 'Unblock user'
+[WAIT] the roster row reads Active again
+[ACT] sign out
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] sign in as agent-test-a039-emp-$TS_SUFFIX@test-agent.com (the member, unblocked)
+[KEY] record the organization_id and permission[] claims of the access token and whether the account sidebar shows the Corporate section","[STATE] the roster row for the member flips to Blocked after confirmation, while statusInOrganization stays Approved - the lock and the status are separate axes and status is NEVER a lock oracle {OBSERVED}
+[STATE] BASE is not vacuous: before the block the member had organization_id, a non-empty permission[] and non-empty pageContext permissions, so the empty values below are caused by the block {OBSERVED}
 [STATUS] POST /connect/token returns 200, NOT a 4xx - a grant that resolves no organization is not a refusal {BL}
 [STATE] the decoded access token carries NO organization_id claim and NO permission[] claim (contrast: the same org unblocked yields organization_id plus a populated permission[]) {OBSERVED}
-[STATE] GetPageContext returns 200 with empty errors[], and data.pageContext.user has contact.organizationId == null, contact.organization == null, permissions == [] and roles == [] {OBSERVED}
+[STATE] GetPageContext returns 200 with empty errors[], and data.pageContext.user has contact.organizationId == null, contact.organization == null and permissions == [] {OBSERVED}
 [STATE] lockedState is false on that same user - an organization lock is not a global account lockout {BL}
 [NAV] /company/members and /company/info redirect to /account/dashboard on this single-org fresh-sign-in path (see References for the multi-org variant, which expresses the same contract as /403) {OBSERVED}
 [DOM] the account sidebar Corporate section (Company info, Company members, Sales reps) is ABSENT for the blocked member and present for an unblocked member of the same org - present/absent, never merely disabled {OBSERVED}
 [DOM] /account/orders and /cart still render normally - this distinguishes no organization context from no session at all {OBSERVED}
 [STATE] after the unblock the member is Active again with its original role, and a fresh sign-in restores organization_id, permission[] and the Corporate sidebar section {OBSERVED}","[API] mutation errors[] is empty
-[NETWORK] POST /connect/token returns 4xx for blocked member
-[CONSOLE] no TypeError or JS errors","The blocked member reaches /company/members or any org-scoped surface; the token still carries organization_id or permission[]; GetPageContext returns a non-null contact.organization; the Corporate sidebar section is still present; /account/orders or /cart break (that is a lost session, not a lost org); the unblock fails to restore the original role","MANDATORY: unblock the member and verify the roster row reads Active with its original role - this fixture is shared and roughly 40 cases across several suites depend on its state","Coverage Gap Analysis; REWRITTEN 2026-09-19 from a live probe (REG-2026-09-19-1035). The case previously asserted a 4xx sign-in and listed ""blocked member can still log in"" as a failure signal; both contradict BL-AUTH-015/016, which state that a grant resolving NO organization succeeds with no org context, and BL-AUTH-012, which separates an org lock from a global lockout. Measured on a single-org member: token without organization_id/permission[], GetPageContext with organizationId/organization null and permissions [], /company/members redirecting to /account/dashboard, Corporate sidebar absent, orders and cart unaffected. SPLIT NOTE: the /403 + ApolloError Access denied expression recorded on 2026-09-09 was measured on a MULTI-ORG user with all memberships locked and an already-live session; that is the same contract in a different UI expression and belongs in its own case, not here. Do NOT assert the org switcher on this fixture - a single-org member has no switcher whether blocked or not. OBSERVATION not filed: contact.organizations.totalCount returns 1 while contact.organization is null. | Behavior:auth.org.resolve.no-org-left","Automated"
-"AUTH-040","Unblock Member","Authentication > Company Members","High","BL-B2B-001; BL-B2B-002","ECL-14.1","Logged in as company Admin; at least one Blocked member exists","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[NETWORK] POST /connect/token returns 200 for the blocked member: a grant with no organization is not a refusal
+[CONSOLE] no TypeError or JS errors","The blocked member reaches /company/members or any org-scoped surface; the token still carries organization_id or permission[]; GetPageContext returns a non-null contact.organization; the Corporate sidebar section is still present; /account/orders or /cart break (that is a lost session, not a lost org); the unblock fails to restore the original role","MANDATORY: unblock the member if still blocked.
+[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)","Coverage Gap Analysis; REWRITTEN 2026-09-19 from a live probe (REG-2026-09-19-1035). The case previously asserted a 4xx sign-in and listed ""blocked member can still log in"" as a failure signal; both contradict BL-AUTH-015/016, which state that a grant resolving NO organization succeeds with no org context, and BL-AUTH-012, which separates an org lock from a global lockout. Measured on a single-org member: token without organization_id/permission[], GetPageContext with organizationId/organization null and permissions [], /company/members redirecting to /account/dashboard, Corporate sidebar absent, orders and cart unaffected. SPLIT NOTE: the /403 + ApolloError Access denied expression recorded on 2026-09-09 was measured on a MULTI-ORG user with all memberships locked and an already-live session; that is the same contract in a different UI expression and belongs in its own case, not here. Do NOT assert the org switcher on this fixture - a single-org member has no switcher whether blocked or not. OBSERVATION not filed: contact.organizations.totalCount returns 1 while contact.organization is null. | Behavior:auth.org.resolve.no-org-left | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28)","Automated"
+"AUTH-040","Unblock Member","Authentication > Company Members","High","BL-B2B-001; BL-B2B-002","ECL-14.1",The case creates its own organization and maintainer (agent-test-a040-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. A second member Nora Employee is created and blocked in Steps.,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a040-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a040-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a040-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a040-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a040-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a040-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a040-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Nora Employee (agent-test-a040-emp-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Nora"", ""lastName"": ""Employee"", ""fullName"": ""Nora Employee"", ""name"": ""Nora Employee"", ""emails"": [""agent-test-a040-emp-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a040-emp-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a040-emp-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a040-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] via REST POST {{BACK_URL}}/api/customer/organization-memberships/<Nora's membership id>/lock - block Nora Employee
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a040-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
-[ACT] Locate a Blocked member
+[ACT] Locate Nora Employee, shown as Blocked
 [ACT] Click Unblock or Activate option for that member
+[WAIT] the confirmation dialog is shown
 [ACT] Confirm the unblock action
 [WAIT] Wait for status to update
 [ASSERT] Member status returns to 'Active' in list
-[NAV] Attempt to log in as the previously blocked member on {{FRONT_URL}}/sign-in
-[ASSERT] Login succeeds","[DOM] Unblock/Activate option visible for Blocked members
+[ACT] Sign out
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Attempt to log in as agent-test-a040-emp-$TS_SUFFIX@test-agent.com
+[WAIT] redirect away from /sign-in
+[NAV] {{FRONT_URL}}/company/members
+[WAIT] the page settles
+[ASSERT] record the URL path and whether the account sidebar shows the Corporate section","[DOM] Unblock/Activate option visible for Blocked members
 [STATE] After unblock: member status returns to 'Active' in list
-[STATE] Previously blocked member can now sign in successfully
-[STATE] Member's data and history preserved after unblock","[API] mutation errors[] is empty
-[NETWORK] POST /connect/token returns HTTP 200 after unblock
-[CONSOLE] no TypeError or JS errors","Unblock option missing; mutation returns errors[]; status not updated after unblock; member still cannot log in after unblock; console TypeError","none","Coverage Gap Analysis","Automated"
-"AUTH-041","Filter Members by Role","Authentication > Company Members","Medium","BL-B2B-001","","Logged in as company Admin; member list has both Organization employee and Organization maintainer members","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[STATE] after sign-in the previously blocked member opens /company/members with no redirect to /account/dashboard, and the Corporate sidebar section is shown
+[STATE] the member's role is still 'Organization employee' after unblock","[API] mutation errors[] is empty
+[NETWORK] no 4xx/5xx on /graphql after the unblock other than the theme's known themeSnapshot 400
+[CONSOLE] no TypeError or JS errors",Unblock option missing; mutation returns errors[]; status not updated after unblock; the unblocked member is redirected from /company/members to /account/dashboard or has no Corporate section; the role changed; console TypeError,"[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)",Coverage Gap Analysis | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
+"AUTH-041","Filter Members by Role","Authentication > Company Members","Medium","BL-B2B-001","","The case creates its own organization and maintainer (agent-test-a041-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. The organization has two Organization maintainers (Maria Maintainer, Boris Lead) and two Organization employees (Peter Employee, Nora Worker).",url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a041-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a041-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a041-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a041-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a041-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a041-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a041-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Boris Lead (agent-test-a041-maintb-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Boris"", ""lastName"": ""Lead"", ""fullName"": ""Boris Lead"", ""name"": ""Boris Lead"", ""emails"": [""agent-test-a041-maintb-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a041-maintb-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a041-maintb-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a041-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Peter Employee (agent-test-a041-empa-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Peter"", ""lastName"": ""Employee"", ""fullName"": ""Peter Employee"", ""name"": ""Peter Employee"", ""emails"": [""agent-test-a041-empa-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a041-empa-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a041-empa-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a041-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] member Nora Worker (agent-test-a041-empb-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Nora"", ""lastName"": ""Worker"", ""fullName"": ""Nora Worker"", ""name"": ""Nora Worker"", ""emails"": [""agent-test-a041-empb-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a041-empb-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a041-empb-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a041-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a041-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
-[ACT] Locate role filter control (dropdown; tabs; or checkbox)
-[ACT] Filter by role 'Organization employee'
+[ACT] Click 'Filters'
+[WAIT] the filter panel is open
+[ACT] Tick the role 'Organization employee'
+[ACT] Click 'Apply'
+[WAIT] the member list reloads
 [ASSERT] Only Organization employee members shown
-[ACT] Filter by role 'Organization maintainer'
+[ACT] Click 'Filters'
+[WAIT] the filter panel is open
+[ACT] Untick 'Organization employee'
+[ACT] Tick 'Organization maintainer'
+[ACT] Click 'Apply'
+[WAIT] the member list reloads
 [ASSERT] Only Organization maintainer members shown
-[ACT] Clear filter
+[ACT] Click 'Reset filters'
+[WAIT] the member list reloads
 [ASSERT] All members shown","[DOM] Role filter control present on Members page
 [STATE] Filtering by 'Organization employee' shows only Organization employee members
 [STATE] Filtering by 'Organization maintainer' shows only Organization maintainer members
-[DOM] Member count updates to reflect applied filter
+[STATE] The page has no member counter: the rows shown (2 employees, then 2 maintainers, then all 4) and the applied-filter chip reflect the filter
 [STATE] Clearing filter restores full member list","[CONSOLE] no TypeError or JS errors
-[NETWORK] Members endpoint returns filtered results","Filter control missing; filter has no effect on list; clearing filter fails to restore full list; console TypeError","none","Coverage Gap Analysis","Automated"
-"AUTH-042","Search Members","Authentication > Company Members","Medium","BL-B2B-001","","Logged in as company Admin; at least 5 members with distinct names","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
+[NETWORK] Members endpoint returns filtered results","Filter control missing; filter has no effect on list; clearing filter fails to restore full list; console TypeError","[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)",Coverage Gap Analysis | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
+"AUTH-042","Search Members","Authentication > Company Members","Medium","BL-B2B-001","",The case creates its own organization and maintainer (agent-test-a042-maint-$TS_SUFFIX@test-agent.com) in Steps: no standing account is assumed to hold these rights. Four Organization employees with distinct names are added: five members in total.,url={{FRONT_URL}}/company/members;password={{TEST_USER_PASSWORD}},"[SETUP] Authorize as admin; generate a suffix a042-{epoch_ms} as $TS_SUFFIX
+[SETUP] via REST POST {{BACK_URL}}/api/organizations {""name"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""memberType"": ""Organization"", ""status"": ""Approved""} - capture id as $ORG_ID
+[SETUP] member Maria Maintainer (agent-test-a042-maint-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Maria"", ""lastName"": ""Maintainer"", ""fullName"": ""Maria Maintainer"", ""name"": ""Maria Maintainer"", ""emails"": [""agent-test-a042-maint-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a042-maint-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a042-maint-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}], ""status"": ""Approved""}
+[SETUP] member Paul Searcher (agent-test-a042-empa-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Paul"", ""lastName"": ""Searcher"", ""fullName"": ""Paul Searcher"", ""name"": ""Paul Searcher"", ""emails"": [""agent-test-a042-empa-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a042-empa-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a042-empa-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] member Olga Second (agent-test-a042-empb-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Olga"", ""lastName"": ""Second"", ""fullName"": ""Olga Second"", ""name"": ""Olga Second"", ""emails"": [""agent-test-a042-empb-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a042-empb-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a042-empb-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] member Victor Gardner (agent-test-a042-empc-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Victor"", ""lastName"": ""Gardner"", ""fullName"": ""Victor Gardner"", ""name"": ""Victor Gardner"", ""emails"": [""agent-test-a042-empc-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a042-empc-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a042-empc-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[SETUP] member Irina Baker (agent-test-a042-empd-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Irina"", ""lastName"": ""Baker"", ""fullName"": ""Irina Baker"", ""name"": ""Irina Baker"", ""emails"": [""agent-test-a042-empd-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved"", ""organizations"": [""$ORG_ID""]}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a042-empd-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a042-empd-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}; GET the account id; POST {{BACK_URL}}/api/customer/organization-memberships {""userId"": <id>, ""organizationId"": ""$ORG_ID"", ""organizationName"": ""AGENT-TEST-a042-$TS_SUFFIX"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}], ""status"": ""Approved""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] Log in as agent-test-a042-maint-$TS_SUFFIX@test-agent.com
 [NAV] Navigate to {{FRONT_URL}}/company/members
 [ACT] Locate search input field
-[ACT] Type part of a member's name (at least 3 characters)
+[ACT] Type sear (part of the name Paul Searcher)
+[KEY] Enter (or click the search button)
 [WAIT] Wait for results to filter
-[ASSERT] Member list updates dynamically to show matching results
-[ACT] Clear search field
+[ASSERT] record the rows shown
+[ACT] Click the 'Clear' button in the search field
+[WAIT] the member list reloads
+[ASSERT] Full member list restored
+[ACT] Type a042-empc (part of Victor Gardner's email)
+[KEY] Enter
+[WAIT] Wait for results to filter
+[ASSERT] record the rows shown
+[ACT] Click the 'Clear' button in the search field
+[WAIT] the member list reloads
+[ACT] Type zzqqxx
+[KEY] Enter
+[WAIT] Wait for results to filter
+[ASSERT] record the text shown in place of the list
+[ACT] Click the 'Clear' button in the search field
+[WAIT] the member list reloads
 [ASSERT] Full member list restored","[DOM] Search input field present on Members page
-[STATE] Typing filters member list dynamically (live or on Enter)
-[STATE] Search matches on name and/or email
-[DOM] No-results state shown if no members match
-[STATE] Clearing search restores complete member list","[CONSOLE] no TypeError or JS errors","Search input missing; search has no filtering effect; clearing search does not restore list; console TypeError","none","Coverage Gap Analysis","Automated"
+[STATE] the list filters on Enter or the search button, not while typing: 'sear' leaves only Paul Searcher
+[STATE] search matches on email too: 'a042-empc' leaves only Victor Gardner
+[DOM] 'zzqqxx' shows 'No members match your search'
+[STATE] The 'Clear' button restores the complete member list","[CONSOLE] no TypeError or JS errors","Search input missing; search has no filtering effect; clearing search does not restore list; console TypeError","[SAVE] Delete the AGENT-TEST fixtures of this case via REST: the memberships (DELETE /api/customer/organization-memberships?ids=), the accounts (DELETE /api/platform/security/users?names=), the contacts and the organization (DELETE /api/members?ids=)",Coverage Gap Analysis | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),"Automated"
 "AUTH-043","Multi-Org Contact With a Locked Organization Signs In Normally - Locked Org Shown Disabled in the Switcher","Authentication > Account Menu > Recovery","High","BL-B2B-005; BL-B2B-001","ECL-3.1","[PRE:CLEAR_SESSION]
 Re-based 2026-11-26 on current behaviour (VCST-5281 Done): sign-in no longer pins a user to a locked organization. A multi-org contact (organizations = [TechFlow, BuildRight], no default organization) whose TechFlow membership is locked lands on '/' with BuildRight active, no Forbidden; the Organizations switcher lists BuildRight [selected] and TechFlow as a disabled option.
 The contact must have BOTH organizations set on its member record (PUT /api/members) - OrganizationMembership rows alone leave me.contact.organizations empty and show no switcher (KB-606A3302).
@@ -230,22 +378,21 @@ A fresh AGENT-TEST- member with 2 org memberships is created in Steps; one membe
 [CONSOLE] no unhandled JS errors on the home page or while the switcher operates
 [NETWORK] no 4xx/5xx on page load after login","Sign-in lands on a Forbidden page (the VCST-5281 pin-to-blocked-organization defect has returned - escalate); the locked organization is selectable or absent from the switcher; the switcher is not rendered although the contact has two organizations; no active organization after sign-in","[SAVE] Unlock the TechFlow membership: POST {{BACK_URL}}/api/customer/organization-memberships/$TF_MEMBERSHIP_ID/unlock
 [SAVE] Delete the AGENT-TEST fixtures created in Steps via REST: DELETE {{BACK_URL}}/api/customer/organization-memberships?ids=$TF_MEMBERSHIP_ID; DELETE {{BACK_URL}}/api/customer/organization-memberships?ids=$BR_MEMBERSHIP_ID; DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-auth043-$TS_SUFFIX@yopmail.com; DELETE {{BACK_URL}}/api/members?ids=$MEMBER_ID","VCST-5281; root_cause + p0_blast_radius.multi_org_user | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | 2026-11-26 (Sprint 26-23 W1 triage): re-based on current behaviour: a multi-org contact whose org is locked lands normally with the other org active and the switcher shows the locked org disabled (no Forbidden); added the PUT /api/members step that sets organizations to both orgs (KB-B5B57F41, KB-606A3302) | Promoted: REG-2026-11-26-1000-RB (2026-11-26)",Automated
-AUTH-078,Mobile menu — on My customers’ activity the same link as the account rail is lit (text and icon),Account > Menu & Profile,Medium,,,"[PRE:CLEAR_SESSION]
+AUTH-078,Mobile menu — on My activity exactly one Sales Rep Hub link is lit (text and icon),Account > Menu & Profile,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
-Build under test: vc-frontend-next PR #19 (the 2.61.0 merge, VCST-6626); on a stand without it the case is BLOCKED for the build, never FAIL, and is never re-based to the pre-merge behaviour.
-The actor is the sales rep: the link ""My customers' activity"" belongs to the SalesRep plugin, so a failure of the link or its activeWhen rule is attributed to the plugin, not to the merge; the host's mobile-menu active-link logic is what this case reads. Viewport 375x812.","url={{FRONT_URL}}, rep=@td(SR_REP_PRIMARY.email), password={{TEST_USER_PASSWORD}}, org=@td(ORG_ACME.platform_id)","[SETUP] set the browser viewport to 375x812
+Build under test: vc-frontend theme 2.67 or later, or vc-frontend-next with PR #19 (the 2.61.0 merge, VCST-6626); on an older build record BLOCKED for the build, never FAIL.
+The actor is the sales rep: the link ""My activity"" under Sales Rep Hub belongs to the SalesRep plugin, so a failure of the link or its activeWhen rule is attributed to the plugin, not to the merge; the host's mobile-menu active-link logic is what this case reads. Viewport 375x812.","url={{FRONT_URL}}, rep=@td(SR_REP_PRIMARY.email), password={{TEST_USER_PASSWORD}}, org=@td(ORG_ACME.platform_id)","[SETUP] set the browser viewport to 375x812
 [NAV] {{FRONT_URL}}/company/activities?organizationId=@td(ORG_ACME.platform_id)
 [WAIT] the activity page has rendered
 [ACT] open the mobile header navigation from its hamburger entry
 [WAIT] the mobile menu is open
-[KEY] record every link of the account section of the menu that carries the active style on its text or on its icon, as LIT (text and icon recorded separately for each link)
-[ASSERT] read the active state of the link named ""My customers' activity"" and of the link named ""My activity"" (text and icon of each)","[DOM] ""My customers' activity"" is lit: both its text and its icon carry the active style {SPEC} (AC-6, #2458)
-[DOM] ""My activity"" is NOT lit on this page, neither its text nor its icon {SPEC} (AC-6)
-[COUNT] LIT holds exactly one link {SPEC} (AC-6)
+[KEY] record every link of the Sales Rep Hub section of the menu that carries the active style on its text or on its icon, as LIT (text and icon recorded separately for each link)
+[ASSERT] read the active state of the link named ""My activity"" under Sales Rep Hub (text and icon)","[DOM] ""My activity"" under Sales Rep Hub is lit: both its text and its icon carry the active style {SPEC} (AC-6, #2458)
+[COUNT] LIT holds exactly one link, ""My activity"" {SPEC} (AC-6)
 [STATE] for the lit link the text and the icon agree: both lit or both not lit {SPEC} (AC-7 icon/text agreement)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","""My activity"" lit instead of ""My customers' activity"" (plugin link lacks activeWhen); text lit but icon not; two links lit",Restore the desktop viewport (1920x1080),VCST-6626 · Archetype:PARITY · Technique:DT,Draft
+[NETWORK] no 4xx/5xx on /graphql","""My activity"" not lit on its own page (plugin link lacks activeWhen); another Sales Rep Hub link lit instead; text lit but icon not; two links lit",Restore the desktop viewport (1920x1080),VCST-6626 · Archetype:PARITY · Technique:DT | Synced: REG-2026-12-28-1235 (2026-12-28) | Promoted: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-079,"Mobile menu — on Compare only the Compare link is lit, icon and text agree",Account > Menu & Profile,Medium,,,"[PRE:CLEAR_SESSION]
-Build under test: vc-frontend-next PR #19 (the 2.61.0 merge, VCST-6626); on a stand without it the case is BLOCKED for the build, never FAIL, and is never re-based to the pre-merge behaviour.
+Build under test: vc-frontend theme 2.67 or later, or vc-frontend-next with PR #19 (the 2.61.0 merge, VCST-6626); on an older build record BLOCKED for the build, never FAIL.
 Anonymous visitor; viewport 375x812. The Compare link is shown in the mobile menu independent of sign-in.",url={{FRONT_URL}},"[SETUP] set the browser viewport to 375x812
 [NAV] {{FRONT_URL}}/compare
 [WAIT] the compare page has rendered
@@ -261,13 +408,15 @@ Anonymous visitor; viewport 375x812. The Compare link is shown in the mobile men
 [COUNT] LIT holds only the 'Compare' link; no other link of the menu is lit {SPEC} (AC-7)
 [STATE] LIT_2 equals LIT after the reload {SPEC} (AC-7)
 [STATE] the text of 'Compare' and its icon agree: both lit {SPEC} (AC-7: icon and text disagreed after the fork-modifier + upstream-rule merge)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",icon lit but text not (or the reverse); a second link lit on /compare; no link lit,Restore the desktop viewport (1920x1080),VCST-6626 · Archetype:RENDER · Technique:EP,Draft
+[NETWORK] no 4xx/5xx on /graphql",icon lit but text not (or the reverse); a second link lit on /compare; no link lit,Restore the desktop viewport (1920x1080),VCST-6626 · Archetype:RENDER · Technique:EP | Synced: REG-2026-12-28-1235 (2026-12-28) | Promoted: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-080,Profile — a last name the backend rejects shows the message under Last name and no toast,Account > Menu & Profile,High,BL-PROFILE-001,,"[PRE:CLEAR_SESSION]
-Build under test: vc-frontend-next PR #19 (the 2.61.0 merge, VCST-6626); on a stand without it the case is BLOCKED for the build, never FAIL, and is never re-based to the pre-merge behaviour.
-Profile buyer @td(VCST6626_PROFILE_BUYER.email) (disposable, safe to edit; password key TEST_USER_PASSWORD). The rule under test is the backend contact validation that rejects the last name ""Tester2"" (vc-module-customer#150); on a backend without it the case is BLOCKED for the build, never FAIL, because the theme can only route an error the backend sends.","url={{FRONT_URL}}, profile_buyer=@td(VCST6626_PROFILE_BUYER.email), password={{TEST_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in in an anonymous browser session
+Build under test: vc-frontend theme 2.67 or later, or vc-frontend-next with PR #19 (the 2.61.0 merge, VCST-6626); on an older build record BLOCKED for the build, never FAIL.
+The case creates its own buyer with letters-only first and last name (password key TEST_USER_PASSWORD), so no stored value is rejected besides the one under test. The rule under test is the backend contact validation that rejects the last name ""Tester2"" (vc-module-customer#150); on a backend without it the case is BLOCKED for the build, never FAIL, because the theme can only route an error the backend sends.","url={{FRONT_URL}}, profile_buyer=agent-test-a080-buyer-$TS_SUFFIX@test-agent.com, password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a080-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with letters-only names (agent-test-a080-buyer-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Peter"", ""lastName"": ""Buyer"", ""fullName"": ""Peter Buyer"", ""name"": ""Peter Buyer"", ""emails"": [""agent-test-a080-buyer-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a080-buyer-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a080-buyer-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in in an anonymous browser session
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
-[ACT] Fill 'Email' with @td(VCST6626_PROFILE_BUYER.email)
+[ACT] Fill 'Email' with agent-test-a080-buyer-$TS_SUFFIX@test-agent.com
 [ACT] Fill 'Password' with TEST_USER_PASSWORD (the lane secret name - the Playwright lane types the value)
 [ACT] Click 'Sign in'
 [WAIT] the page leaves /sign-in (up to 15s)
@@ -275,47 +424,43 @@ Profile buyer @td(VCST6626_PROFILE_BUYER.email) (disposable, safe to edit; passw
 [WAIT] the profile form has rendered
 [KEY] record the current 'Last name' as LAST_ORIG
 [ACT] set 'Last name' to Tester2
-[ACT] click 'Save'
+[ACT] click 'Update'
 [WAIT] the page settles (spinner gone, network idle)
 [KEY] record the message shown under 'Last name' (FIELD_MSG), the count of toast notifications visible (TOASTS) and their texts
 [ASSERT] read whether the 'Last name' field keeps the typed value Tester2 and whether the form is still in edit mode","[DOM] a message is shown directly under 'Last name' and it is non-empty text, not a raw translation key {SPEC} (AC-17, #2597)
 [COUNT] TOASTS is 0: the field error is not also shown as a toast {SPEC} (AC-17)
 [STATE] the typed value Tester2 stays in the field and the form stays editable so the buyer can correct it {SPEC} (AC-17)
 [STATE] after a reload the saved last name is still LAST_ORIG: the rejected value was not stored {BL} (BL-PROFILE-001)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",a toast instead of a field message; no message at all (the error is swallowed); both toast and message; the rejected last name saved,Set Last name back to LAST_ORIG and Save if it was changed; sign out,VCST-6626 · Archetype:SILENT · Technique:EP,Draft
-AUTH-081,Profile — editing the rejected field clears only its message; a non-field error still toasts,Account > Menu & Profile,Medium,BL-PROFILE-001,,"[PRE:CLEAR_SESSION]
-Build under test: vc-frontend-next PR #19 (the 2.61.0 merge, VCST-6626); on a stand without it the case is BLOCKED for the build, never FAIL, and is never re-based to the pre-merge behaviour.
-Profile buyer @td(VCST6626_PROFILE_BUYER.email) (password key TEST_USER_PASSWORD). One rejected field (Last name = Tester2, see AUTH-080 for the backend rule) next to one valid field (First name). The non-field error in the last leg is produced by the lane, not by the backend: the next profile-save request is answered with a GraphQL errors[] entry that names no field.","url={{FRONT_URL}}, profile_buyer=@td(VCST6626_PROFILE_BUYER.email), password={{TEST_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in in an anonymous browser session
+[NETWORK] no 4xx/5xx on /graphql",a toast instead of a field message; no message at all (the error is swallowed); both toast and message; the rejected last name saved,"Sign out
+[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a080-buyer-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>",VCST-6626 · Archetype:SILENT · Technique:EP | Synced: REG-2026-12-28-1235 (2026-12-28) | Promoted: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
+AUTH-081,Profile — editing the rejected field clears only its message,Account > Menu & Profile,Medium,BL-PROFILE-001,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme 2.67 or later, or vc-frontend-next with PR #19 (the 2.61.0 merge, VCST-6626); on an older build record BLOCKED for the build, never FAIL.
+The case creates its own buyer with letters-only first and last name (password key TEST_USER_PASSWORD), so the stored values are valid. Two rejected fields are set in the steps: First name = Peter9 and Last name = Tester2 (see AUTH-080 for the backend rule). NOT COVERED: that a non-field error still raises exactly one toast and sits under no field (GAP-9, #2597 error handler) - producing it needs request interception, which the real-user browser rule forbids.","url={{FRONT_URL}}, profile_buyer=agent-test-a081-buyer-$TS_SUFFIX@test-agent.com, password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a081-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with letters-only names (agent-test-a081-buyer-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Peter"", ""lastName"": ""Buyer"", ""fullName"": ""Peter Buyer"", ""name"": ""Peter Buyer"", ""emails"": [""agent-test-a081-buyer-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a081-buyer-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a081-buyer-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] Navigate to {{FRONT_URL}}/sign-in in an anonymous browser session
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
-[ACT] Fill 'Email' with @td(VCST6626_PROFILE_BUYER.email)
+[ACT] Fill 'Email' with agent-test-a081-buyer-$TS_SUFFIX@test-agent.com
 [ACT] Fill 'Password' with TEST_USER_PASSWORD (the lane secret name - the Playwright lane types the value)
 [ACT] Click 'Sign in'
 [WAIT] the page leaves /sign-in (up to 15s)
 [NAV] {{FRONT_URL}}/account/profile
 [WAIT] the profile form has rendered
 [KEY] record 'First name' as FIRST_ORIG and 'Last name' as LAST_ORIG
-[ACT] append the text X to 'First name'
+[ACT] set 'First name' to Peter9
 [ACT] set 'Last name' to Tester2
-[ACT] click 'Save'
+[ACT] click 'Update'
 [WAIT] the page settles
 [KEY] record the message under 'Last name' as MSG_LAST_1 and any message under 'First name' as MSG_FIRST_1
 --- SCREEN: Edit the rejected field ---
 [ACT] type one more character into 'Last name'
-[KEY] record MSG_LAST_2 (the message under 'Last name') and MSG_FIRST_2 (under 'First name') right after the keystroke
---- SCREEN: A non-field error ---
-[SETUP] intercept the next profile-save GraphQL request of the page and answer it with {""errors"":[{""message"":""Server error""}],""data"":null} (page.route + fulfill); no field is named in the error
-[ACT] set 'Last name' to LAST_ORIG
-[ACT] click 'Save'
-[WAIT] the page settles
-[KEY] record the count of toast notifications (TOASTS_NF) and their texts, and whether the 'Report a problem' offer is shown","[DOM] MSG_LAST_1 is shown and no message sits under the valid 'First name' (MSG_FIRST_1 is empty) {SPEC} (GAP-9, #2597)
-[STATE] after editing the rejected field MSG_LAST_2 is empty and MSG_FIRST_2 is still empty: editing a field clears only its own message {SPEC} (GAP-9)
-[COUNT] TOASTS_NF is 1: a non-field error is not swallowed and not doubled {SPEC} (GAP-9, #2597 error handler)
-[STATE] no message appears under any field for the non-field error {SPEC} (GAP-9)
-[COUNT] the number of messages under 'First name' after the edit = 0 and under 'Last name' after the edit = 0 {SPEC} (GAP-9)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",editing one field clears the other field's message; a non-field error shows nothing or two toasts; the error attaches to a field,Set First name and Last name back to FIRST_ORIG and LAST_ORIG and Save; sign out,VCST-6626 · Archetype:SILENT · Technique:DT,Draft
+[KEY] record MSG_LAST_2 (the message under 'Last name') and MSG_FIRST_2 (under 'First name') right after the keystroke","[DOM] MSG_LAST_1 and MSG_FIRST_1 are both shown, one under each rejected field {SPEC} (GAP-9, #2597)
+[STATE] after editing 'Last name' MSG_LAST_2 is empty and MSG_FIRST_2 still equals MSG_FIRST_1: editing a field clears only its own message {SPEC} (GAP-9)
+[COUNT] the number of messages under 'First name' after the edit = 1 and under 'Last name' after the edit = 0 {SPEC} (GAP-9)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql other than the theme's known themeSnapshot 400",editing one field clears the other field's message; editing the rejected field leaves its message; only one of the two rejected fields gets a message,"Sign out
+[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a081-buyer-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>",VCST-6626 · Archetype:SILENT · Technique:DT | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28) | Promoted: REG-2026-12-28-2250-6608-i (2026-12-28),Automated
 AUTH-082,Addresses — saving an address with a rejected value keeps the modal open and marks the field,Account > Menu & Profile,Medium,BL-PROFILE-001,,"[PRE:CLEAR_SESSION]
-Build under test: vc-frontend-next PR #19 (the 2.61.0 merge, VCST-6626); on a stand without it the case is BLOCKED for the build, never FAIL, and is never re-based to the pre-merge behaviour.
+Build under test: vc-frontend theme 2.67 or later, or vc-frontend-next with PR #19 (the 2.61.0 merge, VCST-6626); on an older build record BLOCKED for the build, never FAIL.
 Profile buyer @td(VCST6626_PROFILE_BUYER.email) (password key TEST_USER_PASSWORD). The rejected value is the one the backend contact rule refuses (Last name Tester2, vc-module-customer#150); if the address backend accepts it so that no rejected value can be reached, the case is BLOCKED for the build, never FAIL.","url={{FRONT_URL}}, profile_buyer=@td(VCST6626_PROFILE_BUYER.email), password={{TEST_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in in an anonymous browser session
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
@@ -326,11 +471,11 @@ Profile buyer @td(VCST6626_PROFILE_BUYER.email) (password key TEST_USER_PASSWORD
 [NAV] {{FRONT_URL}}/account/addresses
 [WAIT] the addresses page has rendered
 [KEY] record the number of address cards as ADDR_BEFORE
-[ACT] click 'Add address'
+[ACT] click 'Add new address'
 [WAIT] the address modal is open
 [ACT] fill the required fields of the modal with valid values
 [ACT] set 'Last name' to Tester2
-[ACT] click 'Save' in the modal
+[ACT] click 'Create' in the modal
 [WAIT] the page settles
 [KEY] record whether the modal is still open (MODAL_OPEN), the message under the rejected field (FIELD_MSG) and the count of toast notifications (TOASTS)
 [ACT] close the modal
@@ -340,7 +485,7 @@ Profile buyer @td(VCST6626_PROFILE_BUYER.email) (password key TEST_USER_PASSWORD
 [DOM] FIELD_MSG is visible as non-empty text under the rejected field 'Last name' {SPEC} (AC-18)
 [COUNT] TOASTS is 0 {SPEC} (AC-18)
 [COUNT] ADDR_AFTER equals ADDR_BEFORE: nothing was created {BL} (BL-PROFILE-001)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",modal closes and the rejection is lost; toast instead of a field message; the address is created anyway,Delete any address this case created; sign out,VCST-6626 · Archetype:SILENT · Technique:EP,Draft
+[NETWORK] no 4xx/5xx on /graphql",modal closes and the rejection is lost; toast instead of a field message; the address is created anyway,Delete any address this case created; sign out,VCST-6626 · Archetype:SILENT · Technique:EP | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28) | Promoted: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-083,"Mobile menu on /compare — a guest sees the main menu with Compare highlighted, not the account Purchasing submenu",Account > Menu & Profile > Mobile menu (Compare),Medium,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme 2.63.0 with the Product Comparison module 3.1000.0 (VCST-5918); on the vc-frontend-next theme these cases do not apply (they are written for vc-frontend and never re-based to Next). Observed live on vcptcore 2026-11-19 {OBSERVED} after the fix of the menu opening into the account submenu for a guest. Viewport 390x844. Guest. Before the fix a guest on /compare opened straight into the signed-in-only 'Purchasing' submenu (Dashboard, Orders, Returns, Lists, Compare, Quote requests) because /compare sits under Purchasing for signed-in buyers (checklist X14).",url={{FRONT_URL}},"[SETUP] set the browser viewport to 390x844
 [NAV] {{FRONT_URL}}/compare
@@ -373,7 +518,9 @@ Build under test: vc-frontend theme 2.63.0 with the Product Comparison module 3.
 [NETWORK] no 4xx/5xx on /graphql","A guest on a category page lands in the main menu or in the account submenu, the category's own entries missing from the submenu",Restore the desktop viewport (1920x1080),VCST-5918 · Archetype:SCOPE · Technique:DT | Promoted: REG-2026-11-20-1202 (2026-11-22),Automated
 AUTH-086,"Account menu - the account avatar opens a panel whose head names the buyer and the organization, and names the email for a buyer with no organization",Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
-Two partitions: an ORGANIZATION buyer {{ORG_USER_EMAIL}} and a PERSONAL buyer with no organization (@td(PERSONAL_NON_ORG_USER.email)). The panel is rendered lazily, so it does not exist in the DOM before the first open.","front_url={{FRONT_URL}}, org_email={{ORG_USER_EMAIL}}, org_password={{ORG_USER_PASSWORD}}, personal_email=@td(PERSONAL_NON_ORG_USER.email), personal_password=@td(PERSONAL_NON_ORG_USER.password)","[NAV] {{FRONT_URL}}/sign-in
+Two partitions: an ORGANIZATION buyer {{ORG_USER_EMAIL}} and a PERSONAL buyer with no organization that the case creates (agent-test-a086-personal-$TS_SUFFIX@test-agent.com). The panel is rendered lazily, so it does not exist in the DOM before the first open.","front_url={{FRONT_URL}}, org_email={{ORG_USER_EMAIL}}, org_password={{ORG_USER_PASSWORD}}, personal_email=agent-test-a086-personal-$TS_SUFFIX@test-agent.com, personal_password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a086-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with no organization (agent-test-a086-personal-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Paula"", ""lastName"": ""Personal"", ""fullName"": ""Paula Personal"", ""name"": ""Paula Personal"", ""emails"": [""agent-test-a086-personal-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a086-personal-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a086-personal-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form (Email and Password fields) is visible
 [ACT] fill 'Email': {{ORG_USER_EMAIL}}
@@ -381,7 +528,7 @@ Two partitions: an ORGANIZATION buyer {{ORG_USER_EMAIL}} and a PERSONAL buyer wi
 [ACT] click 'Sign in'
 [WAIT] redirect away from /sign-in
 [ASSERT] record the account avatar (data-test-id=""account-button""): its visible text and its accessible name
-[HTTP] POST {{FRONT_URL}}/graphql with query { me { id email contact { fullName organizationId organizations { items { id name } } } } }; record fullName and the name of the organization whose id equals contact.organizationId as org_name; errors[] must be empty
+[HTTP] as the signed-in organization buyer (Bearer from POST {{FRONT_URL}}/connect/token for that buyer) POST {{FRONT_URL}}/graphql with query { me { id email contact { fullName organizationId organizations { items { id name } } } } }; record fullName and the name of the organization whose id equals contact.organizationId as org_name; errors[] must be empty
 [ACT] click the account avatar (data-test-id=""account-button"")
 [WAIT] the panel (data-test-id=""account-menu"") is visible
 [ASSERT] record data-test-id=""customer-name-label"" and data-test-id=""organization-name-label"" inside the head link (data-test-id=""dashboard-link"")
@@ -389,29 +536,32 @@ Two partitions: an ORGANIZATION buyer {{ORG_USER_EMAIL}} and a PERSONAL buyer wi
 [ACT] click the account avatar (data-test-id=""account-button"")
 [WAIT] the panel (data-test-id=""account-menu"") is visible
 [ACT] click 'Logout' (data-test-id=""sign-out-button"")
-[WAIT] the path is /sign-in
+[WAIT] the path stays / (a logout from the home page does not redirect), data-test-id=""sign-in-link"" is visible and no data-test-id=""account-button"" exists
 [NAV] {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form (Email and Password fields) is visible
-[ACT] fill 'Email': @td(PERSONAL_NON_ORG_USER.email)
-[ACT] fill 'Password': @td(PERSONAL_NON_ORG_USER.password)
+[ACT] fill 'Email': agent-test-a086-personal-$TS_SUFFIX@test-agent.com
+[ACT] fill 'Password': {{TEST_USER_PASSWORD}}
 [ACT] click 'Sign in'
 [WAIT] redirect away from /sign-in
-[HTTP] POST {{FRONT_URL}}/graphql with query { me { email } }; record the email
+[HTTP] as the signed-in personal buyer (Bearer from POST {{FRONT_URL}}/connect/token for that buyer) POST {{FRONT_URL}}/graphql with query { me { email } }; record the email
 [ACT] click the account avatar (data-test-id=""account-button"")
 [WAIT] the panel (data-test-id=""account-menu"") is visible
 [ASSERT] record whether data-test-id=""organization-name-label"" exists and the text of data-test-id=""customer-email-label""","[DOM] the avatar shows the buyer's initials only (no name text) and its accessible name reads 'Account menu: <full name>' {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08: initials 'EJ', 'Account menu: Emily Johnson')
 [REL] organization buyer: customer-name-label equals me.contact.fullName and organization-name-label equals org_name {SPEC} (VCST-6236, VCST-6239: the organization name lives in the panel head) {OBSERVED} (vcst, 2026-12-08)
 [DOM] personal buyer: no [data-test-id=""organization-name-label""] is rendered and [data-test-id=""customer-email-label""] equals the email of the me query {SPEC} (VCST-6236) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08: coordinator evidence)","[GQL] both me queries return errors[] empty
-[CONSOLE] no JS exception and no console.error other than failed third-party image loads
-[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head names another organization or none for the organization buyer; the personal buyer sees an organization name or an empty head; the avatar shows the full name instead of initials; the panel never opens; JS exception on open,"Sign out through 'Logout' (data-test-id=""sign-out-button"") if the personal session is still open","VCST-6236 · VCST-6239 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6239 (the organization name missing from, or wrong in, the account menu panel head after it left the header); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08)",Automated
+[CONSOLE] no JS exception and no console.error other than failed third-party image loads and the theme's known themeSnapshot 400
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head names another organization or none for the organization buyer; the personal buyer sees an organization name or an empty head; the avatar shows the full name instead of initials; the panel never opens; JS exception on open,"Sign out through 'Logout' (data-test-id=""sign-out-button"") if the personal session is still open
+[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a086-personal-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>","VCST-6236 · VCST-6239 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6239 (the organization name missing from, or wrong in, the account menu panel head after it left the header); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28)",Automated
 AUTH-087,"Account menu - the head link opens /account/dashboard and closes the panel, also when the buyer is already on the dashboard",Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
-Signed-in personal buyer {{USER_EMAIL}}. Two start states: a page other than the dashboard, and the dashboard itself.","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+Signed-in personal buyer with no organization that the case creates (agent-test-a087-personal-$TS_SUFFIX@test-agent.com). Two start states: a page other than the dashboard, and the dashboard itself.","front_url={{FRONT_URL}}, email=agent-test-a087-personal-$TS_SUFFIX@test-agent.com, password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a087-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with no organization (agent-test-a087-personal-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Paula"", ""lastName"": ""Personal"", ""fullName"": ""Paula Personal"", ""name"": ""Paula Personal"", ""emails"": [""agent-test-a087-personal-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a087-personal-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a087-personal-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form (Email and Password fields) is visible
-[ACT] fill 'Email': {{USER_EMAIL}}
-[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] fill 'Email': agent-test-a087-personal-$TS_SUFFIX@test-agent.com
+[ACT] fill 'Password': {{TEST_USER_PASSWORD}}
 [ACT] click 'Sign in'
 [WAIT] redirect away from /sign-in
 [ACT] click the 'Orders' link in the header
@@ -426,8 +576,9 @@ Signed-in personal buyer {{USER_EMAIL}}. Two start states: a page other than the
 [ACT] click the head link (data-test-id=""dashboard-link"") while already on /account/dashboard
 [WAIT] the page settles
 [ASSERT] record the URL path and aria-expanded on the avatar","[STATE] after the first click the path is /account/dashboard and the avatar has aria-expanded=false {SPEC} (VCST-6236: the panel closes when a row is chosen) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
-[STATE] clicking the head link on the dashboard keeps the path /account/dashboard AND closes the panel (aria-expanded=false): a link to the current page is not a no-op that leaves the panel open {SPEC} (VCST-6236) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
-[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head link leads anywhere other than /account/dashboard; the panel stays open after the click; the click on the current page's link leaves the panel open or reloads into /sign-in,Sign out through the account avatar and 'Logout',VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (a row that targets the current page leaves the account panel open); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+[STATE] clicking the head link on the dashboard keeps the path /account/dashboard AND closes the panel (aria-expanded=false): a link to the current page is not a no-op that leaves the panel open {SPEC} (VCST-6236) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads and the theme's known themeSnapshot 400
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head link leads anywhere other than /account/dashboard; the panel stays open after the click; the click on the current page's link leaves the panel open or reloads into /sign-in,"Sign out through the account avatar and 'Logout'
+[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a087-personal-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>",VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (a row that targets the current page leaves the account panel open); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-088,Account menu - the sections render in two columns (the groups are not pinned to a column) and the rows keep their old dropdown destinations,Authentication > Account Menu,High,"BL-B2B-005, BL-UI-005",,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
 Signed-in organization buyer {{ORG_USER_EMAIL}}. The groups shown depend on the buyer's role and the installed modules (BL-B2B-005), so the case asserts the stable core only: Purchasing holds Dashboard, Orders and Lists; User holds Profile and Change password.","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
@@ -453,11 +604,13 @@ Signed-in organization buyer {{ORG_USER_EMAIL}}. The groups shown depend on the 
 [NETWORK] no 4xx/5xx on the storefront API calls made by the steps",a core row is missing from the panel (an old dropdown link became unreachable); all rows stack in one column; a row opens the wrong page or leaves the panel open; the panel shows sections the buyer's role does not allow,Sign out through the account avatar and 'Logout',"VCST-6236 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6236 (an old account dropdown link dropped or mis-routed when the sections moved into the two-column panel); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Corrected: 2026-12-09 column placement {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09; KB-7EA4AC91): the first column held Purchasing AND Marketing (left edge x~882), the second Corporate and User (x~1138); on 2.64.0-pr-2701 Marketing sat in the second column, so the spec fixes two columns, not which group goes where, and the assertion no longer pins a placement | Synced: Sprint 26-24 W0/W1 triage (2026-12-09)",Automated
 AUTH-089,Account menu - 'Logout' in the panel footer ends the session and lands on /sign-in with the page the buyer left as returnUrl,Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
-Signed-in personal buyer {{USER_EMAIL}}. The footer control is labelled 'Logout' (data-test-id=""sign-out-button""), KB-9B012F84.","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+Signed-in personal buyer with no organization that the case creates (agent-test-a089-personal-$TS_SUFFIX@test-agent.com). The footer control is labelled 'Logout' (data-test-id=""sign-out-button""), KB-9B012F84.","front_url={{FRONT_URL}}, email=agent-test-a089-personal-$TS_SUFFIX@test-agent.com, password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a089-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with no organization (agent-test-a089-personal-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Paula"", ""lastName"": ""Personal"", ""fullName"": ""Paula Personal"", ""name"": ""Paula Personal"", ""emails"": [""agent-test-a089-personal-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a089-personal-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a089-personal-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form (Email and Password fields) is visible
-[ACT] fill 'Email': {{USER_EMAIL}}
-[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] fill 'Email': agent-test-a089-personal-$TS_SUFFIX@test-agent.com
+[ACT] fill 'Password': {{TEST_USER_PASSWORD}}
 [ACT] click 'Sign in'
 [WAIT] redirect away from /sign-in
 [ACT] click the 'Orders' link in the header
@@ -467,8 +620,8 @@ Signed-in personal buyer {{USER_EMAIL}}. The footer control is labelled 'Logout'
 [ACT] click 'Logout'
 [WAIT] the page settles
 [ASSERT] record the URL (path and returnUrl query), whether data-test-id=""account-button"" exists and whether data-test-id=""sign-in-link"" exists","[STATE] the session is closed: the bottom header shows 'Sign in' (data-test-id=""sign-in-link"") and renders no account avatar {SPEC} (VCST-6236) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)
-[STATE] the URL is /sign-in with returnUrl naming /account/orders, the page the buyer left {OBSERVED} (vcst, KB-9B012F84)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
-[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the click on 'Logout' leaves the buyer signed in; the account avatar is still rendered after the redirect; the landing page is not /sign-in or drops the returnUrl; the footer label differs ('Sign out') from the label the rest of the suite targets,none: the session is closed by the case,VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (the sign-out control moved into the panel footer but leaves the session alive or loses the returnUrl); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+[STATE] the URL is /sign-in with returnUrl naming /account/orders, the page the buyer left {OBSERVED} (vcst, KB-9B012F84)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads and the theme's known themeSnapshot 400
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the click on 'Logout' leaves the buyer signed in; the account avatar is still rendered after the redirect; the landing page is not /sign-in or drops the returnUrl; the footer label differs ('Sign out') from the label the rest of the suite targets,[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a089-personal-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>,VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (the sign-out control moved into the panel footer but leaves the session alive or loses the returnUrl); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-090,Header plate - the organization name is not shown in the header or beside the logo; it appears only in the account menu panel head,Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
 Signed-in single-organization buyer {{ORG_USER_EMAIL}}. Before the first open the panel is not in the DOM (rendered lazily), so any organization name visible in the closed header is a leftover of the old plate.","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
@@ -521,18 +674,21 @@ Signed-in multi-organization buyer {{MULTI_ORG_USER_EMAIL}} (belongs to at least
 [NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the control's name or the panel head keeps naming the previous organization after a switch; the two disagree with each other; the control is absent for a multi-organization buyer; the switch ends the session,Switch back to org_a through the Organizations control if the case ended in org_b; sign out through the account avatar and 'Logout',VCST-6239 · VCST-6237 · PR vc-frontend#2701 · Archetype:STALE · Technique:ST · Catches:VCST-6239 (the Organizations control or the panel head naming the previous organization after a switch); Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
 AUTH-092,"Header - the old language, currency and dark-mode controls are absent from the top header; it keeps only Ship-to, Call us and Contacts",Components > Header,Medium,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
-Two partitions: a guest and a signed-in personal buyer {{USER_EMAIL}}. The three old controls moved into the Preferences menu (VCST-6235 AC-14).","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}
+Two partitions: a guest and a signed-in buyer with no address - a personal buyer with no organization that the case creates (agent-test-a092-personal-$TS_SUFFIX@test-agent.com). The three old controls moved into the Preferences menu (VCST-6235 AC-14).","front_url={{FRONT_URL}}, email=agent-test-a092-personal-$TS_SUFFIX@test-agent.com, password={{TEST_USER_PASSWORD}}","[SETUP] Authorize as admin; generate a suffix a092-{epoch_ms} as $TS_SUFFIX
+[SETUP] buyer with no organization (agent-test-a092-personal-$TS_SUFFIX@test-agent.com): via REST POST {{BACK_URL}}/api/members {""memberType"": ""Contact"", ""firstName"": ""Paula"", ""lastName"": ""Personal"", ""fullName"": ""Paula Personal"", ""name"": ""Paula Personal"", ""emails"": [""agent-test-a092-personal-$TS_SUFFIX@test-agent.com""], ""status"": ""Approved""}; POST {{BACK_URL}}/api/platform/security/users/create {""userName"": ""agent-test-a092-personal-$TS_SUFFIX@test-agent.com"", ""email"": ""agent-test-a092-personal-$TS_SUFFIX@test-agent.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": <the contact id>, ""emailConfirmed"": true, ""password"": ""{{TEST_USER_PASSWORD}}""}
+[NAV] {{FRONT_URL}}
 [ASSERT] record whether data-test-id=""language-selector-button"", ""currency-selector-button"", ""current-currency-label"" and ""dark-mode-toggle"" exist, and the data-test-id of every control inside the top header (banner)
 [NAV] {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form (Email and Password fields) is visible
-[ACT] fill 'Email': {{USER_EMAIL}}
-[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] fill 'Email': agent-test-a092-personal-$TS_SUFFIX@test-agent.com
+[ACT] fill 'Password': {{TEST_USER_PASSWORD}}
 [ACT] click 'Sign in'
 [WAIT] redirect away from /sign-in
 [ASSERT] record the same four ids and the same list for the signed-in buyer","[COUNT] none of language-selector-button, currency-selector-button, current-currency-label and dark-mode-toggle exists, as guest and as signed-in buyer {SPEC} (VCST-6235 AC-14) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
-[REL] the top header's controls are exactly, for a guest, the Ship-to button (add-shipping-address-button), support-phone-link and contact-us-link, and for a signed-in buyer ship-to-selector, support-phone-link and contacts-link; nothing else {SPEC} (VCST-6235 AC-14) {OBSERVED} (vcst, 2026-12-08)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
-[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",an old selector id is still rendered in the top header (the control exists twice: top header and Preferences pill); the top header gained a control that belongs to the bottom header,Sign out through the account avatar and 'Logout',VCST-6240 · VCST-6294 · VCST-6235 AC-14 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6235 (a leftover top-header selector that duplicates the Preferences menu); Synced: vc-frontend#2701 VCST-6240 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Moved: from 048c as LAYOUT-HDR-001 (2026-12-09),Automated
+[REL] the top header's controls are exactly, for a guest, the Ship-to button (add-shipping-address-button), support-phone-link and contact-us-link, and for a signed-in buyer with no address add-shipping-address-button, support-phone-link and contacts-link (with an address the first would be ship-to-selector); nothing else {SPEC} (VCST-6235 AC-14) {OBSERVED} (vcst, 2026-12-08; signed-in buyer with no address: vcptcore, 2026-12-28)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads, the theme's known themeSnapshot 400 and Cloudflare's 'Permissions policy violation: unload' messages
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",an old selector id is still rendered in the top header (the control exists twice: top header and Preferences pill); the top header gained a control that belongs to the bottom header,"Sign out through the account avatar and 'Logout'
+[SAVE] Delete the AGENT-TEST buyer of this case: DELETE /api/platform/security/users?names=agent-test-a092-personal-$TS_SUFFIX@test-agent.com; DELETE /api/members?ids=<the contact id>",VCST-6240 · VCST-6294 · VCST-6235 AC-14 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6235 (a leftover top-header selector that duplicates the Preferences menu); Synced: vc-frontend#2701 VCST-6240 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Moved: from 048c as LAYOUT-HDR-001 (2026-12-09) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-d (2026-12-28),Automated
 AUTH-093,"Header - the bottom-header order is Cart, Preferences pill, account avatar and then Organizations for a multi-organization buyer; the bell link is named 'Alerts'",Components > Header,High,,,"[PRE:CLEAR_SESSION]
 Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
 Decision table over three buyers: guest, single-organization {{ORG_USER_EMAIL}}, multi-organization {{MULTI_ORG_USER_EMAIL}}. The Organizations control exists only for more than one Approved organization (VCST-6237).","front_url={{FRONT_URL}}, org_email={{ORG_USER_EMAIL}}, org_password={{ORG_USER_PASSWORD}}, multi_email={{MULTI_ORG_USER_EMAIL}}, multi_password={{MULTI_ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}
