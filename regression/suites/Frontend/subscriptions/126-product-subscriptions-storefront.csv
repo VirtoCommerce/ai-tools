@@ -380,16 +380,22 @@ Fixture SUBS_FX_SUB_ACTIVE is re-minted before this case.",subscription=@td(SUBS
 [ACT] reload the page
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] header controls
+[SETUP] change the simulation: one paused subscription with canResume=false and canCancel=true
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] buttons of the paused row
 [SETUP] remove the simulation; restore the three settings to true, wait ~30 s
 [NAV] open the page in a new session
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] header controls, menu items","[DOM] with the flags off there is no 'Skip delivery' anywhere; the menu offers Pause and Cancel only {SPEC} (VCST-6866 AC-18)
 [DOM] with every can* false the settings button is hidden, not an empty menu {SPEC} (VCST-6865 AC-14)
-[DOM] with the flags on again 'Skip delivery' is offered {SPEC} (VCST-6866 AC-18)","[CONSOLE] no unhandled JS error on the pages under test
+[DOM] with the flags on again 'Skip delivery' is offered {SPEC} (VCST-6866 AC-18)
+[DOM] the paused row without Resume now still offers 'Cancel subscription' {SPEC} (VCST-6866 AC-18)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
 [API] canSkip, canOrderNow, canChangePaymentMethod equal false while the flags are off","an action offered that the server forbids
 an empty settings menu
-settings left false",Write the three Allow* settings back to true (the state before the case); Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-18; VCST-6865 AC-13, AC-14 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | the server's SUBSCRIPTION_ACTION_DISABLED refusal is the GraphQL suite's",Draft
+settings left false
+a paused row with no button although cancel is allowed",Write the three Allow* settings back to true (the state before the case); Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-18; VCST-6865 AC-13, AC-14 · Purpose:FUNC · Archetype:CONFIG · Technique:DT | the server's SUBSCRIPTION_ACTION_DISABLED refusal is the GraphQL suite's | KNOWN FAILURE (VCST-6866 run, 2026-12-28): with canResume=false the paused row has no button at all; record that assertion FAIL and run the rest",Draft
 SUBS-014,Payment methods page shows the server's reason when a card paying a subscription is removed or an expired card is added,Product Subscriptions > Storefront > Payment methods,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -448,12 +454,14 @@ Two tabs signed in as the same user.",subscription=@td(SUBS_FX_SUB_ACTIVE_MULTI_
 [STATE] the dialog closes, the page shows D1 {SPEC} (VCST-6866 AC-16, AC-17)
 [REL] D2 == D1, skipCount 1: a stale Skip never skips a second delivery {SPEC} (VCST-6866 AC-3)
 [STATE] M2 and M3 report an error in the dialog or a toast, never 'Subscription paused.' or 'Subscription resumed.' {SPEC} (VCST-6866 AC-17)
-[REL] after each refusal the reloaded page == the server state (never Active again after cancel) {SPEC} (VCST-6866 AC-12, AC-17)","[CONSOLE] no unhandled JS error on the pages under test
+[REL] after each refusal the reloaded page == the server state (never Active again after cancel) {SPEC} (VCST-6866 AC-12, AC-17)
+[STATE] after the refused Resume now the page reloads by itself: the row shows the server's status {SPEC} (VCST-6866 AC-16, AC-17)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
 [NETWORK] the skip mutation carries expectedNextOrderDate
 [API] final status Cancelled","a second skip accepted
 dialog stays open on a generic text
-a cancelled subscription resumed",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-3, AC-12, AC-16, AC-17 · Catches: bugs/medium/BUG-Storefront-Generic-Payment-Error-Messages.md (F-5, stale-action part; VCST key not yet filed) and bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md · Purpose:FUNC · Archetype:STALE · Technique:EG",Draft
+a cancelled subscription resumed
+the row still says Paused after a refused Resume now while the subscription is active",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-3, AC-12, AC-16, AC-17 · Catches: bugs/medium/BUG-Storefront-Generic-Payment-Error-Messages.md (F-5, stale-action part; VCST key not yet filed) and bugs/fixed/BUG-Skip-Stale-Page-Skips-Extra-Delivery.md · Purpose:FUNC · Archetype:STALE · Technique:EG | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the server sends no reason code, so M1 and M2 are ""Something went wrong. Please try again."" and the dialog stays open; a refused Resume now does not refresh the page. Record those assertions FAIL and run the rest",Draft
 SUBS-017,The old /account/subscriptions/<id> link lands on the subscription instead of a 404,Product Subscriptions > Storefront > Old links,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -936,7 +944,7 @@ Two subscriptions on separate cards; one of them is paused.",p1=@td(SUBS_FX_PROD
 [WAIT] the page has settled with no spinner visible
 [ACT] double-click 'OK' in the dialog
 [WAIT] the page has settled with no spinner visible
-[CAPTURE] button state, settings button state while waiting
+[CAPTURE] button state, settings button state, dialog X state while waiting
 [WAIT] the page has settled with no spinner visible
 [ACT] press 'Resume now'
 [WAIT] the page has settled with no spinner visible
@@ -962,15 +970,23 @@ Two subscriptions on separate cards; one of them is paused.",p1=@td(SUBS_FX_PROD
 [ACT] press 'Resume now' on a paused row
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] message
+[SETUP] delay the error answer 5 s
+[ACT] settings menu: 'Cancel subscription', press 'OK', then close the dialog with X while it runs
+[WAIT] the delayed answer has arrived
+[CAPTURE] whether X was possible, message, card state
 [SETUP] remove the simulation
 [ACT] reload the page
 [WAIT] the page has settled with no spinner visible","[STATE] OK, Resume now and the settings button are disabled or loading while a request runs {SPEC} (VCST-6866 AC-19)
 [COUNT] exactly one request per confirmed action, also after the double click {SPEC} (VCST-6866 AC-19)
 [STATE] every failure shows an error in the dialog or as a toast, never a success text {SPEC} (VCST-6866 AC-17)
-[REL] after reload the page == the server state: nothing skipped, paused or cancelled by a failed request {SPEC} (VCST-6866 AC-17)","[CONSOLE] no unhandled JS error on the pages under test
+[REL] after reload the page == the server state: nothing skipped, paused or cancelled by a failed request {SPEC} (VCST-6866 AC-17)
+[STATE] a dialog closed while its request runs still leaves the buyer with the result: an error message, never silence {SPEC} (VCST-6866 AC-17)
+[COUNT] the same action cannot be started again on that card while the first request runs {SPEC} (VCST-6866 AC-19)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","a second request from a double click
 success message after a failed request
-button stays loading for good",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-17, AC-19 · Purpose:FUNC · Archetype:SILENT · Technique:EG",Draft
+button stays loading for good
+the dialog closes with X while the request runs and the failure is never told
+a second skip can be sent while the first one runs",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-17, AC-19 · Purpose:FUNC · Archetype:SILENT · Technique:EG | KNOWN FAILURE (VCST-6866 run, 2026-12-28): X stays active while the request runs; a later failure shows nothing and the settings button can start a second request",Draft
 SUBS-035,"Delivery waiting for payment - failed card shows Retry payment, 3DS shows Confirm payment; the summary counts them",Product Subscriptions > Storefront > Subscriptions page > Needs action,Critical,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1119,3 +1135,46 @@ S1 is Active; S2 waits for its first payment (order placed, not paid); both have
 [CAPTURE] S1 and S2 next delivery dates (API)","[DOM] Skip delivery is offered for S1 {SPEC} (VCST-6865 AC-12)
 [DOM] the footer hint and the actions agree: a card that says it can be skipped offers Skip {SPEC} (VCST-6865 AC-25)
 [REL] after the skip S1 moves by one frequency {SPEC} (VCST-6866 AC-3)",[CONSOLE] no unhandled JS error on the pages under test,no Skip on the whole card while the footer says it can be skipped,Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-12, AC-25; VCST-6866 AC-3 · Purpose:FUNC · Archetype:SCOPE · Technique:EG | KNOWN FAILURE (VCST-6865 run, 2026-12-28): Skip disappears for the whole card. Whether an unpaid subscription belongs in the list at all is a PO question",Draft
+SUBS-041,"Two tabs, one of two products changed elsewhere - a whole-delivery Skip is refused as a whole, the buyer learns why and nothing is half done",Product Subscriptions > Storefront > Stale page guard,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Two subscriptions with different frequencies and one next-delivery date (set the date in admin), a third subscription KEEP on another date.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 and p2 due on one day, one card (API); record both next dates
+[NAV] open {{FRONT_URL}}/account/subscriptions in tab 1
+[WAIT] the page has settled with no spinner visible
+[NAV] open the same page in tab 2
+[WAIT] the page has settled with no spinner visible
+[ACT] tab 2: pause p1 from its Change popup
+[WAIT] the page has settled with no spinner visible
+[ACT] tab 1 (old data): 'Skip delivery' of the card, press 'OK'
+[WAIT] an answer is shown
+[CAPTURE] message, whether the dialog closed, products it lists
+[ACT] reload tab 1
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the card of p2, the Paused and cancelled block; both next dates and skipCount (API)","[DOM] the message says why the delivery was not skipped (it changed elsewhere, or the product by name), not 'Something went wrong' {SPEC} (VCST-6866 AC-17)
+[STATE] the page behind shows p1 paused without a manual reload {SPEC} (VCST-6866 AC-16)
+[REL] p2 keeps its date and skipCount 0: no half-done skip {SPEC} (VCST-6866 AC-14)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] one skip mutation for both subscriptions","a generic error with both products still listed
+p2 skipped while an error is shown",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-14, AC-16, AC-17 · Purpose:FUNC · Archetype:STALE · Technique:EG | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the message is generic and the dialog still lists both products",Draft
+SUBS-042,Resume after the old date has passed or is too near - the buyer gets a new future date and is not charged at once,Product Subscriptions > Storefront > Subscriptions page > Pause and resume,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+Two subscriptions with different frequencies and one next-delivery date (set the date in admin), a third subscription KEEP on another date.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 (API); pause it; as ADMIN move its next delivery date to tomorrow (REST)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[ACT] open 'Paused and cancelled', press 'Resume now' on p1
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message, the date on the p1 card; next date and orders of p1 (API)
+[SETUP] wait two scheduler runs (~10 min)
+[CAPTURE] orders and payments of p1 (API)","[DOM] 'Subscription resumed.' and a p1 card with its next delivery date {SPEC} (VCST-6866 AC-8, AC-9)
+[REL] card date == server next date, and it leaves the buyer time to change it: later than now + reminder days {OBSERVED} (VCST-6866 run, 2026-12-28)
+[COUNT] no new order and no charge for p1 after the scheduler ran {SPEC} (VCST-6866 AC-8)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] one skip mutation for both subscriptions","an order placed minutes after Resume now
+a next delivery date in the past",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-6, AC-8, AC-9 · Purpose:FUNC · Archetype:TIME · Technique:BVA",Draft
