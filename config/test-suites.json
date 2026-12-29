@@ -3,8 +3,8 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-24",
-    "totalSuites": 194,
+    "generated": "2026-12-28",
+    "totalSuites": 195,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -239,7 +239,8 @@
         "hybrid"
       ],
       "customerApplicability": "reference",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "009",
@@ -837,10 +838,11 @@
       "customerApplicability": "reference",
       "clickDriven": true,
       "lanes": {
-        "machine": 9,
-        "browser": 11,
+        "machine": 5,
+        "browser": 15,
         "manual": 0
-      }
+      },
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "028",
@@ -922,7 +924,8 @@
         "sprint"
       ],
       "customerApplicability": "universal",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "032",
@@ -973,7 +976,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 52,
+      "testCount": 53,
       "estimatedMinutes": 31,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1422,6 +1425,27 @@
         "browser": 73,
         "manual": 0
       }
+    },
+    {
+      "id": "049b",
+      "name": "Login on behalf API (organization scope)",
+      "file": "regression/suites/Backend/api/049b-login-on-behalf-api.csv",
+      "domain": "auth-security",
+      "layer": "backend",
+      "concern": "api",
+      "priority": "P0",
+      "testCount": 6,
+      "estimatedMinutes": 10,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "api",
+        "rest",
+        "auth",
+        "impersonation"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "universal",
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "050a",
@@ -3402,7 +3426,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 48,
+      "testCount": 53,
       "estimatedMinutes": 50,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -3413,7 +3437,8 @@
         "sprint"
       ],
       "customerApplicability": "universal",
-      "clickDriven": true
+      "clickDriven": true,
+      "exclusiveGroup": "platform-setting:Customer.MembershipRolesWhitelist"
     },
     {
       "id": "083",
@@ -4897,7 +4922,8 @@
         "078d",
         "039",
         "044",
-        "049"
+        "049",
+        "049b"
       ]
     },
     "purchase-flow": {

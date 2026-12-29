@@ -167,19 +167,22 @@ Persistent token validation is active on the stand (Authorization__EnablePersist
 [STATE] No admin data exposed to customer-role token","[NETWORK] All admin API calls return 401 or 403 for customer token
 [API] No admin data leaked in response body
 [CONSOLE] no TypeError or JS errors","Admin API returns 200 for customer token (privilege escalation); admin data visible in response body; any admin endpoint accessible to customer; console TypeError","Logout after test",Behavior:auth.access.api-challenge.forbidden | DataProfile:profile.auth.api-forbidden,"Semi-Automated"
-"AUTH-059","RBAC - Anonymous Cannot Access Authenticated Endpoints","Authorization > RBAC","High","BL-AUTH-005","ECL-4.3","No active session; backend URL accessible","back_url={{BACK_URL}};front_url={{FRONT_URL}}","[ACT] Execute fetch to {{BACK_URL}}/graphql with query { me { id email } } without Authorization header
+"AUTH-059","RBAC - Anonymous Cannot Access Authenticated Endpoints","Authorization > RBAC","High","BL-AUTH-005","ECL-4.3","No active session; backend URL accessible","back_url={{BACK_URL}};front_url={{FRONT_URL}}","[ACT] Execute fetch to {{BACK_URL}}/graphql with query { me { id userName email permissions isAdministrator contact { id } } } without Authorization header
 [WAIT] Wait for API response
-[ASSERT] Response returns null user or authentication error
+[ASSERT] HTTP 200 and the answer is the anonymous user: userName 'Anonymous', no personal data, no permissions
 [ACT] Execute fetch to {{BACK_URL}}/api/platform/settings without Authorization header
 [WAIT] Wait for API response
 [ASSERT] API returns 401
-[ACT] Execute fetch to {{BACK_URL}}/graphql with mutation { addCartItem(...) } without Authorization header
-[WAIT] Wait for API response","[STATE] Anonymous GraphQL query for 'me' returns null or auth error
+[ACT] Read one productId with an anonymous products query for store {{STORE_ID}}
+[ACT] Execute fetch to {{BACK_URL}}/graphql with mutation addItem(command: {storeId: ""{{STORE_ID}}"", userId: ""@td(ACME_BUYER2.platform_id)"", productId: <that productId>, quantity: 1}) without Authorization header
+[WAIT] Wait for API response
+[ASSERT] The write is refused: errors[] reports Unauthorized and no cart data is returned","[STATE] Anonymous GraphQL query for 'me' returns HTTP 200 with userName 'Anonymous' and an id
+[STATE] That answer has no email, no permissions, no contact and isAdministrator is not true
 [STATE] Anonymous REST call to /api/platform/settings returns 401
-[STATE] Anonymous mutation attempt is rejected or creates anonymous-scoped cart only
+[STATE] Anonymous cart write for another user is refused (errors[] Unauthorized)
 [STATE] No authenticated user data exposed without token","[NETWORK] REST admin endpoints return 401 for anonymous requests
-[API] GraphQL 'me' query returns null data or errors[] for anonymous
-[CONSOLE] no TypeError or JS errors","Admin API accessible without auth token; authenticated user data returned to anonymous request; mutations execute with full privileges anonymously; console TypeError","none",Behavior:auth.access.api-challenge.anonymous,"Automated"
+[API] GraphQL 'me' query answers as the anonymous user, never as a real account
+[CONSOLE] no TypeError or JS errors","Admin API accessible without auth token; authenticated user data returned to anonymous request; me returns a real account, personal data or permissions to an anonymous request; a cart write for another user succeeds; console TypeError","none",Behavior:auth.access.api-challenge.anonymous | Synced: REG-2026-12-28-1235 (2026-12-28),"Automated"
 "AUTH-060","Protected Route Redirect - Unauthenticated Access to Account Pages","Authorization > Route Protection","High","BL-AUTH-006","ECL-4.2","No active session; storefront accessible","front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/account (no login)
 [WAIT] Wait for redirect
 [ASSERT] Redirected to login page
@@ -249,22 +252,29 @@ Persistent token validation is active on the stand (Authorization__EnablePersist
 [NETWORK] No 5xx on any request","Token-A still resolves the buyer on xAPI after revocation (me.userName is the buyer, or buyer data returned; persistent validation not active — VCST-4576 regression); Token-A's refresh grant still answers 200; Token-B also Anonymous after Token-A revocation (over-broad); 500 on revocation endpoint","none — Token-A already revoked; Token-B cleanup on next session","VCST-4576; Synced: VCST-5281 (2026-08-04) — endpoint corrected: /connect/revocation does not exist on this platform (404, probed alongside /connect/revoke and /connect/token/revoke); the working revocation path is /revoke/token, already used by AUTH-024 and AUTH-057 in this same suite. The wrong literal is what caused prior runs to re-file the 404 as a security P1 | Behavior:auth.session.establish.token-validation | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-063: stale HTTP 401 expectation replaced — xAPI answers a revoked token with HTTP 200 and me Anonymous, errors[] Unauthorized on protected fields, refresh grant 400 invalid_grant ID2018 (KB-10CA57B4); grants carry storeId (alias notes, KB-7564A9BF)","Draft"
 "AUTH-064","Session Invalidation After Password Change — Other-Device Token Invalidated (xAPI)","Session > Session Management > Password Change","Critical","BL-AUTH-003","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
 - Authorization__EnablePersistentStorageTokenValidation=true configured
-- BACK_URL and STORE_ID accessible
-- TECHFLOW_BUYER has known current password; two independent tokens can be obtained","back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password)","[HTTP] POST {{BACK_URL}}/connect/token for @td(TECHFLOW_BUYER.email) — obtain Token-A (Device A simulation)
+- BACK_URL and STORE_ID accessible; an admin token for the SETUP and Cleanup calls
+- The case creates its own AGENT-TEST Customer account; no shared account's password is changed",back_url={{BACK_URL}};store_id={{STORE_ID}};account=created by the case,"[SETUP] Generate a run suffix $TS and two different random passwords $PASS1 and $PASS2 that meet the store's password rules; never write them into the case or the report
+[SETUP] POST {{BACK_URL}}/api/members: {""memberType"": ""Contact"", ""firstName"": ""AGENT-TEST"", ""lastName"": ""Session064""} -- capture id as $MEMBER_ID
+[SETUP] POST {{BACK_URL}}/api/platform/security/users/create: {""userName"": ""agent-test-auth064-$TS@example.com"", ""email"": ""agent-test-auth064-$TS@example.com"", ""password"": ""$PASS1"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""status"": ""Approved"", ""emailConfirmed"": true, ""memberId"": ""$MEMBER_ID""}
+[ASSERT] [STATUS] 200 with succeeded=true
+[HTTP] POST {{BACK_URL}}/connect/token for that account with $PASS1 and storeId={{STORE_ID}} — obtain Token-A (Device A simulation)
 [WAIT] Receive Token-A
-[HTTP] POST {{BACK_URL}}/connect/token for same user again — obtain Token-B (Device B simulation)
+[HTTP] POST {{BACK_URL}}/connect/token for the same account with $PASS1, scope offline_access and storeId={{STORE_ID}} — obtain Token-B and its refresh token (Device B simulation)
 [WAIT] Receive Token-B
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id email } }""} — baseline verification Token-B works
-[WAIT] Confirm Token-B active (HTTP 200 + me.email matches)
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body changePassword mutation: mutation { changePassword(command: {userId: ""..."", oldPassword: ""@td(TECHFLOW_BUYER.password)"", newPassword: ""AGENT-TEST-TempPw1!""}) { succeeded errors { code description } } }
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id userName email } }""} — baseline verification Token-B works
+[WAIT] Confirm Token-B active (HTTP 200 + me.email is the account's email); keep me.id as $USER_ID
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body: mutation { changePassword(command: {userId: ""$USER_ID"", oldPassword: ""$PASS1"", newPassword: ""$PASS2""}) { succeeded errors { code description } } }
 [WAIT] Password change returns HTTP 200 with succeeded=true
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id } }""} — expect 401 after password change
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id userName email } }""} — after password change the token must no longer act as the user
+[WAIT] Response
+[HTTP] POST {{BACK_URL}}/connect/token grant_type=refresh_token with Token-B's refresh token — expect refusal
 [WAIT] Response","[STATUS] changePassword mutation returns HTTP 200
 [BODY] changePassword.succeeded = true; errors[] is empty
-[STATUS] POST /graphql with Token-B returns HTTP 401 after password change — Device B session invalidated (VCST-4531 AC: other sessions terminated on password change)
-[BODY] Token-B 401 response does not contain user data","[API] Token-B (other-device simulation) invalidated after password change
+[BODY] POST /graphql with Token-B after password change answers as the anonymous user (me.userName = 'Anonymous') — Device B session invalidated (VCST-4531 AC: other sessions terminated on password change)
+[STATUS] the refresh request with Token-B's refresh token returns HTTP 400 and issues no token
+[BODY] the Token-B response does not contain user data","[API] Token-B (other-device simulation) invalidated after password change
 [API] changePassword mutation errors[] is empty
-[NETWORK] No 5xx on any step","changePassword mutation returns errors[]; succeeded=false; Token-B still returns 200 after password change (VCST-4531 regression — OpenIddict revocation not applied on changePassword); 500 errors","[TEARDOWN] Restore original password via admin API: PUT/PATCH {{BACK_URL}}/api/platform/security/users with new password or via admin panel","VCST-4531; Synced: VCST-5281 (2026-08-04) — renamed the command field currentPassword to oldPassword; InputChangePasswordType is userId: String!, oldPassword: String!, newPassword: String! (live introspection 2026-08-04). The live schema rejected the mutation as previously written | Behavior:auth.session.establish.password-change","Draft"
+[NETWORK] No 5xx on any step","changePassword mutation returns errors[]; succeeded=false; Token-B still returns the user's userName or email after password change, or its refresh token still issues a token (VCST-4531 regression — OpenIddict revocation not applied on changePassword); 500 errors",[TEARDOWN] with an admin token (run it also when the case fails): DELETE {{BACK_URL}}/api/platform/security/users?names=agent-test-auth064-$TS@example.com; DELETE {{BACK_URL}}/api/members?ids=$MEMBER_ID; re-read both as gone,"VCST-4531; Synced: VCST-5281 (2026-08-04) — renamed the command field currentPassword to oldPassword; InputChangePasswordType is userId: String!, oldPassword: String!, newPassword: String! (live introspection 2026-08-04). The live schema rejected the mutation as previously written | Behavior:auth.session.establish.password-change | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-c (2026-12-28) | Synced: REG-2026-12-28-2300-6608-j (2026-12-28) | Promoted: REG-2026-12-28-2300-6608-j (2026-12-28)",Automated
 "AUTH-065","[VCST-5028] Org-Scoped Lock — Blocked in Org B Can Still Login to Org A (AC3)","Auth > Session > Org-Scoped Access","Critical","BL-AUTH-003; BL-B2B-001","ECL-2.1; ECL-3.1","[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): two organizations - orgLocked (the one this case locks) and orgUsable (stays usable) - and ONE buyer whose contact is an active member of each, with REAL OrganizationMembership rows in BOTH (userName == email, password {{DEFAULT_TEST_PASSWORD}}), because the organization lock operates on a membership row. The reserved shared fixture MULTI_ORG_TF_BR (and MULTI_ORG_TF_BR_ALT, MULTI_ORG_USER_*) is never touched: a lock left behind there breaks every later suite that signs in as it. The contact read-back order of its organizations is not relied on.
 The buyer's membership in orgLocked is locked through the REST membership lock endpoint (the admin-side equivalent of lockOrganizationContact, which needs an organization administrator the case does not create); setup performed in Steps.
