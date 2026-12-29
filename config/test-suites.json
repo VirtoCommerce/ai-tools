@@ -3,7 +3,7 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-28",
+    "generated": "2026-12-29",
     "totalSuites": 197,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
@@ -4915,7 +4915,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 42,
+      "testCount": 43,
       "estimatedMinutes": 0,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -4942,7 +4942,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 20,
+      "testCount": 22,
       "estimatedMinutes": 0,
       "agent": "qa-backend-expert",
       "tags": [
@@ -4959,7 +4959,7 @@
       "customerApplicability": "reference",
       "notes": "VCST-6507 Product Subscriptions Phase 1 (vc-module-product-subscription, vc-frontend #2671/#2669). All cases Draft; SUBS_FX_* fixture aliases are authored by test-data-engineer, so cases BLOCK until they exist. Cases that assert the correct behaviour of an open bug (F-3, F-5, F-10) are expected to fail until it is fixed. Customer actions need ProductSubscription.Customer.Allow* store settings true; shared-window cases flip store settings and must run alone. SUBA-011 is Manual (database backdate).",
       "lanes": {
-        "machine": 16,
+        "machine": 18,
         "browser": 3,
         "manual": 1
       }

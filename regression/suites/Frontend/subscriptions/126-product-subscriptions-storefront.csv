@@ -1164,8 +1164,7 @@ SUBS-042,Resume after the old date has passed or is too near - the buyer gets a 
 [PRE:RESET_CART]
 Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
 Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
-Two subscriptions with different frequencies and one next-delivery date (set the date in admin), a third subscription KEEP on another date.
-A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 (API); pause it; as ADMIN move its next delivery date to tomorrow (REST)
+One subscription of the case, paused before its date is moved, so the scheduler cannot order it.",p1=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 (API); pause it; as ADMIN move its next delivery date to tomorrow (REST)
 [NAV] {{FRONT_URL}}/account/subscriptions
 [WAIT] the page has settled with no spinner visible
 [ACT] open 'Paused and cancelled', press 'Resume now' on p1
@@ -1175,6 +1174,30 @@ A delivery the scheduler already prepared or ordered before the step that needs 
 [CAPTURE] orders and payments of p1 (API)","[DOM] 'Subscription resumed.' and a p1 card with its next delivery date {SPEC} (VCST-6866 AC-8, AC-9)
 [REL] card date == server next date, and it leaves the buyer time to change it: later than now + reminder days {OBSERVED} (VCST-6866 run, 2026-12-28)
 [COUNT] no new order and no charge for p1 after the scheduler ran {SPEC} (VCST-6866 AC-8)","[CONSOLE] no unhandled JS error on the pages under test
-[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
-[NETWORK] one skip mutation for both subscriptions","an order placed minutes after Resume now
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","an order placed minutes after Resume now
 a next delivery date in the past",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-6, AC-8, AC-9 · Purpose:FUNC · Archetype:TIME · Technique:BVA",Draft
+SUBS-043,Skip across a short month - the next date promised in the dialog is the date the delivery really gets,Product Subscriptions > Storefront > Subscriptions page > Skip,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+One monthly subscription of the case. Setting its next delivery date also sets its day of the month, so the case does not depend on the day it is run.
+A delivery the scheduler already prepared or ordered before the step that needs it is BLOCKED (environment), not FAIL.",p1=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 every month; as ADMIN set its next delivery date to M1 = the nearest 31st that is at least 10 days ahead and is followed by a month shorter than 31 days (January, March, May, August or October)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu of the p1 delivery: 'Skip delivery'
+[WAIT] the dialog is shown
+[CAPTURE] next date promised, P1
+[ACT] press 'OK'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] date on the card, C1; nextOrderDate (API), S1
+[ACT] settings menu of the p1 delivery: 'Skip delivery'
+[WAIT] the dialog is shown
+[CAPTURE] next date promised, P2
+[ACT] press 'OK'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] date on the card, C2; nextOrderDate (API), S2","[REL] P1 == C1 == S1, the last day of the short month {SPEC} (VCST-6866 AC-2, AC-3)
+[REL] P2 == C2: the date promised in the second dialog is the date the page then shows {SPEC} (VCST-6866 AC-2, AC-3)
+[REL] C2 == S2, back on the 31st, or on the last day if that month is shorter: the day the customer chose is kept {OBSERVED} (VCST-6866 run, 2026-12-28)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","the dialog promises the 28th or 30th and the delivery moves to the 31st
+the delivery stays on the 28th or 30th for good",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-2, AC-3 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the second dialog promises the day of the short month (Mar 28), the delivery moves to the original day (Mar 29)",Draft

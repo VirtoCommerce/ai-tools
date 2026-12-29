@@ -737,7 +737,7 @@ query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscripti
 [COUNT label=open_s] data.subscriptionRenewals.totalCount = 0 {SPEC} (VCST-6866 comment 113165: the failed delivery leaves the page)
 [ERRORS label=retry_h] errors[] non-empty {SPEC} (VCST-6866 AC-12: no retry on a cancelled subscription)
 [DATA label=page_h] data.subscriptionRenewals.items.0.canRetryPayment = false {SPEC} (VCST-6866 comment 113165)",[ADMIN] neither order gets an authorized payment after the cancel,a new payment attempt after cancel; Retry payment still offered; the delivery still counted as needing action,"[REST] POST /subscriptions/{{SUB_S}}/cancel
-[REST] POST /subscriptions/{{SUB_H}}/cancel","VCST-6866 AC-12, comment 113165 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST · not yet run on a stand; source of the deployed build detaches only deliveries not yet ordered on cancel, so a failure here is likely a product defect, not a case error",Draft
+[REST] POST /subscriptions/{{SUB_H}}/cancel","VCST-6866 AC-12, comment 113165 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | KNOWN FAILURE (VCST-6866 run, 2026-12-28): after Cancel the declined delivery stays open and the payment is tried again",Draft
 SUBA-020,"Skip, pause and cancel of two subscriptions in one call each send one email listing both; a replayed skip is refused and moves nothing",Product Subscriptions > Admin REST > Notifications > Several at once,High,,,"Two own active USER2 subscriptions with the same next date, never skipped. The three notification types are active for the store. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B`.",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id),"[AUTH role=USER2]
 [GQL-OP a0]
 query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCount lastOrderId canResume canCancel cancelledDate } }
@@ -810,3 +810,87 @@ query($id: String!) { productSubscription(id: $id) { status nextOrderDate skipCo
 [DATA label=j_cancel] body.results[*?notificationType=SubscriptionCancelledEmailNotification].length = 1 {DOC} (module contract)
 [DATA label=b3] data.productSubscription.status = Cancelled {SPEC} (VCST-6866 AC-14: the whole delivery)",[ADMIN] each email body lists both products,one email per product; no email; a replayed skip accepted,"[REST] POST /subscriptions/{{SUB_A}}/cancel
 [REST] POST /subscriptions/{{SUB_B}}/cancel","VCST-6866 AC-3, AC-14, AC-16, AC-17 · Purpose:FUNC · Archetype:REPLAY · Technique:DT · journal type field and the object id of a multi-subscription email to be confirmed by the proof run",Draft
+SUBA-021,Pause after a declined payment stops the planned retry: no further attempt while the subscription is paused,Product Subscriptions > Admin REST > Pause after a failed payment,High,,,Own USER2 subscription whose renewal is RetryScheduled (soft decline). Processing the renewal after the pause stands for the retry time being reached. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_CARD_SOFT_RETRYING`. If the renewal is not RetryScheduled the case is BLOCKED.,SUB_S=@td(SUBS_FX_SUB_CARD_SOFT_RETRYING.id),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP before]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_S}}"", ""take"": 10}
+[REST-EXEC before]
+[REST-CAPTURE before.body.results.0.id -> REN_S]
+[REST-CAPTURE before.body.results.0.attemptCount -> ATT_S]
+[AUTH role=USER2]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_S}}""}}
+[GQL-EXEC pause]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP at_retry]
+POST {{BACK_URL}}/api/product-subscription/renewals/{{REN_S}}/process
+Content-Type: application/json
+[REST-EXEC at_retry]
+[REST-OP run2]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run2]
+[WAIT seconds=20]
+[REST-OP after]
+POST {{BACK_URL}}/api/product-subscription/renewals/search
+Content-Type: application/json
+Body: {""subscriptionId"": ""{{SUB_S}}"", ""take"": 10}
+[REST-EXEC after]","[DATA label=before] body.results.0.state = RetryScheduled {SPEC} (the declined payment waits for its retry)
+[DATA label=pause] data.pauseProductSubscription.status = Paused {SPEC} (VCST-6866 AC-6)
+[DATA label=after] body.results[?id={{REN_S}}].attemptCount = {{ATT_S}} {SPEC} (VCST-6866 AC-6: nothing is charged until the customer resumes)
+[ERRORS label=pause] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[ADMIN] the order gets no new payment attempt after the pause,a new payment attempt while the subscription is paused,[REST] POST /subscriptions/{{SUB_S}}/cancel,"VCST-6866 AC-6 · Purpose:FUNC · Archetype:LIFECYCLE · Technique:ST | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the retry of a paused subscription stays planned and is made. Cancel is SUBA-019",Draft
+SUBA-022,The total of a prepared delivery follows at once when one of its two products is paused,Product Subscriptions > Admin REST > Prepared delivery > Total,Medium,,,"Two own active USER2 subscriptions of different products with the same date, address and card: one delivery. The delivery is prepared inside the case (dated 2 days out: reminded, not yet ordered); the scheduler runs twice because a freshly prepared delivery has no total until the second run. If it is not Notified or holds a subscription of another case the case is BLOCKED. Store settings ProductSubscription.Customer.AllowSkip / AllowPause are TRUE for the store, ReminderLeadDays 3 and CutoffHours 24 (defaults); otherwise BLOCKED (config), not FAIL. Mint fresh for this case: `npm run seed:subscriptions -- --only SUBS_FX_SUB_GROUP_A, SUBS_FX_SUB_GROUP_B`. If they are not in one delivery the case is BLOCKED.",SUB_A=@td(SUBS_FX_SUB_GROUP_A.id); SUB_B=@td(SUBS_FX_SUB_GROUP_B.id); DUE_DATE=@td(SUBS_FX_DUE_DATE.plus_2_days),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP due_a]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_A}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_A}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_a]
+[REST-OP due_b]
+PUT {{BACK_URL}}/api/product-subscription/subscriptions/{{SUB_B}}
+Content-Type: application/json
+Body: {""id"": ""{{SUB_B}}"", ""nextOrderDate"": ""{{DUE_DATE}}""}
+[REST-EXEC due_b]
+[REST-OP run]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run]
+[WAIT seconds=20]
+[REST-OP run_total]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run_total]
+[WAIT seconds=20]
+[AUTH role=USER2]
+[GQL-OP before]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state previewTotalMoney { amount } items { subscriptionId productId quantity } } } }
+[GQL-VARS before] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC before]
+[GQL-CAPTURE before.data.subscriptionRenewals.items.0.previewTotalMoney.amount -> BOTH_TOTAL]
+[GQL-OP pause]
+mutation($i: InputPauseProductSubscription!) { pauseProductSubscription(command: $i) { id status } }
+[GQL-VARS pause] {""i"": {""subscriptionId"": ""{{SUB_A}}""}}
+[GQL-EXEC pause]
+[GQL-OP at_once]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state previewTotalMoney { amount } items { subscriptionId productId quantity } } } }
+[GQL-VARS at_once] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC at_once]
+[GQL-CAPTURE at_once.data.subscriptionRenewals.items.0.previewTotalMoney.amount -> AT_ONCE]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP run_after]
+POST {{BACK_URL}}/api/product-subscription/scheduler/run
+Content-Type: application/json
+[REST-EXEC run_after]
+[WAIT seconds=20]
+[AUTH role=USER2]
+[GQL-OP later]
+query($id: String!) { subscriptionRenewals(storeId: ""{{STORE_ID}}"", subscriptionId: $id, onlyOpen: true, first: 5) { totalCount items { id state previewTotalMoney { amount } items { subscriptionId productId quantity } } } }
+[GQL-VARS later] {""id"": ""{{SUB_B}}""}
+[GQL-EXEC later]","[COUNT label=before] data.subscriptionRenewals.items.0.items = 2 {SPEC} (VCST-6866 AC-15: one delivery of two products)
+[DATA label=before] data.subscriptionRenewals.items.0.previewTotalMoney.amount > 0 {SPEC} (VCST-6865 AC-24)
+[COUNT label=at_once] data.subscriptionRenewals.items.0.items = 1 {SPEC} (VCST-6866 AC-15)
+[DATA label=at_once] data.subscriptionRenewals.items.0.previewTotalMoney.amount < {{BOTH_TOTAL}} {SPEC} (VCST-6866 AC-15, AC-16: the refreshed page shows the total without the paused product)
+[DATA label=later] data.subscriptionRenewals.items.0.previewTotalMoney.amount = {{AT_ONCE}} {SPEC} (VCST-6865 AC-24: one total, not one that corrects itself later)
+[ERRORS label=pause] errors[] empty {SPEC} (the step must succeed for the case to prove anything)",[STOREFRONT] the delivery card shows the same total right after the pause,one product listed with the total of two; the total corrected only by the next scheduler run,"[REST] POST /subscriptions/{{SUB_A}}/cancel
+[REST] POST /subscriptions/{{SUB_B}}/cancel","VCST-6866 AC-15, AC-16, VCST-6865 AC-24 · Purpose:FUNC · Archetype:STALE · Technique:DT | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the card keeps the total of both products until the next scheduler run (up to 5 minutes)",Draft
