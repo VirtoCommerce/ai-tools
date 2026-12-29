@@ -482,7 +482,7 @@ If the scheduler places no order in 15 minutes: BLOCKED (environment).",p1=@td(S
 [SETUP] make the two subscriptions due on one day; wait for the automatic order
 [NAV] open the initial order from {{FRONT_URL}}/account/orders
 [WAIT] the page has settled with no spinner visible
-[CAPTURE] per line: subscription row, number link, frequency; any alert; any Change control
+[CAPTURE] per line: subscription row, number link, frequency; quantity and whether it can be edited, price per item, line total; subtotal and order total; any alert; any Change control
 [NAV] open the automatic order
 [WAIT] the page has settled with no spinner visible
 [CAPTURE] the alert text, its place, each line row
@@ -502,11 +502,14 @@ If the scheduler places no order in 15 minutes: BLOCKED (environment).",p1=@td(S
 [DOM] automatic order: one info alert between title and items, 'Placed automatically by your subscription for the delivery of <delivery date>. Subscriptions SUB-..., SUB-.... Manage subscriptions', single spaces {SPEC} (VCST-6864 AC-13, AC-14)
 [COUNT] both subscription lines of the automatic order have their row {SPEC} (VCST-6864 AC-16)
 [NAV] Manage subscriptions opens /account/subscriptions with no subscription parameter {SPEC} (VCST-6864 AC-15)
-[STATE] with the marks request failed the order page still shows lines, totals, no error; the marks return on reload {OBSERVED} (VCST-6864 run 2026-12-28)","[CONSOLE] no unhandled JS error on the pages under test
+[STATE] with the marks request failed the order page still shows lines, totals, no error; the marks return on reload {OBSERVED} (VCST-6864 run 2026-12-28)
+[REL] on every line, subscribed or not, the quantity is read-only and quantity, price per item and line total == the same line of the order (API) {SPEC} (VCST-6864 AC-3)
+[REL] subtotal and order total on the page == the order (API) {SPEC} (VCST-6864 AC-3)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
 [API] orderSubscriptionInfos: renewal data only on the automatic order","row on the one-time line
 alert on the first order
-alert names one of two subscriptions",Cancel every subscription this case created (the delivery's settings menu),"VCST-6864 AC-1..AC-6, AC-9, AC-13..AC-18 · Purpose:FUNC · Archetype:PARITY · Technique:EP | the list badge is SUBS-023. Two subscriptions of ONE product sharing one line is a PO question, not asserted",Draft
+alert names one of two subscriptions
+an editable quantity, or a changed price or total on a subscribed line",Cancel every subscription this case created (the delivery's settings menu),"VCST-6864 AC-1..AC-6, AC-9, AC-13..AC-18 · Purpose:FUNC · Archetype:PARITY · Technique:EP | the list badge is SUBS-023. Two subscriptions of ONE product sharing one line is a PO question, not asserted",Draft
 SUBS-019,"Store switched off - no subscription surface anywhere, /how-subscriptions-work is a 404 and one-time shopping still works",Product Subscriptions > Storefront > Store setting Enabled,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1201,3 +1204,160 @@ A delivery the scheduler already prepared or ordered before the step that needs 
 [REL] C2 == S2, back on the 31st, or on the last day if that month is shorter: the day the customer chose is kept {OBSERVED} (VCST-6866 run, 2026-12-28)","[CONSOLE] no unhandled JS error on the pages under test
 [NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","the dialog promises the 28th or 30th and the delivery moves to the 31st
 the delivery stays on the 28th or 30th for good",Cancel every subscription this case created (the delivery's settings menu),"VCST-6866 AC-2, AC-3 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | KNOWN FAILURE (VCST-6866 run, 2026-12-28): the second dialog promises the day of the short month (Mar 28), the delivery moves to the original day (Mar 29)",Draft
+SUBS-044,After the change deadline of a prepared delivery Skip is no longer offered and the delivery is ordered as prepared,Product Subscriptions > Storefront > Subscriptions page > Delivery stages,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+CutoffHours is 24 for the store; with another value use that number of hours.
+The scheduler orders the delivery within minutes of the deadline. If it is ordered before the capture, repeat once with a new subscription, then BLOCKED (environment), not FAIL.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe product (API); as ADMIN set its next delivery date to 24 hours and 7 minutes from now; run the scheduler; record the deadline (cutoffDate) and the next date D0 (API)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] hint, actions of the settings menu before the deadline
+[SETUP] wait until the deadline has passed; check that the delivery is not ordered yet (API)
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] hint, actions of the settings menu, canSkip in the server's answer
+[SETUP] wait until the delivery is ordered (API)
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] card state; number of orders of this delivery (API)","[DOM] before the deadline: 'You can change or skip until <date>' and Skip delivery is offered {SPEC} (VCST-6865 AC-12, AC-25)
+[DOM] after the deadline: 'Being prepared — changes apply to the next delivery.' {SPEC} (VCST-6865 AC-25)
+[STATE] after the deadline Skip delivery is not offered, canSkip = false {SPEC} (VCST-6865 AC-25: changes apply to the next delivery)
+[COUNT] exactly one order is placed for this delivery {SPEC} (VCST-6865 AC-25)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","Skip delivery offered beside ""Being prepared""
+a delivery skipped after its deadline",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-12, AC-25 · Purpose:FUNC · Archetype:BOUNDARY · Technique:BVA | KNOWN FAILURE (VCST-6865 run, 2026-12-28): Skip is still offered and works after the deadline",Draft
+SUBS-045,"One of two products runs out of stock before the order - it is marked, left out of the count and total, and not shown as on its way",Product Subscriptions > Storefront > Subscriptions page > Delivery stages,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+The product that runs out is the disposable own product of SUBS_FX_PLAN_OWN; its stock is changed only in the case and restored.
+Delivery prepared, then ordered, in the case (admin REST + scheduler). Not reached in 15 minutes: BLOCKED.
+Run alone among the cases that use the own product (SUBS-036).",p1=@td(SUBS_FX_PRODUCT_PCT.name); own_id=@td(SUBS_FX_PLAN_OWN.product_id); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 and the own product in one order (one card, one frequency)
+[SETUP] as ADMIN record the stock of the own product, set it to 0; make the delivery due in 2 days; run the scheduler twice
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] header count and total, both lines, footer total
+[SETUP] wait past the deadline for the order
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] hint, products listed, header count and total
+[NAV] open the order link
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] order lines and total","[COUNT] prepared card: the header says '1 item' {SPEC} (VCST-6865 AC-11)
+[REL] header total == Estimated total == the server preview, without the missing product {SPEC} (VCST-6865 AC-23, AC-24)
+[DOM] the missing product is marked as unavailable, not left as a normal line {SPEC} (VCST-6865 AC-11, AC-17)
+[COUNT] the order has one line, p1 {SPEC} (VCST-6865 AC-24)
+[DOM] the ordered card does not present the missing product as 'on its way' {SPEC} (VCST-6865 AC-25)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[ADMIN] the stock of the own product is back to the recorded value","""2 items"" while one is unavailable
+""N/A"" as the only sign that a product is missing
+the buyer waits for a product that was never ordered",Restore the own product stock; Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-11, AC-17, AC-23, AC-24, AC-25 · Purpose:FUNC · Archetype:PARITY · Technique:DT | KNOWN FAILURE (VCST-6865 run, 2026-12-28): the card says ""2 items"", the missing product is not named and stays listed after the order",Draft
+SUBS-046,An unpaid delivery stays on the page and in the counter after the card is changed and other deliveries move on,Product Subscriptions > Storefront > Subscriptions page > Needs action,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+AllowChangePaymentMethod and AllowOrderNow are on for the store; off: BLOCKED (config).
+A second saved card (card) exists. Ten other subscriptions of the case, so that ten deliveries change after the failed one.
+Renewal made due in the case (admin REST + scheduler). Not failed in 15 minutes: BLOCKED.",product=@td(SUBS_FX_PRODUCT_PCT.name); card_hard=@td(SUBS_FX_CARD_HARD.test_number); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe product with card_hard (F1); make it due; wait until its payment has failed (API)
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the F1 card, summary counter N1
+[ACT] settings menu of F1: 'Change card', choose card, save
+[WAIT] the page has settled with no spinner visible
+[SETUP] make ten other subscriptions with card and place one order from each with Order now (API)
+[SETUP] check that the F1 delivery is still unpaid (API)
+[ACT] reload the page
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] the F1 card, summary counter N2","[STATE] the F1 card is still listed with 'Retry payment' {SPEC} (VCST-6865 AC-6, AC-15)
+[REL] N2 == N1 == number of deliveries that need action on the server {SPEC} (VCST-6865 AC-3, AC-4)
+[COUNT] F1 is listed once {SPEC} (VCST-6865 AC-6)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","the unpaid delivery is gone from the page
+the counter drops although nothing was paid",Cancel every subscription this case created (the delivery's settings menu),"VCST-6865 AC-3, AC-4, AC-6, AC-15 · Purpose:FUNC · Archetype:SCALE · Technique:BVA | KNOWN FAILURE (VCST-6865 run, 2026-12-28): the failed delivery left the page and the counter went down. If the F1 payment is retried by itself after the card change, the step proves nothing: BLOCKED",Draft
+SUBS-047,Change card with six saved cards - every card can be seen and chosen with the mouse,Product Subscriptions > Storefront > Subscriptions page > Change,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+AllowChangePaymentMethod is on for the store; off: BLOCKED (config).
+Six saved cards on the account; the case adds the missing ones and removes only those.",product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] add cards on {{FRONT_URL}}/account/payment-methods until there are six (same test number, different expiry years); subscribe product with one of them (API)
+[SETUP] set the viewport 1920x1080
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[ACT] settings menu: 'Change card', open the card list
+[WAIT] the list is shown
+[CAPTURE] cards that can be reached, scrolling the list with the mouse wheel; whether the dialog covers any of them
+[ACT] click the first card of the list
+[ACT] open the list again and click the last card
+[ACT] save
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message; the card of the subscription (API)","[COUNT] all six cards can be reached; none is covered by the dialog header or cut off for good {SPEC} (VCST-6865 AC-13, AC-37)
+[STATE] a click on the first and on the last card selects that card {SPEC} (VCST-6865 AC-37)
+[REL] the saved card of the subscription == the last card chosen {SPEC} (VCST-6865 AC-13)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","the first cards are under the dialog header
+only two cards visible and the list does not scroll",Cancel every subscription this case created (the delivery's settings menu); remove the cards this case added,"VCST-6865 AC-13, AC-37 · Purpose:FUNC · Archetype:SCALE · Technique:BVA | KNOWN FAILURE (VCST-6865 run, 2026-12-28): about two cards are visible, the first ones cannot be picked with the mouse",Draft
+SUBS-048,"Phone width - a buyer reads the deliveries and can change the card, skip, pause, resume and cancel",Product Subscriptions > Storefront > Subscriptions page > Phone,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Customer actions AllowSkip and AllowPause are on for the store; with a flag off the action is hidden: BLOCKED (config), not FAIL.
+AllowChangePaymentMethod is on for the store; a second saved card exists.
+One delivery of two products, one of them with a long name.",p1=@td(SUBS_FX_PRODUCT_PCT.name); p2=@td(SUBS_FX_PRODUCT_FIX.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] subscribe p1 and p2 in one order (API); record the next date D0
+[SETUP] set the viewport 390x844
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] page width against the viewport; header, lines, hint, total of the card
+[ACT] settings menu: 'Change card', choose the second card, save
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] message
+[ACT] settings menu: 'Skip delivery'
+[WAIT] the confirmation dialog is shown
+[CAPTURE] products, dates, both buttons inside the screen
+[ACT] press 'OK'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] date on the card, D1
+[ACT] settings menu: 'Pause subscription', press 'OK'
+[WAIT] the page has settled with no spinner visible
+[ACT] expand 'Paused and cancelled', press 'Resume now' on both rows
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] rows, messages
+[ACT] settings menu: 'Cancel subscription', press 'OK'
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] rows of the block; status of both (API)","[STATE] no horizontal scroll; product names, frequency, line totals and the total are readable, nothing overlaps {SPEC} (VCST-6865 AC-37)
+[STATE] every dialog fits the screen and both its buttons can be pressed {SPEC} (VCST-6866 AC-21)
+[REL] D1 is one frequency after D0 {SPEC} (VCST-6866 AC-3, AC-21)
+[STATE] each action shows its success message and the page updates {SPEC} (VCST-6866 AC-16, AC-21)
+[REL] at the end both subscriptions are Cancelled on the page and on the server {SPEC} (VCST-6866 AC-11, AC-21)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes","a button outside the screen
+an action offered on desktop but missing on a phone
+text or totals cut off",Cancel every subscription this case created (the delivery's settings menu),VCST-6865 AC-37; VCST-6866 AC-21 · Purpose:FUNC · Archetype:PARITY · Technique:FLOW | emulated width only: a finding that depends on touch needs a real phone; keyboard behaviour is not judged here,Draft
+SUBS-049,"Next buyer in the same browser sees nothing of the previous one - cart line, consent, subscriptions, order marks",Product Subscriptions > Storefront > Shared browser,Critical,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ORG_USER]
+[PRE:RESET_CART]
+Store with ProductSubscription enabled, the mock stored-card payment method active and one-page checkout.
+Two buyers of different companies. The session is NOT cleared between them: that is what the case tests.",first={{ORG_USER_EMAIL}}; second={{MULTI_ORG_USER_EMAIL}}; product=@td(SUBS_FX_PRODUCT_PCT.name); card=@td(SUBS_FX_CARD_OK.test_number),"[SETUP] as the first buyer place one subscription order (card); record order O1 and subscription S1
+[ACT] as the first buyer add product with Subscribe & Save to the cart, open the cart, tick the subscription terms
+[NAV] open the order O1
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[ACT] account menu: 'Logout'
+[WAIT] the page has settled with no spinner visible
+[ACT] sign in as the second buyer in the same tab
+[WAIT] the page has settled with no spinner visible
+[NAV] {{FRONT_URL}}/account/subscriptions
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] numbers listed on the page and in the subscriptions answer
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] orders and subscription marks
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] cart lines; terms block and its box
+[NAV] {{FRONT_URL}}/account/subscriptions?subscription=<S1 id>
+[WAIT] the page has settled with no spinner visible
+[CAPTURE] page content","[COUNT] S1 and O1 appear nowhere for the second buyer, on the page or in an answer {SPEC} (VCST-6521)
+[STATE] the subscribed line of the first buyer is not in the cart of the second, and no box is ticked for them {SPEC} (VCST-6863 AC-7, VCST-6521)
+[STATE] the link with the id of S1 opens the own page of the second buyer without S1 {SPEC} (VCST-6521)","[CONSOLE] no unhandled JS error on the pages under test
+[NETWORK] no 4xx/5xx or errors[] on /graphql other than what the case provokes
+[NETWORK] no request after the second sign-in carries the id of the first buyer","a subscription, order mark or cart line of the first buyer shown
+a consent carried over to the next buyer",As the first buyer: cancel S1 (the delivery's settings menu) and remove the cart line this case added,VCST-6863 AC-7; VCST-6864; VCST-6865; VCST-6521 · Purpose:SEC · Archetype:SCOPE · Technique:EG,Draft

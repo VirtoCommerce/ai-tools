@@ -4915,7 +4915,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 43,
+      "testCount": 49,
       "estimatedMinutes": 0,
       "agent": "qa-frontend-expert",
       "tags": [
