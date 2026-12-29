@@ -29,6 +29,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
 | Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [--outdated] [--facade latest \| <version>]` |
+| Release vc-frontend itself (Virto Commerce maintainers only) | `/vc-frontend:frontend-release [<env branch>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
 
@@ -119,7 +120,20 @@ table, like `yarn outdated`.
 It needs a vc-frontend checkout whose `check:plugin-module` compares the bundler, and each module repo on a branch,
 with no uncommitted changes; `gh` signed in for the table and the PRs.
 
+## Releasing vc-frontend
+
+`frontend-release` is for the maintainers of `VirtoCommerce/vc-frontend`; it stops for anyone without push rights there.
+Start it when the regression is finished and QA has approved the release. It checks the environment, opens the PR with
+regenerated types and backend packages, smokes the storefront on localhost, runs the Release workflow, adds the breaking
+changes to the notes, and points the environment and its config release at the new version.
+
+**[PAUSE]** before every write: each PR, the release, the notes, each change in `vc-deploy-dev`. It never merges, and it
+only investigates and reports a defect found after the release.
+
+It needs a vc-frontend clone, `gh` signed in with push rights, and a test buyer on the environment.
+
 Full details: [`skills/merge-upstream/SKILL.md`](skills/merge-upstream/SKILL.md),
 [`skills/port-upstream-to-fork/SKILL.md`](skills/port-upstream-to-fork/SKILL.md),
-[`skills/mf-new-plugin/SKILL.md`](skills/mf-new-plugin/SKILL.md) and
-[`skills/mf-upgrade-plugin/SKILL.md`](skills/mf-upgrade-plugin/SKILL.md).
+[`skills/mf-new-plugin/SKILL.md`](skills/mf-new-plugin/SKILL.md),
+[`skills/mf-upgrade-plugin/SKILL.md`](skills/mf-upgrade-plugin/SKILL.md) and
+[`skills/frontend-release/SKILL.md`](skills/frontend-release/SKILL.md).

@@ -1,7 +1,7 @@
 {
   "name": "ai-tools",
   "description": "Virto Commerce internal QA tooling, published as a Claude Code marketplace for VC customers running the VC platform.",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "owner": {
     "name": "Virto Commerce",
     "email": "support@virtocommerce.com"
@@ -30,7 +30,7 @@
     {
       "name": "vc-frontend",
       "source": "./plugins/vc-frontend",
-      "description": "Skills for the Virto Commerce storefront (vc-frontend): keep a theme fork up to date with upstream, and add a storefront plugin to a backend module. Can make mistakes: review every change before merging."
+      "description": "Skills for the Virto Commerce storefront (vc-frontend): keep a theme fork up to date with upstream, and add a storefront plugin to a backend module. For Virto Commerce maintainers: cut the regular vc-frontend release. Can make mistakes: review every change before merging."
     },
     {
       "name": "vc-test",

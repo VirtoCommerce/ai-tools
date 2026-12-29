@@ -43,11 +43,11 @@ Depends on nothing and ships no MCP servers — a declaration belongs to whoever
 - **Its guard closes the copy that runs, not this checkout.** With the plugin enabled, its `PreToolUse` hook (`hooks/guard-declarations.mjs`) denies agent writes, by an edit tool or a shell command, to the installed copy (plugin cache, marketplace clone, Cursor's local install) whole, and everywhere to a declaration, the trust file and the installed shim (README §Why an edit to a declaration gets blocked). Edit the package here; the PR review is what stands between an edit to this token-handling code and every machine that updates. A refused write goes to the operator — never around the guard through a script.
 - **The whole package has committed tests** (root [`../CLAUDE.md`](../CLAUDE.md) §Essential Rules). `npm test` does not reach them: `unit-tests.yml` runs `node --test "plugins/vc-secrets/**/*.test.mjs"` as its own step, refuses an empty match, and requires `vc-secrets.test.mjs` (it holds the CI sentinel) — don't rename or fold that file.
 
-## `vc-frontend` — fork and module-plugin skills
+## `vc-frontend` — fork, module-plugin and release skills
 
 Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/README.md) is normative.
 
-- **Its skills write into the customer's repo, never this one.** `fork-map.json`, the `upstream-merges/<date>-<slug>.md` log and `*.upstream.test.ts` land in the fork; `mf-new-plugin` edits the module repo and never commits. A change here is a prompt or script change — no fixture, test or output for it is committed in this repo.
+- **Its skills write into the customer's repo, never this one.** `fork-map.json`, the `upstream-merges/<date>-<slug>.md` log and `*.upstream.test.ts` land in the fork; `mf-new-plugin` edits the module repo and never commits. `frontend-release` is the exception: it is for vc-frontend's maintainers, writes to `VirtoCommerce/vc-frontend` and `vc-deploy-dev`, and stops without push rights. A change here is a prompt or script change — no fixture, test or output for it is committed in this repo.
 - **No footprint in the fork's manifest.** `visual/setup.mjs` installs Playwright, pixelmatch and pngjs into the fork's `node_modules/.cache/`, never its `package.json`, and the plugin has no `package.json` of its own — keep both true.
 - **The "can make mistakes" warning** is in the README, `plugin.json` and the `marketplace.json` entry; keep all three.
 
