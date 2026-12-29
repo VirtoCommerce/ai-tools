@@ -1,0 +1,21 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2782,
+  "base": "ed2920eac7487795185122ec6f0705b18c99dd4d",
+  "commit": "601817a4626ea98599e91dbe11e2b89605023ccf",
+  "change": "Highlight the section a configurator checklist link leads to",
+  "files": [
+    "client-app/shared/cart/components/add-to-cart.vue",
+    "client-app/shared/catalog/components/configuration/product-configuration.vue",
+    "client-app/ui-kit/styles/_focus-zone.scss",
+    "client-app/ui-kit/styles/index.scss",
+    "client-app/ui-kit/utilities/focus-zone.ts",
+    "client-app/ui-kit/utilities/focus-zone.test.ts",
+    "client-app/ui-kit/utilities/index.ts"
+  ],
+  "remarks": [
+    4947173117,
+    4947173153,
+    4947914194
+  ]
+}

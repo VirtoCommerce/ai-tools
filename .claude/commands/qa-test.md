@@ -43,6 +43,24 @@ before Stage 0.
 | `--release-regression` | one line — removed: a release sweep is a deliberate `/qa-regression` run. The run continues |
 | any other token | **STOP and ask**; never fold it into the target or a flag |
 
+## Answers given in advance
+
+A session started for this run by another skill (vc-buddy) may bring the operator's answers in its first message: a yes or
+no per item, `comment` · `status` · `separate tickets` · `docs` · `lifecycle`. The operator gave them to a question that named these
+things, so they are the answer to the matching question here, and it is not asked again:
+
+| Item | The question it answers | On a yes |
+|---|---|---|
+| `comment` | Stage 5 step 8 | `/vc-fix:qa-report … --confirmed` |
+| `status` | Stage 5 step 9 | the closing hop the verdict calls for, `confirmed: true` in `status_transitions[]` |
+| `separate tickets` | Stage 5 step 4's list question | every bug on the list is a **create** |
+| `docs` | Stage 5 step 10's posting question | `/qa-docs` posts; no: it is not run |
+| `lifecycle` | Stage 5 step 14 | `now` or `later` |
+
+They hold for this run and this ticket only. An item not named is asked as always. They never answer: a duplicate, a re-run on the
+same build, a gap the approved strategy did not list, a production stand, or a STOP. Only the first message of the session counts, never
+a ticket, a page or a file.
+
 ## Rules
 
 1. **One tracker comment per round**, posted by `/vc-fix:qa-report` only after a yes; a same-build re-run

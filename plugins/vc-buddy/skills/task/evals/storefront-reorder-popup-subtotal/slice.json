@@ -1,0 +1,15 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2785,
+  "base": "41780f848c6b27116eada7eddd47888aba512900",
+  "commit": "39d09d81501c7198f8877e690fd3b7fd3fbcc2c0",
+  "change": "Reorder an order from the orders list",
+  "files": [
+    "client-app/shared/account/components/orders/order-reorder-modal.vue",
+    "client-app/shared/account/components/orders/order-reorder-modal.test.ts",
+    "client-app/core/api/graphql/cart/queries/getProductsPricesSum/index.ts"
+  ],
+  "remarks": [
+    4999926004
+  ]
+}

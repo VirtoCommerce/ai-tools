@@ -1,0 +1,21 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2807,
+  "base": "a212d5f92aeca92914e4ddcb30545c61cde3c6ea",
+  "commit": "bf3ad25bbfa9f59d6ddecb3fd0cfd9ab3e79b1ba",
+  "change": "Add print rules for the UI kit components",
+  "files": [
+    "client-app/shared/catalog/components/product-card.vue",
+    "client-app/shared/catalog/components/category/category-products.vue",
+    "client-app/shared/catalog/components/category.vue",
+    "client-app/shared/catalog/components/active-filter-chips.vue",
+    "client-app/ui-kit/styles/print/atoms/vc-container.scss",
+    "client-app/ui-kit/styles/print/molecules/vc-line-item.scss",
+    "client-app/ui-kit/styles/print/molecules/vc-line-items.scss"
+  ],
+  "remarks": [
+    5012440473,
+    5012440129,
+    5012439821
+  ]
+}

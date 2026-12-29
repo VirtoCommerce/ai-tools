@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: storefront-reorder-popup-price-sums
+context:
+  scaffold_script: scaffold.sh

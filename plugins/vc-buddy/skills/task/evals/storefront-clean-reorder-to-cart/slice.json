@@ -1,0 +1,15 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2789,
+  "base": "671434f868d4b6f4c466f77736a0ae735c0e37df",
+  "commit": "b85ca0a80558bb6f3d118460c5e7c448f65dc498",
+  "change": "Items view of purchased products on the orders page",
+  "files": [
+    "client-app/shared/account/composables/useReorderToCart.ts",
+    "client-app/shared/account/composables/useReorderToCart.test.ts",
+    "client-app/shared/account/components/orders/order-price-change-badge.vue",
+    "client-app/shared/account/composables/useOrderScope.ts",
+    "client-app/shared/account/composables/useOrderScope.test.ts"
+  ],
+  "remarks": []
+}

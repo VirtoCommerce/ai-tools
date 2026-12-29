@@ -1,0 +1,16 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2780,
+  "base": "ed2920eac7487795185122ec6f0705b18c99dd4d",
+  "commit": "8edf4c60253f38fde5dc5635aa8eefe571d6fe76",
+  "change": "New look for the product configurator with long option lists",
+  "files": [
+    "locales/en.json",
+    "locales/de.json",
+    "locales/ru.json",
+    "locales/ja.json"
+  ],
+  "remarks": [
+    4928272282
+  ]
+}

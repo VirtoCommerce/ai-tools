@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: storefront-purchased-products-rows
+context:
+  scaffold_script: scaffold.sh

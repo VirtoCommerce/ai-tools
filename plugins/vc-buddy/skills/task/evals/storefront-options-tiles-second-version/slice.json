@@ -1,0 +1,21 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2780,
+  "base": "ed2920eac7487795185122ec6f0705b18c99dd4d",
+  "commit": "733a700f6828016bfafb65d20931bd419f83d771",
+  "change": "New look for the product configurator with long option lists",
+  "files": [
+    "client-app/shared/catalog/components/configuration/options-tiles.vue",
+    "client-app/shared/catalog/components/configuration/options-list-price.vue",
+    "client-app/shared/catalog/components/configuration/product-configuration.vue",
+    "client-app/shared/catalog/components/configuration/configuration-price-breakdown.vue",
+    "client-app/shared/catalog/components/product-price.vue"
+  ],
+  "remarks": [
+    4945702019,
+    4945702053,
+    4945702064,
+    4945702007,
+    4945702042
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "repo": "VirtoCommerce/vc-module-x-order",
+  "pullRequest": 63,
+  "base": "927a2e101e746158c84839d2d162a33762c79cd0",
+  "commit": "aa4c852a88d3fff402f28e96b1916bcde4c30a6e",
+  "change": "Add purchased products query for reordering",
+  "files": [
+    "src/VirtoCommerce.XOrder.Data/Queries/SearchPurchasedProductsQueryHandler.cs",
+    "tests/VirtoCommerce.XOrder.Tests/Queries/SearchPurchasedProductsQueryHandlerTests.cs"
+  ],
+  "remarks": [
+    4974872145
+  ]
+}

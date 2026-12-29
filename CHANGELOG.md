@@ -8,6 +8,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Self-review as deep as the change needs — `vc-buddy` `0.1.61` — 2026-12-25
+
+- **`/vc-buddy:environment`:** creates a test environment and fills it: a script installs the platform's demo store, makes the admin and buyer logins and builds the search index; the result is two links and a file with the logins.
+- **Long jobs get their own session:** creating an environment and the code review no longer hold the conversation about the task; the environment's name is offered and can be changed.
+- **Full testing of a finished task:** once everything is approved, or on "run the testing", Buddy asks once, runs `/qa-test` in its own session, retells the result in plain words and fixes what it found.
+- **Setup checks the other skills too:** both code reviews, own environments and full testing.
+- **Keys for creating environments:** a step-by-step guide Buddy leads a non-developer through, once per computer.
+- **Hooks hold the order of the flow:** the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, only deployments are the operator's to merge.
+- **The storefront review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy keeps no copy of its steps or lenses.
+- **A script picks the depth:** a cheap reader for a translation, one reviewer for a moved button, up to eight agents for a large change.
+- **Findings are dropped only with proof**, the author cannot lower a severity, and a fresh agent looks at the fixes.
+- **At the third round of serious remarks Buddy looks for a common cause** before fixing, and reworks only the part it sits in.
+- **Module review knows the SQL Server parameter limit:** long lists of values are read in batches.
+- **Browser checks by topic:** focus and Back, slow and failed requests, print.
+
+## A task shows its progress, keeps a journal and gets its own test environment — `vc-buddy` `0.1.60` — 2026-12-25
+
+- **Progress in plain words:** each step says what is being done, what is left and a time taken from past tasks.
+- **No technical questions:** the backend and the test environment are chosen by Buddy; people are asked only about the product.
+- **A journal and a report per task:** `/vc-buddy:factory report <KEY>`, shared without tokens and cost on the `vc-buddy-reports` branch.
+- **An environment per task,** offered for medium and large ones, storefront-only too: one task's builds no longer land on another task's environment.
+- **Self-review looks further:** repeated code, where each amount comes from, lost focus, data meaning; for modules, values, data size, cache and extension points.
+- **Self-review evals:** 36 pieces of real pull requests with 115 defects people found.
+## `code-review`: a review as deep as the change is risky — `vc-frontend` `0.5.0` — 2026-12-25
+
+### Added
+
+- `/vc-frontend:code-review`: a script sets how far a mistake reaches (tier) and how much there is to get wrong (depth),
+  plans the reviewers, checks literal rules, translations and the plugin contract; a refuter drops findings only with proof.
+
+---
+
 ## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
 
 ### Changed
@@ -38,6 +70,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **`MAILBOX_KIND=imap`** — any IMAP inbox over TLS as the test mailbox `npm run email` reads (one reused session,
   read-only), and **`npm run mail:read`** to list the inbox itself. vcptcore reads its mail from the Ethereal
   inbox its SMTP now sends to.
+
+## The deploy clone is known by every spelling of its path — `vc-buddy` `0.1.59` — 2026-12-22
+
+- **A push straight to an environment branch is denied however the clone is written:** the guard missed the plugin's clone of vc-deploy-dev when it was reached through a link or as Git Bash writes Windows paths (`/c/Users/...`).
+- **Factory metrics:** a commit whose only bad checks were cancelled no longer counts as failed CI.
+- **The test suite passes on Windows:** quoted paths, forward slashes in the state file, line endings.
 
 ## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
 
@@ -372,6 +410,41 @@ layers, every load lever in `model.json` `methodology`); on the old script `fix`
   `loadtest-stand whoami` signs the pool account in (the refusal record respected) ⇒ `blocked-secret`, not counted,
   and the operator gets `gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` (the plugin never sees the value).
 
+## Waits that are watched, a promise that holds — `vc-buddy` `0.1.58` — 2026-12-17
+
+- **The deployment merge is watched:** after "merge it" the agent waits for the merge in the background (`deploy.mjs wait-merge`, free while waiting) and shows the environment when it is updated; the operator's own merge is remembered there and in the task status, which now offers "merge it yourself" instead of a team message.
+- **A Draft with no checks yet is not sent for review,** and the status promises nothing it cannot keep after the session ends.
+- **The promise before the work holds in a paired task:** the module's deployment has no show or check of its own, a setting to switch on is asked with the other questions, the team merge is announced, and the merge method is not asked twice.
+- **Order:** the sign-in comes before the "before" screenshot; a module-only task gets the questions before the work; notes and `.env.local` wait for the worktree.
+- **After the PR:** watching and the ticket are asked at the show, screenshots are an offer, the ticket once; a review fix that changes the look is shown first; paired Drafts go ready together, with checks that wait for the module release allowed.
+- **Smaller fixes:** the regenerated-types commit follows the repository's commit format; the status suggestions are asked one at a time; a storefront link is accepted for the backend; the pane switches to mobile size itself.
+
+## Questions after planning, one at a time — `vc-buddy` `0.1.57` — 2026-12-17
+
+- **The questions before the work come after planning,** when the agent knows whether a module changes: the environment at the end of agreeing what to build, then a quiet plan, then a few simple questions one at a time (never one big question), then nothing until the show.
+- **Deployment merge rights are remembered:** once the operator merged a deployment to an environment themselves, the next one there only asks them to merge it, with no team message.
+- **A paired task asks once:** the module's deployment yes comes with the questions before the work, to the environment the task already uses; its PR summary waits for the storefront PR.
+- **PR fixes:** the open command carries `--draft`; the wait for CI has an end; the message after opening has one "What next" block and the questions after it one by one.
+- **Smaller fixes:** the ambiguous-spot screenshot comes during the playback; the environment check skips criteria that passed locally; a later part asks only what is new; the operator style allows offering the long optional checks.
+
+## Smoother path for the operator — `vc-buddy` `0.1.56` — 2026-12-17
+
+- **Everything at once before the work:** the environment, a sign-in, the optional checks and team messages are asked in one go after the task is agreed; then nothing more until the show, except what cannot be solved without a workaround.
+- **Which spot:** when the words could mean several places on the page, the agent asks with a screenshot.
+- **The ticket's criteria before the show:** an optional quick pass on the local page, not testing; the PR says what passed.
+- **A paired task goes straight:** the agent puts the module's unreleased build on a test environment itself, after the operator's yes; no stop and no team message for it.
+- **Draft until CI is green:** every PR opens as a Draft and the agent calls the reviewers once CI passes.
+- **Stages past the PR:** the task list carries on to checks, review, the environment check and the merge, and every stage message ends with one "What next" block.
+- **Parts in their own file:** offering and running a task in parts moved to `skills/task/parts.md`.
+
+## Decisions in the PR description — `vc-buddy` `0.1.55` — 2026-12-17
+
+- **The PR description names the decisions** a reviewer would ask about: the precedent the change follows, why the kit was or was not changed, a choice between two real options, what was deliberately left as it is.
+
+## The plugin is now vc-buddy — `vc-buddy` `0.1.54` — 2026-12-17
+
+- **New name:** the operator plugin is `vc-buddy`, a developer buddy for designers and PMs: `/vc-buddy:task`, `/vc-buddy:setup`, `/vc-buddy:factory`, `plugin install vc-buddy@ai-tools`. Its saved state moves with the name, so environments the operator used are asked again once.
+
 ## `loadtest-dispatch --debug` through the bridge — `vc-init` `0.15.0` — 2026-12-16
 
 ### Added
@@ -456,6 +529,54 @@ layers, every load lever in `model.json` `methodology`); on the old script `fix`
   message, and the session waits for "done" in the chat. Before, the command also went into a question form; while the
   form is open the app shows only the form, so the operator saw the command as inline text without the Run button
   (found in the stage-1 acceptance run).
+
+## Deployments the agent works out itself — `vc-buddy` `0.1.26` — 2026-12-16
+
+### Changed
+- **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
+- **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **A review round closes like a developer's:** the agent answers in each thread instead of a separate comment, resolves the threads it fixed, leaves the disputed ones to the reviewer, and asks the people whose threads it answered to review again (`bin/review.mjs`) (0.1.43).
+- **The factory's work carries the `ai-factory` label:** on every pull request of a task and on the operator's own Jira ticket, so it can be counted (0.1.43).
+- **Safe moves without asking:** the status no longer asks before fixing checks, resolving a conflict, answering review comments, sending a ready draft for review, updating from the base or replacing a deployment with an older build; it says "I'm doing these myself" and asks only what is the operator's to decide (0.1.44).
+- **A story goes on a test environment as one deployment:** subtasks ready at the same time are one suggestion, and the status recognises the story's deployment for each subtask it carries; module pins written as blob names are read too (0.1.44).
+- **The environment is checked before a deployment:** `deploy.mjs plan --env` says whether the storefront answers and its last deploy passed, which other tasks' deployments wait to set the same parts, and whose test build this one replaces; a broken environment or two builds of one module are not deployed (0.1.45).
+- **Team messages go by the kind of problem:** a real environment or infrastructure problem goes to devops, everything else to the developers, never to a named person (0.1.45).
+- **All the operator's tasks at a glance:** "what's on my plate" shows each task by its full name with its Jira status and a few lines of facts (subtasks, review, failures, approvals, where it can be seen), with no next step (`bin/digest.mjs`); a move picked from a task's status, such as starting a subtask, runs in that task's own session (0.1.46, facts only since 0.1.50).
+- **Deployments respect one build per module:** subtasks that build the same module are offered as separate deployments, and builds a merged deployment already put on an environment are not offered again (0.1.46).
+- **The task is checked on the environment against the ticket:** after a deployment, on the operator's yes to a short question saying what it does, how long it takes and what they get, the new `env-check` agent walks each acceptance criterion on the test storefront, and the operator gets one line per criterion (passed, failed with what differs, or what they need to check it) with a link to the spot; failed ones are fixed and deployed again, and the list can go to the pull request (0.1.47).
+- **Claude Design prototypes are compared, not eyeballed:** intake records each prototype state the task touches, and, on the operator's yes to a short question, `visual-check` opens the prototype beside the page and measures spacing, sizes and colours in both before the operator sees it (0.1.47).
+- **The factory measures itself and learns from reviews:** the new `factory` skill reports the numbers of the pull requests labelled `ai-factory` from GitHub and Jira (`bin/metrics.mjs`), and turns review remarks that recur into rule changes proposed as a Draft pull request (`bin/lessons.mjs`); no separate log (0.1.48).
+- **The environment check and the prototype comparison are asked, not run:** each starts only after a short plain question saying what it does, how long it takes and what the operator gets (0.1.49).
+- **Review fixes:** a story's deployment is judged by what it really holds (a part stacked on another carries it; another task's build of a module is not ours to replace), so it is no longer replaced in a loop or offered again; replacing one checks the environment first and then asks how the new one gets merged; the summary promises only the move the agent makes; the digest keeps a task it could not read and links each environment to its storefront; the metrics count waiting pull requests, rounds by reviewed version and human remarks only; environment problems go to devops, the team message has one link, and a move on another task runs in that task's own session (0.1.51).
+- **Second review:** a deployment of the lower part of a stack is seen as stale once the part on top has a build, and its replacement keeps every part the old one held (`parts`, `key`); branches that point at each other no longer hang the status; an open deployment no plan speaks for still gets its line in what next (0.1.52).
+- **A story is one line per subtask:** its parts as links with a word each, or what a subtask not started waits for; the per-subtask sections, hints and pending deployments in the environments line are gone, what to do is only in "In short" and "What next" (0.1.42).
+- **A stale deployment is caught:** an open deployment PR that carries an older build than a part's newest is offered for an update, not sent to the team for a merge (0.1.41).
+- **The task skill also answers "where does the task stand":** status questions are in its description, so a fresh session picks it up (0.1.41).
+- **Subtasks not started say what they wait for:** the subtasks they build on and anything else the ticket names; one whose base already has code can start now, on top of its frontend and with its backend on a test environment, and the status offers it (0.1.40).
+- **Every status ends in one next step:** a fallback for a state no case foresaw, and a test that walks every combination of part states (0.1.39).
+- **Storefront autotests waiting for the task's tests part are expected:** when every failed check is an autotest and the tests part is open, the status says so instead of offering a fix, and the deployment is not held up (0.1.37); said once while the checks still run (0.1.38).
+- **The storefront is brought up to a module only when it needs it:** its types never took the module's schema change, or the schema changed after; a PR build never goes into its backend-packages.json, which lists releases. After the task is tested: the team merges and releases the module, then the agent puts the release on the environment and updates the storefront to it (0.1.36).
+- **One "What next" block closes the status:** who moves now, then the numbered moves; no separate suggestions list (0.1.36).
+- **"What next" closes the summary:** who moves now and what the operator does: say yes, send the team a message, or nothing but wait and for how long (0.1.35).
+- **Failed checks are one link, not a list of names; each part is told in one plain line** in place of its English PR title (0.1.35).
+- **Approved is not mergeable:** a part is merged once the whole task is tested, so no more merge reminders; approval is read from the reviews where a repository requires none; status lines are one short sentence; a message for the team comes in a code block with one link (0.1.34).
+- **The task is named in one plain sentence** on what it does, written by the agent, in place of the Jira title; subtasks too (0.1.33).
+- **The status opens with a short summary** ("all fine, waiting for the review", "can go to review", "checks fail, I can fix them"); a story says why it has several subtasks and gives each its numbered section; the same suggestion for several parts is one (0.1.32).
+- **Only what the operator can act on:** versions, environment requirements and other details the agent handles itself stay out of what it says (0.1.31).
+- **Links wherever they help** (the ticket, each subtask, a failed check's run, the part a PR is stacked on), and the status blocks and suggestions are set apart (0.1.31).
+- **A failed check is looked into before it is shown:** the agent reads the log and says plainly whose it is and what it will do: fix our code, rerun a flaky job, repeat what neighbouring pull requests did for a new outside rule (a package vulnerability → a platform bump), or leave a check that fails on the base too (0.1.30).
+- **A story shows its subtasks' pull requests,** grouped by subtask, with the subtasks that have none listed (0.1.30).
+- **A deployment already waiting for its merge** gets a message for the team instead of an offer to deploy again (0.1.30).
+- **The environment is always the operator's choice:** the agent remembers the ones they chose and suggests the last one, but asks every time; `plan` only suggests, `prepare` needs the chosen one (0.1.29).
+- **Whatever a non-technical person may not see at once gets a few plain words** where it comes up, a half-sentence or a bracket (0.1.28).
+- **No task in the session, no guessing:** a request to deploy or for the status asks in plain words which task it is, and tasks and pull requests are named by what they are about, never as bare keys (0.1.27).
+- **The task status shows only what needs attention:** passed checks and resolved comments are left out; a ready deployment and a stale backend-packages.json become suggestions.
+
+## The task status in the chat — `vc-buddy` `0.1.24` — 2026-12-16
+
+### Added
+- **Where a task stands, in a few chat lines:** whose move it is; each open pull request with a lamp, its status, checks and comments as numbers (open and total) and what it is stacked on; merged ones in one line; the test environments. Replaces the task page of 0.1.23, reverted.
+- **Parts named by what they change, with what each needs:** the FE part, the BE part (x-cart), tests; a plain-words line per part (a draft that looks ready, a build not meant to be merged, a review waiting for days); suggestions to act on, with a ready message asking the team for a review (0.1.25).
 
 ## Stage 1: the script update and the CI run — `vc-loadtest` `0.4.0` — 2026-12-15
 
@@ -576,6 +697,115 @@ layers, every load lever in `model.json` `methodology`); on the old script `fix`
   (`"present":"unknown"` with a closed `reason` — `untrusted`, `trust-unreadable`, `keyvault`, `store`; for the
   first three the keystore is not asked at all). Refusals exit `2` too, so `1` only ever means "not stored".
   A setup command can now ask "use the stored token or replace it?" instead of always printing `set`.
+
+## Buyer account step — `vc-buddy` `0.1.20` — 2026-12-15
+
+### Changed
+- **A back-office buyer is Approved:** the contact Approved; the account Approved, Validated, Is administrator only when needed (0.1.21, 0.1.22).
+- **A back-office buyer needs an account in the store:** the contact's Accounts widget → Add → the store → login, email, password; a contact alone cannot sign in.
+
+## New-environment setup as a full recipe — `vc-buddy` `0.1.19` — 2026-12-15
+
+### Changed
+- **`new-environment.md` is the whole setup as it was done,** with the address and the values for each step: the configuration lines, the MCP server, currencies, self-approval, the store's settings and methods, the main warehouse, the search index, price lists and their assignments, copying prices from another environment, and a buyer account.
+
+## Indexing blocked by a shared lock — `vc-buddy` `0.1.18` — 2026-12-15
+
+### Changed
+- **Any environment, not only a new one:** a storefront without products whose indexing reports "already in progress" is the shared Redis lock; the fix is `DistributedLock__KeyPrefix` in the environment's configuration by pull request, not a restart.
+
+## New-environment setup in its own file — `vc-buddy` `0.1.17` — 2026-12-15
+
+### Changed
+- **The one-time setup of an empty environment moved to `new-environment.md`,** read only when the operator chooses to set one up, and each step says who does it: the agent through the admin MCP tools, a person in the back office, or a pull request into the environment's configuration.
+
+## Indexing, prices and buyers on a new environment — `vc-buddy` `0.1.16` — 2026-12-15
+
+### Changed
+- **The empty-environment setup covers products, prices and buyers:** a `DistributedLock__KeyPrefix` so indexing does not collide with another environment on the shared Redis, the search index and price screens by address, prices copied from another environment with `save_products`, buyers through the storefront's sign-up, and why `admin` on the storefront lands on 403.
+
+## First-time environment setup — `vc-buddy` `0.1.15` — 2026-12-15
+
+### Changed
+- **The empty-environment setup lists what a person does and where:** currencies on the Commerce core module's card (with the values), self-approval through `MCP.Approval.AllowSelfApproval`, the store, its main warehouse and the readiness report through the admin tools, then the search index, price lists and user accounts left to a person; a `themeSnapshot` 400 is harmless.
+
+## Empty environments, as run — `vc-buddy` `0.1.14` — 2026-12-15
+
+### Changed
+- **Setting up an empty environment follows a real run:** restart Claude after adding the admin MCP server, before signing in; a dry run first, with an existing catalog and another environment's store as the template; currencies and the search index are back-office steps the operator is sent to; `invalid_target` is fixed by a PR into the environment's branch, never a direct commit.
+
+## Empty environments — `vc-buddy` `0.1.13` — 2026-12-15
+
+### Added
+- **`vc-buddy` checks that the chosen backend has a store** (`bin/store-check.mjs`, the storefront's own boot query) and, on the operator's yes, sets up an empty environment through the platform's admin MCP server: adds the server for that environment, the operator signs in, the store is created with the id and address from the environment's vc-deploy-dev branch.
+
+## Deploy: storefront and platform kept compatible — `vc-buddy` `0.1.12` — 2026-12-15
+
+### Changed
+- **The deployment checks the storefront build against its own `backend-packages.json`** (a PR's merged with dev, a release's at its tag), platform version included, and `--align` brings the environment's modules and platform up to that list in the same PR. The page link always goes in the message; putting the environment back is offered as optional.
+
+## Deploying to a test environment — `vc-buddy` `0.1.11` — 2026-12-15
+
+### Added
+- **`vc-buddy` puts a task's PR builds on a test environment** (`skills/task/deploy.md`, `bin/deploy.mjs`): any vc-deploy-dev environment branch, the storefront and modules in one `<KEY>-<env>-deployment` PR, opened after the operator's yes and merged by the operator on GitHub or by the team; it stops on a module version drop or a storefront that needs newer modules, checks the deploy runs and the storefront's served version, and offers to put the environment back at the end. The guard lets the deploy clone push only deployment branches.
+
+## review-pr-virto set up by the plugin — `vc-buddy` `0.1.10` — 2026-12-15
+
+### Changed
+- **`vc-buddy` sets up `review-pr-virto` itself** for backend tasks (`skills/setup/review-skill.mjs`): a sparse clone of just that folder of ai-tools in the plugin's data folder, pulled at every module task and linked into `~/.claude/skills`; no manual step on claude.ai.
+
+## Fewer repeated steps — `vc-buddy` `0.1.9` — 2026-12-15
+
+### Changed
+- **`vc-buddy` install steps** name turning on the shared `review-pr-virto` skill.
+- **`vc-buddy` drops repeats found in a flow audit:** the doctor runs once per entry, what is still open and the next part reach the operator once (in the PR summary), the In Review question stops once the ticket is there, Finishing alone asks to switch settings back, a blocker is one question, one time estimate per unattended stretch, no checks after a clean merge, a feature's description is its playback, later parts carry the `KB:` line, and the domain map is read only when behaviour changes.
+
+## Clearer talk with the operator — `vc-buddy` `0.1.8` — 2026-12-15
+
+### Changed
+- **`vc-buddy` tells the operator more of what they need, in the same flow:** what stays as it is in the playback, a picture with a visual question, the cost of every non-recommended option, a time estimate before long steps, what to try by hand at the show, where things stand on resume, action buttons after a blocker, and a short summary when the PR opens.
+
+## Every text translated — `vc-buddy` `0.1.7` — 2026-12-15
+
+### Changed
+- **`vc-buddy` translates every new or changed storefront text into every locale** in the same change, and its review flags English text left in a non-English locale; the operator's language now explicitly covers question buttons, the task list and progress lines.
+
+## Examples of the explanation bar — `vc-buddy` `0.1.6` — 2026-12-15
+
+### Changed
+- **`vc-buddy` `asking.md` shows what is worth explaining to the operator** (a shared component, a server-side gap, theme tokens, compatibility, an unrelated red check) and which terms are too basic to explain.
+
+## Everyday terms as is — `vc-buddy` `0.1.5` — 2026-12-15
+
+### Changed
+- **`vc-buddy` no longer explains everyday terms** (pull request, branch, build); it explains briefly the concepts and details that matter for the operator's decision.
+
+## Bounded map reads, basic terms for the operator — `vc-buddy` `0.1.4` — 2026-12-15
+
+### Changed
+- **`vc-buddy` map reads are capped by size, not lines** (a map table puts a paragraph on one line); `find <name> "<words>"` prints only the matching paragraphs and rows, `domains` lists each map with what it answers (from the knowledge roster, no API rate limit), and `ask` takes GraphQL type fields as coordinates.
+- **`vc-buddy` talks to the operator with basic technical terms** (pull request, branch, build, component, preset), each explained in a few plain words the first time, instead of avoiding them; still no code, diffs or command output.
+
+## Domain maps in the operator flow — `vc-buddy` `0.1.3` — 2026-12-15
+
+### Added
+- **`vc-buddy` reads the domain maps:** `bin/kb.mjs domains` / `domain <name> ["<heading>"]` read `.claude/knowledge/domain/` and `architecture/` from `ai-tools` a section at a time; the task flow reads the feature's map before the playback.
+
+## Observed behaviour in the operator flow — `vc-buddy` `0.1.2` — 2026-12-15
+
+### Added
+- **`vc-buddy` reads `vc-knowledge`:** the task flow looks up how the pages and calls a task touches were seen to behave (`bin/kb.mjs`, read only, no token) before the playback and the plan, and hands what it relied on to the visual check and the reviewers; a PostToolUse hook reminds it while code changes and the task notes have no `KB:` line.
+
+## `vc-buddy` in the marketplace, as a preview — catalog `0.16.0`, `vc-buddy` `0.1.1` — 2026-12-14
+
+### Added
+- **`vc-buddy` (preview):** `/vc-buddy:task` carries a vc-frontend or backend module (`vc-module-*`) task from a Jira link or plain words to a pull request, `/vc-buddy:setup` readies the operator's machine; independent of the other plugins, ships `defaultEnabled: false`.
+- **A guard hook** denies pushes to protected branches, merges, CI workflow edits, env-file reads and secrets in text, and auto-allows the flow's own commands; it and the state store carry committed suites that run on all three OS legs.
+
+### Changed
+- **Committed-test exceptions** (`CLAUDE.md` §Essential Rules, `.claude/knowledge/execution/when-to-write-a-test.md`) now name `plugins/vc-buddy/` — the guard and the state store — as a permission boundary, beside `review-pr-allow`.
+- **Catalog `0.16.0`:** the marketplace lists `vc-buddy`.
+
 
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 

@@ -3,7 +3,7 @@
 Loaded when working under `plugins/`. Repo-wide rules (incl. the self-diagnostics lock-step rule and
 per-plugin versioning/tagging) stay in the root [`../CLAUDE.md`](../CLAUDE.md) §Project Overview.
 The roster is [`../.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json); `vc-secrets`,
-`vc-frontend` and `vc-test` are described by their own `README.md` — the sections below hold only what bites
+`vc-frontend`, `vc-test` and `vc-buddy` are described by their own `README.md` — the sections below hold only what bites
 when you edit them.
 
 ## Why `vc-fix` duplicates rather than references the repo root
@@ -58,3 +58,13 @@ Depends on vc-init ≥ 0.15.0 (`write-secrets-decl --loadtest`: its tasks, pins 
 - **It never writes `project-profile.json` itself.** The short profile comes from vc-init's `profile-minimal.mjs`, its block from `profile-set.mjs --merge loadtest=…`; a new field in the block needs nothing in vc-init (an open map), a new field anywhere else does.
 - **No committed unit tests** (NO CODE ⇒ NO UNIT TEST); temporary ones while building a script. The offline reference cases (`vc-loadtest/scripts/reference-check.mjs` over `vc-loadtest/fixtures/reference/`) are the owner's exception, as in the MVP.
 - **What a sprint branch may change in the harness is [`vc-loadtest/knowledge/harness-rules.md`](vc-loadtest/knowledge/harness-rules.md)** (D-063), coded once in `vc-loadtest/scripts/lib/branch-rules.mjs` and called by both `fix` and the bridge tool `loadtest-dispatch`: change a rule in all three together, never one.
+
+## `vc-buddy` — the preview operator mode
+
+`/vc-buddy:task` takes a designer's or PM's request from a Jira link or plain words to a pull request, and `/vc-buddy:setup` readies their machine. Depends on `vc-frontend`, no `package.json`; ships `defaultEnabled: false`. [`vc-buddy/README.md`](vc-buddy/README.md) is the normative file map — read it before editing. The rules that bite when you change something here:
+
+- **The guard and the state store are the safety net.** `hooks/guard*.mjs`, `hooks/shell-split.mjs` and `lib/state.mjs` carry committed suites (`*.test.mjs`) that run on all three OS legs in `unit-tests.yml`; a change to a rule comes with its test. They import only Node built-ins.
+- **The storefront review is the `vc-frontend` plugin's `code-review` skill**, a declared dependency called with `--own`. Never copy its steps, lenses or briefs into this plugin: change them there.
+- **Backend modules are in scope** (`skills/task/backend.md`). Their self-review is the org-shared `review-pr-virto` skill, required for backend tasks and run on a Draft PR; their PR body follows vc-platform's `pr-description-guide.md`, read at run time. Never copy either into the plugin.
+- **Prompts are English; the operator is answered in their own language.** No customer name, environment URL or account in any file: the repo is public.
+- Everything else follows NO CODE ⇒ NO UNIT TEST (root [`../CLAUDE.md`](../CLAUDE.md) §Essential Rules).

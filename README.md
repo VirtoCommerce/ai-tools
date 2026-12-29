@@ -27,6 +27,10 @@ This repo hosts two things:
      fork without losing the fork's look, and adds a storefront plugin to a backend module. Independent of the others.
    - **[`vc-loadtest`](plugins/vc-loadtest/)** (in development) — load testing, built stage by stage; today
      `/loadtest-init` sets a project up from an empty folder (repository, stand, admin login). Depends on `vc-init` + `vc-secrets`.
+   - **[`vc-buddy`](plugins/vc-buddy/)** (preview): lets a designer or PM take a vc-frontend or backend module
+     (`vc-module-*`) task from a Jira link or plain words to a pull request through the agent, behind a guard that
+     keeps it off protected branches, merges, CI workflows and env files. Independent of the others; developers who
+     add the marketplace are untouched.
 2. **The full `vc-qa` agent crew** (regression, BA analysis, the regression suites, the agent crew) — the source
    `vc-fix` was extracted from. It lives project-scoped under `.claude/` (auto-discovered on any
    clone, no plugin manifest) but is **not marketplace-installable**: not listed in the marketplace,
@@ -40,6 +44,7 @@ This repo hosts two things:
 /plugin install vc-init@ai-tools       # project setup (/project-init); pulls in vc-secrets
 /plugin install vc-fix@ai-tools        # bug lifecycle
 /plugin install vc-test@ai-tools       # one testing flow per ticket: /vc-test:qa-ticket (preview)
+/plugin install vc-buddy@ai-tools   # for a designer or PM: a task to a pull request (preview)
 ```
 
 Restart Claude Code, then, in your deployment project, run (it installs the vc-secrets shim itself and writes
@@ -240,6 +245,7 @@ ai-tools/
 │   ├── vc-init/          # project setup: /project-init, the profile, the $VC_RUN bridge (depends on vc-secrets)
 │   ├── vc-perf/          # performance loop (depends on vc-init + vc-fix)
 │   ├── vc-test/          # testing flow per ticket (preview; depends on vc-init + vc-fix)
+│   ├── vc-buddy/         # task to PR for designers and PMs (preview; independent)
 │   ├── vc-secrets/       # secrets launcher
 │   ├── vc-frontend/      # theme-fork upstream merges, storefront plugins
 │   └── vc-loadtest/      # load testing, in development (depends on vc-init + vc-secrets)

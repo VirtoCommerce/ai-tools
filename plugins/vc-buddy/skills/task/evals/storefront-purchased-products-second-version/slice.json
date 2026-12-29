@@ -1,0 +1,19 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2789,
+  "base": "a2ca3cb27d99455d900b39bb77d937b4fbb58479",
+  "commit": "96a395bac47e47d04901f2bfc71c17313e24369d",
+  "change": "Items view of purchased products on the orders page",
+  "files": [
+    "client-app/shared/account/components/purchased-products.vue",
+    "client-app/shared/account/components/purchased-products/purchased-product-history.vue",
+    "client-app/pages/account/orders.vue",
+    "client-app/shared/account/components/orders.vue"
+  ],
+  "remarks": [
+    5002833335,
+    5002833246,
+    5002833444,
+    5002833315
+  ]
+}
