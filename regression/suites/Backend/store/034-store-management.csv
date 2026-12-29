@@ -629,3 +629,36 @@ STORE-078,PATCH api/stores/{id} - the scoped admin patches their own store (204)
 [STATE] readA2.name equals AGENT-TEST-own-<rnd> {SPEC} (VCST-7106)
 [REL] foreign and own use the same user and the same body shape and differ only in the route Id: the outcome splits exactly along the scope {BL} (BL-AUTH-005)","[API] no response in the case is a 5xx
 [API] read-backs use GET stores/<id> with aTok, a different identity from the PATCH under test",foreign is 204 (a scoped user edits a store outside the scope); readB.name changed; own is 403 (the added re-authorisation locks the user out of their own store); a 5xx,"Whether or not a step failed, with aTok, re-reading each afterwards: the OWN store A: PATCH {{BACK_URL}}/api/stores/<A.id> replacing /name with S_A.name when it differs, and read A back equal to S_A. The FOREIGN store B is never patched successfully by this case (a refused patch changes nothing): if readB or a re-read of B differs from S_B the build is defective, record it, restore each differing field from S_B with aTok and report the stand as drifted (npm run seed:rbac -- --only STORE_SCOPED_ADMIN --verify rebuilds the fixture if the restore fails). The standing user, role and both stores are not in the ledger and are never deleted; nothing else was written.","VCST-7106 · Archetype:SCOPE · Technique:SEC · Purpose:FUNC · Probe:SEC-AUTHZ · Catches:VCST-7106 · {SPEC} source: VCST-7106 AC + vc-module-store#197 (the first scope check is unchanged, a second runs on the patched model) · Accounts: STORE_SCOPED_ADMIN and its two stores are STANDING fixtures seeded by npm run seed:rbac -- --only STORE_SCOPED_ADMIN --verify (the per-run role, user and stores of the first draft are gone); the three STORE-076..078 cases write the same own store, so run them one after the other, never in parallel · Fail-proof pending: not yet seen to fail on a pre-fix build; the foreign-route half held before the fix too, so this case guards the fix against regression rather than catching the original defect",Draft
+STORE-079,"Admin role editor - Login on behalf offers ""Only for users of own organization"" and it persists after reopening (VCST-6608)",Store > Security > Roles > Login on behalf scope,High,"BL-AUTH-005, BL-AUTH-006",ECL-4.3,"[PRE:SIGNIN_AS:ADMIN] (Admin SPA - back_url={{BACK_URL}})
+A role named AGENT-TEST-LOB-UI-<random-data 8> does not exist. VirtoCommerce.Customer with vc-module-customer#337, else BLOCKED for the build.",back_url={{BACK_URL}}; role_name=AGENT-TEST-LOB-UI-<random-data 8>,"[NAV] {{BACK_URL}}/#!/workspace/security
+[BLADE] Open 'Roles' (list blade)
+[ACT] Click 'Add' in the Roles toolbar
+[WAIT] the page has applied the action (no spinner; the next control is shown)
+[ACT] Fill 'Name' input: role_name
+[ACT] Click 'Create'
+[WAIT] the role blade shows the role name with toolbar 'Save', 'Reset', 'Assign', 'Remove'
+[ACT] Click 'Assign'
+[WAIT] the 'Select permissions to assign' blade is shown
+[ACT] Expand the 'Platform' category
+[WAIT] the category rows are shown
+[NOTE] A click on the row text selects nothing
+[ACT] Tick the checkbox of the row platform:security:loginOnBehalf ('Login on behalf of a customer')
+[WAIT] 'Confirm' is enabled
+[ACT] Click 'Confirm'
+[WAIT] 'Assigned permissions' lists it with 'Assigned scopes: 0'
+[ACT] Click 'Assigned scopes: 0'
+[WAIT] the scope blade shows 'Select bounded scopes'
+[ACT] Tick the 'Selected' cell of the row 'Only for users of own organization'
+[ACT] Click 'OK'
+[WAIT] the permission row shows 'Assigned scopes: 1'
+[ACT] Click 'Save' on the role
+[WAIT] role saved
+[ACT] Click role_name again in the Roles list so the blade is rendered from the server
+[WAIT] the page has applied the action (no spinner; the next control is shown)
+[ACT] Click 'Assigned scopes: 1'
+[WAIT] the page has applied the action (no spinner; the next control is shown)","[DOM] the scope blade of platform:security:loginOnBehalf offers the row 'Only for users of own organization' {SPEC} (VCST-6608, vc-module-customer#337) {OBSERVED} (vcptcore_qa Platform 3.1125.0, Customer 3.1043.0; VCST-6608 round 2, screenshot admin-role-scope-picked 2026-12-26)
+[STATE] after Save and reopen the permission shows 'Assigned scopes: 1' and the row 'Only for users of own organization' is ticked {OBSERVED} (vcptcore_qa Platform 3.1125.0, Customer 3.1043.0; VCST-6608 round 2, 2026-12-26)
+[BODY] GET {{BACK_URL}}/api/platform/security/roles/<role_name> lists loginOnBehalf with assignedScopes[0].type = OrganizationScope {SPEC} (vc-module-customer#337) {OBSERVED} (vcptcore_qa Customer 3.1043.0-pr-337-4711; VCST-6608 author proof 2026-12-28)",[API] the role read has no 4xx/5xx; [CONSOLE] no error during the save,"the organization scope row missing; the scope lost after reopen (assign only after the first Create, VCST-7161); another scope type persisted","[NAV] {{BACK_URL}}/#!/workspace/security
+[BLADE] Open 'Roles' (list blade)
+[ACT] Tick the row checkbox of role_name only, click 'Delete' in the Roles list toolbar, type 'yes' in 'Delete confirmation' and click 'Confirm'
+[ASSERT] GET {{BACK_URL}}/api/platform/security/roles/<role_name> returns no role",VCST-6608; vc-module-customer#337; Catches:VCST-6608; Archetype:STALE; Technique:EP; Behavior:auth.impersonate.admin-entry | Synced: REG-2026-12-28-1320-6608 (2026-12-28) | Promoted: REG-2026-12-28-2100-6608-a (2026-12-28),Automated
