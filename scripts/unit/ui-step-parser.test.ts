@@ -478,8 +478,8 @@ test("CORPUS: suite 042 does not compile TODAY — this is the authoring gap, st
   const { rows } = parseSuite(readFileSync(file, "utf-8"));
   const automatable = rows.filter((r) => (r.Automation_Status ?? "").trim().toLowerCase() !== "manual");
 
-  assert.equal(rows.length, 34, "042 case count");
-  assert.equal(automatable.length, 29, "5 cases are explicitly Manual and are never overruled");
+  assert.equal(rows.length, 36, "042 case count");
+  assert.equal(automatable.length, 31, "5 cases are explicitly Manual and are never overruled");
 
   const compiling = automatable.filter((r) => {
     const stepErrors = validateUiSteps(parseUiSteps(r.Steps ?? ""));

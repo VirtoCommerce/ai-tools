@@ -171,7 +171,7 @@ Organization @td(WL_ELECTRONICS.name) (record id @td(WL_ELECTRONICS_PLATFORM_ID.
 [NETWORK] the favicon requests return 200 (404 here means the thumbnails were never generated)",the signed-in page keeps the guest icon links; an advertised href answers 404 (tab falls back to the default icon); the icon reverts after navigation,Sign out (account menu > Logout),"VCST-4637 · Behavior:wl.render.favicon · Behavior:wl.render.favicon.advertised-hrefs-missing · Audited: 2026-11-27 (TCA-2026-11-27); Source: vc-frontend@2.63.0 useWhiteLabeling.ts, useThemeContext.ts, useNavigations.ts + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview, customizing-brand-elements; StorefrontUserGuide · Synced: qa-suite-sync wl (2026-11-27)",Draft
 "FWL-018","Verify organization secondary logo displayed (if configured)","Storefront Display","Medium","BL-WL-001",,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:WL_USER_ELECTRONICS]
-Read-only. Organization @td(WL_ELECTRONICS.name) (record id @td(WL_ELECTRONICS_PLATFORM_ID.id)) has a secondary logo; the secondary logo shows in the footer (else the theme's inverted logo)","storefront={{FRONT_URL}}, org_user=@td(WL_USER_ELECTRONICS.email), org_password=@td(WL_USER_ELECTRONICS.password), org_id=@td(WL_ELECTRONICS_PLATFORM_ID.id), store_id={{STORE_ID}}","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password) with the admin account to obtain a Bearer token
+Read-only. Organization @td(WL_ELECTRONICS.name) (record id @td(WL_ELECTRONICS_PLATFORM_ID.id)) has a secondary logo; the secondary logo shows on a dark footer only, a light footer shows the main logo. The footer holds two logo <img> elements: read the visible one","storefront={{FRONT_URL}}, org_user=@td(WL_USER_ELECTRONICS.email), org_password=@td(WL_USER_ELECTRONICS.password), org_id=@td(WL_ELECTRONICS_PLATFORM_ID.id), store_id={{STORE_ID}}","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password) with the admin account to obtain a Bearer token
 [HTTP] GET {{BACK_URL}}/api/white-labeling/organization/{{org_id}} - [CAPTURE] secondaryLogoUrl as REC_LOGO2
 [NAV] open {{FRONT_URL}} in a fresh browser context
 [ACT] click 'Sign in'
@@ -179,10 +179,10 @@ Read-only. Organization @td(WL_ELECTRONICS.name) (record id @td(WL_ELECTRONICS_P
 [ACT] sign in as @td(WL_USER_ELECTRONICS.email) (credentials from the PRE:SIGNIN_AS cluster)
 [WAIT] the signed-in home page renders with the account menu
 [SCROLL] scroll to the footer
-[WAIT] the footer is visible","[REL] the footer logo <img> src path ends with the path of REC_LOGO2
-[SHAPE] the footer logo naturalWidth is greater than 0 (it loaded)
-[REL] the footer logo src path differs from the header logo src path","[CONSOLE] no uncaught JS errors
-[NETWORK] the secondary logo request returns HTTP 200",a broken image where the secondary logo belongs; the primary logo shown in the footer; the theme inverted logo shown although the record has a secondary logo,Sign out (account menu > Logout),"VCST-4637 · Behavior:wl.render.footer · Audited: 2026-11-27 (TCA-2026-11-27); Source: vc-frontend@2.63.0 useWhiteLabeling.ts, useThemeContext.ts, useNavigations.ts + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview, customizing-brand-elements; StorefrontUserGuide · Synced: qa-suite-sync wl (2026-11-27)",Draft
+[WAIT] the footer is visible","[REL] on a dark footer the visible footer logo <img> src path ends with the path of REC_LOGO2; on a light footer it equals the header logo src path
+[SHAPE] the visible footer logo naturalWidth is greater than 0 (it loaded)
+[REL] on a dark footer the visible footer logo src path differs from the header logo src path","[CONSOLE] no uncaught JS errors
+[NETWORK] the secondary logo request returns HTTP 200",a broken image where the secondary logo belongs; the primary logo shown on a dark footer although the record has a secondary logo; the theme's bundled logo shown in the footer,Sign out (account menu > Logout),"VCST-4637 · Behavior:wl.render.footer · Audited: 2026-11-27 (TCA-2026-11-27); Source: vc-frontend@2.63.0 useWhiteLabeling.ts, useThemeContext.ts, useNavigations.ts + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview, customizing-brand-elements; StorefrontUserGuide · Synced: qa-suite-sync wl (2026-11-27) | Synced: VCST-6766 (2026-12-24)",Draft
 "FWL-021","Main menu after sign-in on desktop — the organization list replaces the catalog menu: top-level titles equal the xAPI answer, every entry is a plain link and an entry with childItems opens no dropdown","Main Menu Links","Critical","BL-WL-001",,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:WL_USER_ELECTRONICS]
 Read-only, desktop viewport. By design (QA lead, 2026-11-27) the desktop header bar shows the organization menu's top-level entries as plain links: childItems are not rendered there and are reachable only in the mobile drawer. Organization @td(WL_ELECTRONICS.name) has main-menu list @td(WL_ELECTRONICS.main_menu): Home, Brands (children Laptops, Phones, Tablets), Company, Support","storefront={{FRONT_URL}}, org_user=@td(WL_USER_ELECTRONICS.email), org_password=@td(WL_USER_ELECTRONICS.password), org_id=@td(WL_ELECTRONICS_PLATFORM_ID.id), store_id={{STORE_ID}}","[HTTP] POST {{BACK_URL}}/graphql whiteLabelingSettings(organizationId: ""{{org_id}}"", storeId: ""{{store_id}}"", cultureName: ""en-US"") { logoUrl faviconUrl favicons { sizes href type } themePresetName footerLinks { title childItems { title } } mainMenuLinks { title url childItems { title url } } } - [CAPTURE] mainMenuLinks as MENU
@@ -1054,3 +1054,40 @@ Read-only: the case uploads nothing and presses nothing in the Company logo bloc
 [DOM] the Company logo block shows the 'Browse your files' button and no logo preview <img> {SPEC} (vc-frontend@2.63.0 pages/company/info.vue: newLogoUrl starts empty when isOrganizationLogoUploaded is false, and the preview row renders only when newLogoUrl is set) {OBSERVED} (KB-860D7C5B, themes 2.61-2.64)
 [DOM] the Company logo block has no delete (trash) button and no edit button — both live in the preview row, which is absent {SPEC} (same source) {OBSERVED} (KB-860D7C5B)","[API] xAPI errors[] empty
 [CONSOLE] no TypeError or JS error","a logo preview or a delete control appears although the organization has no logo of its own (the store logo is mistaken for the organization's); the flag is true for an organization whose record carries no logo",none — read-only; sign out of the member context,Sibling of FWL-075 (the own-logo half) · Archetype:PARITY · Technique:DT · Purpose:FUNC · Behavior:wl.reverse.company-logo-delete · Audited: 2026-12-10 (sprint-26-24 W6: expectation re-derived from info.vue; the earlier reading assumed a preview row that does not render without an own logo); Source: VirtoCommerce/vc-frontend@2.63.0 (pages/company/info.vue) + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview; StorefrontUserGuide account/company-info · Synced: qa-suite-sync wl (2026-11-27),Draft
+FWL-080,"Guest header and footer show the store's white-labeling logo, never the theme logo, with one accessible name",Whitelabeling > Company logo > Store logo,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. Guard BLOCKED:PRECONDITION_UNMET if the GetPageContext response has an empty whiteLabelingSettings.logoUrl or a non-empty secondaryLogoUrl.","url={{FRONT_URL}}, store_id={{STORE_ID}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] header and footer are rendered
+[ASSERT] record whiteLabelingSettings.logoUrl and secondaryLogoUrl from the GetPageContext response
+[ASSERT] record the src and accessible name of the visible logo image in the header
+[SCROLL] to the footer
+[ASSERT] record the src and accessible name of the visible logo image in the footer","[REL] the visible header logo src equals whiteLabelingSettings.logoUrl {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] the visible footer logo src equals whiteLabelingSettings.logoUrl {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] 0 visible images with the theme's bundled logo in header or footer {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] each logo link exposes exactly one accessible name, the store name {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,the theme or Virto Commerce logo in header or footer; two announced logo images; a broken image,none -- read-only,VCST-6766 | Archetype:FALLBACK · Technique:DT | Source: VirtoCommerce/vc-frontend#2783 | Catches: fallback to the theme logo despite a white-labeling logo | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated
+FWL-081,"Dark theme keeps the store logo in the header, footer and mobile header",Whitelabeling > Company logo > Dark theme,Medium,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080, then 375x812. Guard BLOCKED:PRECONDITION_UNMET if whiteLabelingSettings.logoUrl is empty or secondaryLogoUrl is non-empty.","url={{FRONT_URL}}, store_id={{STORE_ID}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] header and footer are rendered
+[ACT] click 'Preferences' in the header
+[WAIT] the preferences panel is open
+[ACT] choose the 'Dark' appearance
+[WAIT] the page is dark
+[ASSERT] record the visible logo src in header and footer
+[VIEWPORT] 375x812
+[ASSERT] window.innerWidth=375 (gate)
+[ASSERT] record the visible logo src in the mobile header and footer","[REL] at 1920 header and footer logo src equal whiteLabelingSettings.logoUrl in dark {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] at 375 mobile header and footer logo src equal whiteLabelingSettings.logoUrl in dark {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] 0 visible images with the theme's bundled logo {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,the theme inverted logo appears in dark; the logo disappears in dark,Set Appearance back to 'System',VCST-6766 | Archetype:PARITY · Technique:DT | Source: VirtoCommerce/vc-frontend#2783 | Catches: dark mode swapping in the theme logo | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated
+FWL-082,Guest mobile menu at 375px shows the white-labeling logo and never the theme logo,Whitelabeling > Company logo > Mobile menu,Medium,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 375x812. The store has a white-labeling logo (whiteLabelingSettings.logoUrl non-empty).","url={{FRONT_URL}}, store_id={{STORE_ID}}","[VIEWPORT] 375x812
+[ASSERT] window.innerWidth=375 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] the mobile header is rendered
+[ASSERT] record whiteLabelingSettings.logoUrl and the mobile header logo src
+[ACT] click 'Main menu'
+[WAIT] the menu is shown
+[ASSERT] record the src of the logo at the top of the menu","[REL] the menu logo src equals whiteLabelingSettings.logoUrl, the same logo as the mobile header {SPEC}
+[COUNT] 0 theme or Virto Commerce logos in the menu {SPEC}",[CONSOLE] no TypeError or JS errors,the menu shows the theme's white Virto Commerce logo while the header shows the store logo; the menu has no logo or a broken image,none -- read-only,"VCST-6766 | Archetype:FALLBACK · Technique:DT | Source: VirtoCommerce/vc-frontend#2783; mobile-menu.vue renders the theme's logo_inverted_image | KB-999E69A4 | Catches: theme logo left in the guest mobile menu. Proof 2026-12-24 (vcst, theme 2.66.0-alpha.2764): FAIL, the menu shows assets/logo-white-*.svg",Draft

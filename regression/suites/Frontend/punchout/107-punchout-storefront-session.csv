@@ -29,7 +29,7 @@ Desktop viewport 1920x1080.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domai
 [COUNT] me.contact.organizations has exactly 1 entry {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
 [NETWORK] no 4xx/5xx on /graphql","redirect to /403 or the home page signed out, label missing, organization empty, a new cart id, console error on /punchout/, 4xx/5xx on /connect/token",remove the line for SKU {{sku}} from the cart; sign out through the account menu popup,VCST-5886 · Archetype:SILENT · Technique:FLOW | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
-PNCF-002,Punchout storefront — a used or invalid start link opens the Access denied page and signs nobody in,Punchout > Storefront session,Critical,,,"[PRE:CLEAR_SESSION]
+PNCF-002,Punchout storefront — a used or invalid start link opens the 403 page and signs nobody in,Punchout > Storefront session,Critical,,,"[PRE:CLEAR_SESSION]
 Punchout.Enabled is on for the store. Two browser contexts are used: context A redeems the link, context B (fresh) reopens it.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}","[SETUP] POST {{BACK_URL}}/api/punchout/cxml (Content-Type text/xml) with a cXML 1.2.041 PunchOutSetupRequest: Sender Credential domain={{domain0}}, Identity={{ident}}, SharedSecret={{secret0}}, BrowserFormPost URL={{retUrl}}; [CAPTURE] the StartPage URL → START_URL
 --- SCREEN: context A redeems the link ---
 [NAV] {{START_URL}}
@@ -43,12 +43,12 @@ Punchout.Enabled is on for the store. Two browser contexts are used: context A r
 [NAV] {{frontUrl}}/punchout/agent-test-not-a-token
 [WAIT] the page settles
 [ASSERT] URL, page heading and account-menu state in context B","[NAV] context B URL after the used link is /403 {SPEC}
-[DOM] context B shows the 'Access denied' page after the used link {SPEC}
+[DOM] context B shows the /403 page 'You don't have access to this page' after the used link {SPEC}
 [STATE] context B is not signed in after the used link (the account menu offers 'Sign in') {SPEC}
 [NAV] context B URL after the made-up link is /403 {SPEC}
 [STATE] context B is not signed in after the made-up link {SPEC}
 [STATE] context A is still signed in as the buyer after context B's attempts {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","signed in at context B, redirect to the home page instead of /403, blank page, 5xx on /connect/token",sign out of context A through the account menu popup; close both contexts,VCST-5886 · Archetype:REPLAY · Technique:ST,Draft
+[NETWORK] no 4xx/5xx on /graphql","signed in at context B, redirect to the home page instead of /403, blank page, 5xx on /connect/token",sign out of context A through the account menu popup; close both contexts,VCST-5886 · Archetype:REPLAY · Technique:ST | Synced: VCST-7306 (2026-12-24),Draft
 PNCF-003,Punchout storefront — a start link opened while another user is signed in switches to the mapped buyer with nothing carried over,Punchout > Storefront session,High,BL-B2B-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER2]
 [PRE:RESET_CART]

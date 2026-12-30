@@ -2,14 +2,14 @@
 
 > **Purpose:** Minimal critical-path gate for storefront deployments. One happy-path check per area — edge/negative paths belong to full regression. Detail lives in the suite; this is the scannable gate.
 >
-> **Source:** `042-smoke-tests.csv` (SMK-001 – SMK-034) · **Cross-layer parity:** see `SMOKE-CROSS-LAYER-CHECKLIST.md` · parity enforced by `npm run suites:gates`
+> **Source:** `042-smoke-tests.csv` (SMK-001 – SMK-036) · **Cross-layer parity:** see `SMOKE-CROSS-LAYER-CHECKLIST.md` · parity enforced by `npm run suites:gates`
 > **Data:** `{{FRONT_URL}}`, `{{USER_EMAIL}}`, `{{ORG_USER_EMAIL}}`, `{{MULTI_ORG_USER_EMAIL}}`, `@td(BUYABLE_NO_MIN_QTY.*)`, `@td(ADDR_NY.*)`, `@td(SEARCH_KITCHEN.query)`, `@td(CFG_LAPTOP.url)`, `@td(CFG_RING.url)`. Never hardcode SKUs, prices, or credentials.
 
 ## Summary
 
 | # | Area | Items | SMK cases |
 |---|------|-------|-----------|
-| 1 | Homepage & Global Nav | 3 | SMK-001 |
+| 1 | Homepage & Global Nav | 4 | SMK-001, SMK-035 |
 | 2 | Registration | 2 | SMK-002, SMK-003 |
 | 3 | Authentication | 2 | SMK-004, SMK-005 |
 | 4 | Search | 2 | SMK-006, SMK-023 |
@@ -26,7 +26,7 @@
 | 15 | B2B Bulk Order | 1 | SMK-022 |
 | 16 | GA4 Tracking | 1 | SMK-015 |
 | 17 | Security Regression | 1 | SMK-025 |
-| 18 | Storefront Health | 1 | SMK-026 |
+| 18 | Storefront Health | 2 | SMK-026, SMK-036 |
 | 19 | Selector Regression | 2 | SMK-027, SMK-028 |
 
 ---
@@ -35,6 +35,7 @@
 - [ ] `{{FRONT_URL}}` loads; hero visible above the fold; no JS errors — SMK-001
 - [ ] Header shows nav dropdown, cart icon, language selector — SMK-001
 - [ ] Hero CTA navigates (no 404); browser-back returns home — SMK-001
+- [ ] Home slider (≥2 slides): next arrow shows the second slide, previous returns to the first; previous disabled on the first slide, next on the last — SMK-035
 
 ## 2. Registration
 - [ ] Personal sign-up completes → authenticated, name in header — SMK-002
@@ -102,6 +103,7 @@
 
 ## 18. Storefront Health
 - [ ] `/account/dashboard`, `/account/orders`, `/catalog`, `/cart` load; no TypeError/ReferenceError; no 5xx (BL-CROSS-011) — SMK-026
+- [ ] `/404` and `/403`: heading, "Error code: N", one header and footer; "Home page" goes to `/` — SMK-036
 
 ## 19. Selector Regression (PR #2234)
 - [ ] Homepage: `top-header` + `language-selector` test-ids present; no deprecated `main-layout.top-header.*` — SMK-027
@@ -113,6 +115,6 @@
 
 | Status | Criteria |
 |--------|----------|
-| **GO** | All 37 items checked |
+| **GO** | All 39 items checked |
 | **GO WITH RISK** | ≤2 unchecked in §17–19 (regression-specific); all revenue-flow items (§1–16) pass; risk noted in run report |
 | **NO-GO** | Any item in §1–16 fails, or any security regression (§17) fails |

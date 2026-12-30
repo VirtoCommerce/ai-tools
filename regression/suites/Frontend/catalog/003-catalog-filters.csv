@@ -57,17 +57,20 @@ Category with 20+ products. Storefront catalog pagination mode is infinite_scrol
 [MATH] Appended products are distinct — no duplicates of already-shown items","[NETWORK] next-page catalog/search request fires on scroll and returns 200
 [CONSOLE] no TypeError or JS errors","Scrolling does not load more products; numbered pagination / Prev-Next / 'Load more' controls appear (would indicate a different mode than infinite_scroll); duplicate products appended; console TypeError","none","regression-qa-theme-26.csv; VCST-2799 (catalog Load More mode)","Automated"
 "CAT-009","Category - View Mode Toggle & No Per-Page Selector","Catalog > Listing Toolbar","Low","BL-CAT-005",,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Category with many products","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
+Category with many products","url={{FRONT_URL}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] Navigate to any category page on {{FRONT_URL}}
 [WAIT] Wait for the product grid and listing toolbar to render
 [ASSERT] Verify the toolbar has NO items-per-page / 'per page' selector (by design — page size is fixed and paging is infinite scroll)
-[ASSERT] Verify the toolbar DOES expose a Sort-by dropdown and a Grid/List view toggle
-[ACT] Click the view-mode toggle (e.g. 'Switch to list view')
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] Verify the toolbar DOES expose the radiogroup 'Sort by' (sort tabs) and [data-test-id=view-switcher] with grid-view-tab and list-view-tab
+[ACT] click [data-test-id=list-view-tab] inside [data-test-id=view-switcher]
 [WAIT] Wait for the layout to re-render
 [ASSERT] Verify the product layout switched (grid <-> list)","[STATE] No items-per-page selector exists in the listing toolbar (by design)
-[DOM] Sort-by dropdown (combobox) is present in the toolbar
-[DOM] Grid/List view toggle is present and switches the product card layout when clicked
+[DOM] At 1920 the toolbar holds the radiogroup 'Sort by' with exactly one checked tab, and no sort combobox
+[DOM] view-switcher (grid-view-tab / list-view-tab) is present and switches the product card layout when clicked
 [STATE] Switching view mode does not reload the page or lose loaded products","[NETWORK] no 4xx/5xx on view-mode change
-[CONSOLE] no TypeError or JS errors","A per-page selector is expected but the storefront has none (test-vs-design mismatch — absence is correct); view-mode toggle missing or does not change layout; console TypeError","none","regression-qa-theme-26.csv","Automated"
+[CONSOLE] no TypeError or JS errors","A per-page selector is expected but the storefront has none (test-vs-design mismatch — absence is correct); view-mode toggle missing or does not change layout; console TypeError","none",regression-qa-theme-26.csv; Synced: VCST-6299 (2026-12-24),"Automated"
 "CAT-014","Filter Chips - Facet Filter Chip Display","Catalog > Filters > Chips","High","BL-CAT-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category with faceted products","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ASSERT] Verify facet panel is visible
@@ -82,30 +85,30 @@ Category with faceted products","url={{FRONT_URL}}","[NAV] Navigate to any categ
 [CONSOLE] no TypeError or JS errors","Chip not appearing after filter click; chip label incorrect; close button absent; product count not updating; URL missing filter param; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
 "CAT-015","Filter Chips - Checkbox Control Chips (Show in stock)","Catalog > Filters > Chips","High","BL-CAT-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with stock filter available","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
-[ACT] Toggle 'Show in stock' checkbox to ON
+[ACT] At a viewport 1024px or wider turn the 'In stock' toolbar switch on (below 1024px: the 'Show in stock' checkbox in the filters drawer)
 [WAIT] Wait for chip bar to update
 [ASSERT] Verify chip labeled 'Show in stock' appears
 [ACT] Click close button on 'Show in stock' chip
 [WAIT] Wait for results to update
 [ASSERT] Verify chip is removed and only this filter was cleared
-[ASSERT] Verify any other active filters are preserved","[DOM] Chip labeled 'Show in stock' appears when checkbox is toggled ON
-[STATE] Chip disappears when checkbox toggled OFF or close button clicked
+[ASSERT] Verify any other active filters are preserved","[DOM] Chip labeled 'Show in stock' appears when the 'In stock' switch is turned on
+[STATE] Chip disappears when switch turned off or close button clicked
 [STATE] Only 'Show in stock' filter removed; other filters preserved
 [MATH] Product count updates on each toggle","[NETWORK] no 4xx/5xx on filter request
-[CONSOLE] no TypeError or JS errors","Chip not appearing when checkbox toggled; chip removal also removes other filters; product count unchanged; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
+[CONSOLE] no TypeError or JS errors",Chip not appearing when the switch is turned on; chip removal also removes other filters; product count unchanged; console TypeError,"none",tests/Sprint26-03/VCST-4122-reset-filters-button | Synced: VCST-6246 (2026-12-24),"Manual"
 "CAT-016","Filter Chips - Checkbox Control Chips (Purchased before)","Catalog > Filters > Chips","High","BL-CAT-002","ECL-3.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with stock filter; user has purchase history","url={{FRONT_URL}}; email={{USER_EMAIL}}; password={{USER_PASSWORD}}","[NAV] Navigate to any category page on {{FRONT_URL}} as authenticated user
-[ACT] Toggle 'Purchased before' checkbox to ON
+[ACT] At a viewport 1024px or wider turn the 'Purchased before' toolbar switch on
 [WAIT] Wait for chip bar to update
 [ASSERT] Verify chip labeled 'Purchased before' appears
 [ASSERT] Verify product count updates to prior purchases (count >= 0)
 [ACT] Click close button on 'Purchased before' chip
 [WAIT] Wait for results to restore
-[ASSERT] Verify chip removed; filter state syncs with unchecked checkbox","[DOM] Chip appears for 'Purchased before' when toggled
-[STATE] Checkbox reflects chip state (checked = chip present, unchecked = chip absent)
+[ASSERT] Verify chip removed; filter state syncs with the switch being off","[DOM] Chip appears for 'Purchased before' when toggled
+[STATE] The switch reflects chip state (on = chip present, off = chip absent)
 [MATH] Product count reflects filtered set (>= 0)
-[STATE] Removing chip unchecks the checkbox","[NETWORK] no 4xx/5xx on filter request
-[CONSOLE] no TypeError or JS errors","Chip not appearing for authenticated user; chip and checkbox state out of sync; product count unchanged; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
+[STATE] Removing chip turns the switch off","[NETWORK] no 4xx/5xx on filter request
+[CONSOLE] no TypeError or JS errors",Chip not appearing for authenticated user; chip and switch state out of sync; product count unchanged; console TypeError,"none",tests/Sprint26-03/VCST-4122-reset-filters-button | Synced: VCST-6246 (2026-12-24),"Manual"
 "CAT-017","Filter Chips - Checkbox Control Chips (Available at branches)","Catalog > Filters > Chips","High","BL-CAT-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with branch selection enabled","url={{FRONT_URL}}","[NAV] Navigate to any category page with branch filter on {{FRONT_URL}}
 [ACT] Select one or more branches in 'Available at branches'
@@ -121,17 +124,17 @@ Category page with branch selection enabled","url={{FRONT_URL}}","[NAV] Navigate
 Category page with multiple filter types available","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ACT] Apply any available facet filter value (pick any option from the facet panel)
 [WAIT] Wait for chip to appear
-[ACT] Toggle 'Show in stock' checkbox to ON
+[ACT] At a viewport 1024px or wider turn the 'In stock' toolbar switch on
 [WAIT] Wait for second chip to appear
 [ASSERT] Verify both filter chips are present
 [ACT] Click 'Reset filters' button
 [WAIT] Wait for all filters to clear
-[ASSERT] Verify ALL chips removed; all checkboxes unchecked; full product list restored","[DOM] All chips removed from chip bar after reset
-[STATE] All checkboxes unchecked after reset
+[ASSERT] Verify ALL chips removed; all toolbar switches off; full product list restored","[DOM] All chips removed from chip bar after reset
+[STATE] All toolbar switches off after reset
 [STATE] URL cleaned — no filter parameters remain
 [MATH] Full unfiltered product count restored (count >= count with filters applied)
 [DOM] 'Reset filters' button disappears when no filters active","[NETWORK] no 4xx/5xx on reset request
-[CONSOLE] no TypeError or JS errors","Any chip remaining after reset; any checkbox still checked after reset; URL still has filter params; product count not fully restored; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
+[CONSOLE] no TypeError or JS errors",Any chip remaining after reset; any toolbar switch still on after reset; URL still has filter params; product count not fully restored; console TypeError,"none",tests/Sprint26-03/VCST-4122-reset-filters-button | Synced: VCST-6246 (2026-12-24),"Manual"
 "CAT-019","Reset Filters - Zero Results State","Catalog > Filters > Reset","Critical","BL-CAT-004",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with filters available","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ACT] Apply filters until 0 products are shown (combine conflicting facet values or price ranges that exclude all products)
@@ -414,3 +417,41 @@ Storefront accessible at {{FRONT_URL}}; EN is the active locale; at least one to
 [DOM] No 404 or 'page not found' error content visible
 [DOM] Language indicator in the header shows 'de' or 'Deutsch' as the active locale","[NETWORK] GET {{FRONT_URL}}/de/<SLUG_BEFORE> returns HTTP 200 (not 404)
 [CONSOLE] no TypeError or JS errors during locale switch and page load",URL after locale switch is {{FRONT_URL}}/de/stinations instead of {{FRONT_URL}}/de/destinations (slug truncated); 404 on the DE-locale category URL; SLUG_AFTER shorter than SLUG_BEFORE; console TypeError on locale switch; Preferences menu (header pill) > Language group does not include DE option,Switch locale back to EN (click Preferences menu (header pill) > Language group → select English),VCST-5144 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Draft"
+CAT-098,Vertical filters - at 900px a Filters drawer applies Show in stock; at 1024px the sidebar and toolbar switches replace it,Catalog > Listing Toolbar > Breakpoints,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 900x900, then 1024x900. A category page with vertical (sidebar) filters and at least one out-of-stock or variations product so that turning the stock filter off changes the result count (live-discover; observed on vcst 2026-12-24: Printers).",url={{FRONT_URL}},"[VIEWPORT] 900x900
+[ASSERT] window.innerWidth=900 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] product grid rendered
+[ASSERT] record the result count, toolbar switches and sidebar
+[ACT] click 'Open filters'
+[WAIT] the filters drawer is open
+[ASSERT] record the 'Show in stock' checkbox
+[ACT] click the 'Show in stock' box to clear it
+[WAIT] the box is unchecked
+[ACT] click 'Apply'
+[WAIT] results reloaded
+[ASSERT] record the result count and the SearchProducts filter
+[VIEWPORT] 1024x900
+[ASSERT] window.innerWidth=1024 (gate)
+[ASSERT] record sidebar, switches and the Filters button
+[ACT] turn the 'In stock' switch on
+[WAIT] results reloaded
+[ASSERT] record the SearchProducts filter and the chips","[COUNT] at 900: 0 toolbar switches, no sidebar, a filters button is shown {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[DOM] at 900 the drawer has a checkbox 'Show in stock' {OBSERVED} (vcst 2026-12-24)
+[REL] after Apply the request filter no longer holds the in-stock term and the result count is the unfiltered one {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[DOM] at 1024: the sidebar and the switches 'In stock' and 'Purchased before' are shown and no filters button {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] turning the 'In stock' switch on restores the in-stock term in the request and the 'Show in stock' chip {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,switches at 900; no way to reach the stock filter below 1024; the drawer checkbox not applied to results; drawer button still shown at 1024,none -- read-only,VCST-6246 | Archetype:PARITY · Technique:BVA | Source: VirtoCommerce/vc-frontend#2800 | Catches: stock filter unreachable or not applied around the 1024 breakpoint | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated
+CAT-099,Price filter heading names the currency and follows the currency switch,Catalog > Filters > Range > Currency,Medium,BL-PRICE-005,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. A category with a price facet; the store offers at least two currencies. A price facet label set by the store keeps its own text: record the case NOT APPLICABLE then.","url={{FRONT_URL}}, currency={{CURRENCY_CODE}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] the sidebar filters are rendered
+[ASSERT] record the price filter heading text
+[ACT] click 'Preferences' in the header
+[WAIT] the preferences panel is open
+[ACT] pick another 'Currency' option
+[WAIT] results reloaded
+[ASSERT] record the price filter heading and the SearchProducts filter
+[ACT] pick the initial currency again","[FORMAT] the heading is 'Price (<current currency code>)' {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] after the switch the code in the heading equals the selected currency and differs from the first one {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] the request filter uses price.<the same code> {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,heading without a currency; heading keeping the old code after the switch; heading reading only the raw field name,Switch the currency back to the initial one,VCST-6246 | Archetype:MONEY · Technique:ST | Source: VirtoCommerce/vc-frontend#2802 | Catches: stale or missing currency in the price filter heading | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated
