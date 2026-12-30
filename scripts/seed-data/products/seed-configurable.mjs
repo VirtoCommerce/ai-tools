@@ -43,8 +43,7 @@
 import "../../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
 import {
   api, auth, assertSafeTarget, ensureVirtualCatalog, ensureFulfillmentCenter,
-  syncEnvAliases, writeEnvAliasOverride, verifyRemoved, enrichProductContent, log, verbose, DRY_RUN, ONLY, TEARDOWN, BACK_URL, STORE_ID, idsParam, loadCsv, buildStoreSeo,
-} from '../../lib/seed-common.mjs';
+  syncEnvAliases, writeEnvAliasOverride, verifyRemoved, enrichProductContent, log, verbose, DRY_RUN, ONLY, TEARDOWN, BACK_URL, STORE_ID, idsParam, loadCsv, buildStoreSeo, deleteListEntries } from '../../lib/seed-common.mjs';
 const argv = process.argv.slice(2);
 
 // Category SEO (pageTitle / slug / meta) sourced from test-data/catalogs/categories.csv, keyed by
@@ -747,7 +746,7 @@ async function teardown() {
       // Extra guard: only delete a product whose name carries the AGENT-TEST seed prefix.
       if (!p.name?.startsWith('AGENT-TEST')) { log(`⚠ skip ${spec.csvId}: "${p.name}" lacks AGENT-TEST prefix — not a seed product`); }
       else {
-        await api('POST', '/api/catalog/listentries/delete', { objectIds: [p.id], objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] }).catch(e => log(`⚠ delete: ${e.message.slice(0, 120)}`));
+        await deleteListEntries([p.id], 'CatalogProduct', { expectStatus: [200, 204, 404], via: api }).catch(e => log(`⚠ delete: ${e.message.slice(0, 120)}`));
         log(`✗ deleted parent ${spec.csvId} (${p.id}) — ${WITH_OPTIONS ? 'option products next' : 'child options + catalog preserved (partial teardown)'}`);
       }
     } else log(`– ${spec.csvId} not found`);
@@ -756,7 +755,7 @@ async function teardown() {
       // `<spec.code>-…` (catches options renamed out of the spec too) and whose name carries the
       // AGENT-TEST prefix. Siblings of other specs and the catalog stay.
       const kids = await findOptionProducts(spec.code);
-      if (kids.length && !DRY_RUN) await api('POST', '/api/catalog/listentries/delete', { objectIds: kids.map(k => k.id), objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] }).catch(e => log(`⚠ delete options: ${e.message.slice(0, 120)}`));
+      if (kids.length && !DRY_RUN) await deleteListEntries(kids.map(k => k.id), 'CatalogProduct', { expectStatus: [200, 204, 404], via: api }).catch(e => log(`⚠ delete options: ${e.message.slice(0, 120)}`));
       log(`✗ ${DRY_RUN ? 'would delete' : 'deleted'} ${kids.length} option product(s) of ${spec.csvId}`);
     }
   } else {

@@ -109,24 +109,37 @@
 [ACT] Fill 'Confirm Password': 'DifferentPass1!'
 [ACT] Click 'Create Account'","[DOM] Error message: 'Passwords do not match' or equivalent
 [STATE] Form does not submit with mismatched passwords","[CONSOLE] no TypeError or JS errors","Form submits with mismatched passwords; no mismatch error shown; console TypeError","none","regression-qa-theme-26.csv","Automated"
-"AUTH-012","Validation - Password Policy","Registration > Validation","Medium","BL-AUTH-001","","Registration form open","url={{FRONT_URL}}/sign-up","[NAV] Navigate to {{FRONT_URL}}/sign-up
-[ACT] Select 'Personal' account type
-[ACT] Fill 'Password': '123'
-[ACT] Click 'Create Account'
-[ASSERT] Weak password rejected with policy error
-[ACT] Fill 'Password': 'alllowercase1!'
-[ACT] Click 'Create Account'
-[ASSERT] Missing uppercase rejected
-[ACT] Fill 'Password': 'NoNumber!'
-[ACT] Click 'Create Account'
-[ASSERT] Missing number rejected
-[ACT] Fill 'Password': 'ValidPass1!'
-[ACT] Fill 'Confirm Password': 'ValidPass1!'
-[ASSERT] Strong password accepted without policy error","[DOM] Weak password '123' triggers policy error message
-[DOM] Password missing uppercase triggers error
-[DOM] Password missing number triggers error
-[DOM] 'ValidPass1!' accepted without policy errors
-[DOM] Policy requirements listed clearly in UI","[CONSOLE] no TypeError or JS errors","Weak passwords accepted; no policy feedback shown; console TypeError","none","regression-qa-theme-26.csv","Automated"
+"AUTH-012","Validation - Password Policy","Registration > Validation","Medium","BL-AUTH-001","",Registration page open,"url={{FRONT_URL}}/sign-up","[NAV] Navigate to {{FRONT_URL}}/sign-up
+[WAIT] the 'Registration' page is shown
+[ACT] Select 'Personal account'
+[ACT] Fill every required field except the passwords with valid data
+[WAIT] the fields hold their values: a unique AGENT-TEST- email, a first and last name of letters only
+[REST-OP policy]
+POST {{BACK_URL}}/graphql
+Content-Type: application/json
+Body: {""query"": ""{ store(storeId: \""{{STORE_ID}}\"") { settings { passwordRequirements { requiredLength requiredUniqueChars requireDigit requireLowercase requireUppercase requireNonAlphanumeric } } } }""}
+[REST-EXEC policy]
+[CAPTURE] POLICY = the store's passwordRequirements; LISTED = the password requirements the page lists (minimum length, minimum unique characters, required character kinds)
+[ASSERT] LISTED names every rule POLICY turns on, with the same numbers
+[ASSERT] POLICY is not weaker than the documented minimum: 8 characters, a digit, a lowercase letter, an uppercase letter and a special character. A stand whose own configuration sets a weaker policy (vcptcore-qa: 3 characters, 2 unique) is recorded as ENV_CONFIG in the notes; on any other stand a weaker policy is a FAIL
+[ACT] Fill 'Password' with a value that breaks one listed rule (for example one character shorter than the listed minimum)
+[ACT] Fill 'Confirm password' with the same value
+[WAIT] both fields hold the value
+[ACT] Click 'Sign up'
+[WAIT] the refusal is shown
+[ASSERT] It is refused with the message of the rule it breaks
+[ACT] For each other listed rule, repeat from filling the password fields with a value that breaks that rule (only that rule where possible)
+[WAIT] the refusal is shown
+[ACT] Fill 'Password' with a value that meets every listed rule
+[ACT] Fill 'Confirm password' with the same value
+[WAIT] both fields hold the value
+[ACT] Click 'Sign up'
+[WAIT] the 'Registration completed' page is shown
+[ASSERT] The registration is accepted","[DATA] POLICY requires at least 8 characters, a digit, a lowercase letter, an uppercase letter and a special character; on a stand configured weaker on purpose this is recorded as ENV_CONFIG, not as a pass of the policy {OBSERVED} (vcst-qa 8 characters and all four kinds, vcptcore-qa 3 characters and 2 unique; store.settings.passwordRequirements, 2026-12-28)
+[DOM] LISTED equals POLICY: no rule is missing and no number differs
+[DOM] The 'Sign up' form lists the password requirements by the 'Password' field
+[DOM] Each password that breaks a listed rule is refused with that rule's message, and no account is created
+[DOM] Submitting a password that meets every listed rule shows 'Registration completed'","[CONSOLE] no TypeError or JS errors",The page lists fewer rules than the store's policy; the policy is weaker than the documented minimum on a stand not configured so; No password requirements listed; a password that breaks a listed rule is accepted or refused without a message; a password that meets every listed rule is refused; console TypeError,"Delete the registered account: GET {{BACK_URL}}/api/platform/security/users/{the AGENT-TEST email} to read id and memberId, DELETE {{BACK_URL}}/api/platform/security/users?names={userName}, DELETE {{BACK_URL}}/api/members?ids={memberId}. Do the same for any account a refused password created",regression-qa-theme-26.csv | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-c (2026-12-28),"Automated"
 "AUTH-013","Email Verification - Without","Registration > Email","Medium","BL-AUTH-001","ECL-6.1","Email verification disabled in admin; test email available
 The store setting Stores.EmailVerificationEnabled=false on the store under test (a store-setting change). On vcst B2B-store it is true (Required=false), so on vcst this case is BLOCKED (condition not met) until the setting is changed (KB-AC4B6E46)","url={{FRONT_URL}}/sign-up;email=noverify+{{timestamp}}@example.com;password={{USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-up
 [ACT] Register new account with valid unique email
@@ -497,12 +510,20 @@ Storefront login page accessible; a DEDICATED lockout-test user exists (never us
 [NETWORK] No 5xx errors during any attempt
 [CONSOLE] No TypeError or JS errors","No error shown after failed attempts; 6th attempt with correct password succeeds and user logs in (VCST-5074 regression — lockout not enforced); account existence revealed in lockout message; console TypeError; 500 on any attempt","[SETUP] Create AGENT-TEST-lockout-sf@test.virtocommerce.com via admin if not exists
 [TEARDOWN] Unlock account via POST {{BACK_URL}}/api/platform/security/users/<id>/unlock with admin Bearer token; delete AGENT-TEST- user","VCST-5074, VCST-5149 | Behavior:auth.lockout.temporary | DataProfile:profile.auth.lockout-temporary | Promoted: REG-2026-11-26-0300-W1 (2026-11-26)",Automated
-"AUTH-028","Login on Behalf — Org Maintainer Clicks 'Login on behalf' at /company/members — Confirmation Modal Then Impersonate Flow","Login > Impersonation > Org Maintainer Entry Point","High","BL-AUTH-005, BL-AUTH-006","ECL-14.1","[PRE:CLEAR_SESSION]
-[PRE:SIGNIN_AS:SUPPORT_AGENT]
-Org Maintainer (operator) is logged in. Their assigned role includes StorefrontPermissions.CanImpersonate (platform:security:loginOnBehalf — configured in Admin SPA > Security > Roles). The target (ACME_BUYER2) is a member of the operator's OWN organization (ORG-001, same as SUPPORT_AGENT), has a security account and is active in the member list — /company/members is the operator's own organization's roster (KB-02238DE5), so a member of another organization is never on it. PR #2280 inserts a confirmation modal between clicking 'Login on behalf' and navigating to /account/impersonate/{userId}. State: authenticated as Org Maintainer → confirmation modal → OK → silent impersonation.","front_url={{FRONT_URL}}, operator_email=@td(SUPPORT_AGENT.email), target_user_id=@td(ACME_BUYER2.platform_id), target_name=@td(ACME_BUYER2.name)","[WAIT] Authenticated session established by [PRE:SIGNIN_AS] (operator identity visible in header)
+"AUTH-028",Login on Behalf — Operator With an Organization Login on behalf Role Clicks 'Login on behalf' at /company/members — Confirmation Modal Then Impersonate Flow,Login > Impersonation > Company Members Entry Point,"High","BL-AUTH-005, BL-AUTH-006","ECL-14.1","[PRE:CLEAR_SESSION]
+[SETUP] TEST_ENV=<env> node scripts/seed-data/auth/lob-org-fixtures.mjs create --users op,tA
+The script creates its own disposable data and prints a handle H. op = the operator: a Customer holding no Org Maintainer role, whose Login on behalf comes from the script's own role (H.roles.ORG) on its membership in organization A (platform:security:loginOnBehalf, scope OrganizationScope). tA = an active member of A. A non-zero exit = BLOCKED with the script output, never FAIL. The stand needs VirtoCommerce.Customer with vc-module-customer#337 and a theme with vc-frontend#2830, else BLOCKED for the build. The script also appends its role name to the global Customer.MembershipRolesWhitelist for the duration of the run (shared by every store on the stand); teardown removes only that entry.
+The operator role needs a scope on the Login on behalf permission. /company/members is the operator's own organization's roster (KB-02238DE5). PR #2280 inserts a confirmation modal between clicking 'Login on behalf' and navigating to /account/impersonate/{userId}. State: authenticated as the operator → confirmation modal → OK → silent impersonation.",front_url={{FRONT_URL}}; password=env DEFAULT_TEST_PASSWORD; accounts=created by the case,"[SETUP] create the data as written in Preconditions
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown, click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form is shown
+[ACT] Fill 'Email': H.users.op.userName
+[ACT] Fill 'Password': type the password NAME DEFAULT_TEST_PASSWORD_<ENV> (TEST_ENV in upper case)
+[ACT] Click 'Sign In'
+[WAIT] the account button (data-test-id=""account-button"") is in the header
 [NAV] {{FRONT_URL}}/company/members
 [WAIT] Company members table visible
-[ACT] Locate the row for @td(ACME_BUYER2.name)
+[ACT] Locate the row by its email H.users.tA.userName
 [ACT] Click the row-level actions button (three-dot menu) on that member's row
 [WAIT] Actions dropdown opens
 [ASSERT] 'Login on behalf' option is visible in the dropdown (operator has CanImpersonate AND target has a security account — PR #2280 members-dropdown-menu.vue gate)
@@ -512,16 +533,19 @@ Org Maintainer (operator) is logged in. Their assigned role includes StorefrontP
 [ASSERT] 'OK' button visible in modal
 [ASSERT] 'Cancel' button visible in modal
 [ACT] Click 'OK' button
-[WAIT] Navigation to {{FRONT_URL}}/account/impersonate/@td(ACME_BUYER2.platform_id)
+[WAIT] Navigation to {{FRONT_URL}}/account/impersonate/{H.users.tA.id}
 [WAIT] Silent flow triggers (operator has CanImpersonate) — VcLoaderOverlay displayed then redirect
-[WAIT] Impersonation completes — banner visible on resulting page","[DOM] 'Login on behalf' option visible in /company/members row actions dropdown when operator has CanImpersonate and target has security account (PR #2280 gate)
+[WAIT] Impersonation completes and the account button is in the header
+[ACT] Click the account button (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ASSERT] the account menu names H.users.tA.fullName and offers 'Back to <H.users.op.fullName>' (data-test-id=""back-to-operator-row"")","[DOM] 'Login on behalf' option visible in /company/members row actions dropdown when operator has CanImpersonate and target has security account (PR #2280 gate)
 [DOM] Confirmation modal visible after clicking 'Login on behalf': contains 'You are logging in on behalf of {target email/name}' + 'The session will be audited.' text
 [DOM] Confirmation modal has 'OK' and 'Cancel' buttons (KB-3DCCDC7A)
 [STATE] After clicking 'OK': navigation to /account/impersonate/{userId}
 [STATE] Silent flow fires (operator has CanImpersonate) — ImpersonateForm NOT rendered; VcLoaderOverlay briefly shown
-[STATE] After silent flow: impersonation banner visible; header shows operator name + 'logged in as' + target name","[API] POST /connect/token with grant_type=impersonate returns HTTP 200 after OK
+[STATE] After the silent flow the session is shown by the account menu: it names the target (H.users.tA.fullName) and offers 'Back to <H.users.op.fullName>'; the desktop header has no 'logged in as' line (vc-frontend#2701)","[API] POST /connect/token with grant_type=impersonate returns HTTP 200 after OK
 [NETWORK] No /connect/token call issued if Cancel is clicked (modal dismissed without side effects)
-[CONSOLE] No JS errors during modal open, OK click, or silent flow","'Login on behalf' absent from dropdown (CanImpersonate not recognized); confirmation modal not shown after clicking 'Login on behalf' (no gating modal = PR #2280 regression); 'OK' or 'Cancel' buttons absent from modal; OK does not navigate to /account/impersonate/{userId}; silent flow not triggered (form rendered instead); impersonation banner absent after flow completes; console TypeError","Stop impersonation via 'Revert back to own account' in header; [PRE:CLEAR_SESSION]","VCST-4906, VCST-4905, VCST-4725, BL-AUTH-005, BL-AUTH-006, ECL-14.1; Added VCST-4906 / PR #2280 (2026-05-14) — covers confirmation modal step introduced by members.vue +44/-6 change; positive counterpart to IMP-015 (absence case); Data fix 2026-10-20 (VCST-6042): target moved from IMPERSONATE_TARGET (USR-007, ORG-002 — not on SUPPORT_AGENT's ORG-001 roster) to ACME_BUYER2 (USR-004, ORG-001), the 'or any active member' fallback removed so the case cannot pass on an improvised target, and the duplicate manual sign-in after [PRE:SIGNIN_AS] dropped; assertions unchanged | Behavior:auth.impersonate | Promoted: REG-2026-11-26-0300-W1 (2026-11-26)",Automated
+[CONSOLE] No JS errors during modal open, OK click, or silent flow",'Login on behalf' absent from dropdown (CanImpersonate not recognized); confirmation modal not shown after clicking 'Login on behalf' (no gating modal = PR #2280 regression); 'OK' or 'Cancel' buttons absent from modal; OK does not navigate to /account/impersonate/{userId}; silent flow not triggered (form rendered instead); after the flow the account menu does not name the target or does not offer 'Back to' the operator; console TypeError,Return with 'Back to <operator full name>' in the account menu; [PRE:CLEAR_SESSION]; TEST_ENV=<env> node scripts/seed-data/auth/lob-org-fixtures.mjs teardown --run H.run (run it also when the case fails or is blocked),"VCST-4906, VCST-4905, VCST-4725, BL-AUTH-005, BL-AUTH-006, ECL-14.1; Added VCST-4906 / PR #2280 (2026-05-14) — covers confirmation modal step introduced by members.vue +44/-6 change; positive counterpart to IMP-015 (absence case); Data fix 2026-10-20 (VCST-6042): target moved from IMPERSONATE_TARGET (USR-007, ORG-002 — not on SUPPORT_AGENT's ORG-001 roster) to ACME_BUYER2 (USR-004, ORG-001), the 'or any active member' fallback removed so the case cannot pass on an improvised target, and the duplicate manual sign-in after [PRE:SIGNIN_AS] dropped; assertions unchanged | Behavior:auth.impersonate | Promoted: REG-2026-11-26-0300-W1 (2026-11-26) | Synced: REG-2026-12-28-1235 (2026-12-28) | Synced: REG-2026-12-28-2100-6608-c (2026-12-28) | Synced: REG-2026-12-28-2300-6608-j (2026-12-28)",Automated
 "AUTH-071","Login — Temporary Lockout Detailed Message on Storefront (PasswordLogin DetailedErrors=true)","Login > Security > Lockout","Medium","BL-AUTH-003; BL-AUTH-004","ECL-3.1","[PRE:CLEAR_SESSION]
 Storefront login page accessible; PasswordLogin__DetailedErrors=true and IdentityOptions__Lockout__MaxFailedAccessAttempts=5 configured (vc-deploy-dev infra/environments.yml @ vcst-qa)
 A DEDICATED AGENT-TEST lockout-test user exists (never use agent pool slot accounts)","front_url={{FRONT_URL}}; back_url={{BACK_URL}}; lockout_user_email=AGENT-TEST-lockout-msg@test.virtocommerce.com; lockout_user_password=ValidLockPw1!","[NAV] {{FRONT_URL}}/sign-in

@@ -34,8 +34,7 @@ import {
   assertSafeTarget, auth, api, log, verbose,
   DRY_RUN, TEARDOWN, VERBOSE, BACK_URL, STORE_ID,
   ensureVirtualCatalog, ensureFulfillmentCenter, ensureCurrencies, buildStoreSeo,
-  syncEnvAliases, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  syncEnvAliases, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   PRODUCTS, PROPERTY, CATEGORY_NAME, CATEGORY_CODE, CATEGORY_URL, SEED_CATALOG_NAME, SEED_PREFIX,
   CURRENCY, PRICE_LIST_NAME, SUB_RANGE, NUMERIC_PROBE, CSV_FILE_KEY,
@@ -251,7 +250,7 @@ async function teardown() {
 
   if (victims.length && !DRY_RUN) {
     // MUST be objectIds — an empty ObjectIds wipes EVERY authorized product.
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: victims.map((v) => v.id), objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] });
+    await deleteListEntries(victims.map((v) => v.id), 'CatalogProduct', { expectStatus: [200, 204, 404], via: api });
   }
   log(`${DRY_RUN ? '[DRY] would delete' : '✗ deleted'} ${victims.length} product(s)`);
 
@@ -261,7 +260,7 @@ async function teardown() {
     if (prop) log(`${DRY_RUN ? '[DRY] would delete' : '✗ deleted'} property ${PROPERTY.name} (${prop.id})`);
     if (!DRY_RUN) {
       await api('POST', '/api/catalog/listentrylinks/delete', [{ listEntryId: categoryId, listEntryType: 'category', catalogId: VIRTUAL_CATALOG_ID }], { expectStatus: [200, 204, 404] }).catch(() => {});
-      await api('POST', '/api/catalog/listentries/delete', { objectIds: [categoryId], objectType: 'Category' }, { expectStatus: [200, 204, 404] });
+      await deleteListEntries([categoryId], 'Category', { expectStatus: [200, 204, 404], via: api });
     }
     log(`${DRY_RUN ? '[DRY] would remove' : '✗ removed'} category ${CATEGORY_NAME} (${categoryId})`);
   }

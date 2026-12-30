@@ -73,8 +73,7 @@ import {
   STORE_ID, DRY_RUN, TEARDOWN, ONLY, ROOT, BACK_URL, ADMIN, ADMIN_PASSWORD,
   log, verbose, assertSafeTarget, auth, api, idsParam,
   uploadAsset, assetUrlOk, buildStoreSeo,
-  writeEnvAliasOverride, verifyRemoved, discoverCatalogProducts, loadAliases,
-} from '../../lib/seed-common.mjs';
+  writeEnvAliasOverride, verifyRemoved, discoverCatalogProducts, loadAliases, deleteListEntries } from '../../lib/seed-common.mjs';
 import { roleByKey, resolveRole } from '../../lib/user-roles.mjs';
 import {
   MISSIONS, MISSION_BY_ALIAS, STORE_SETTING, PERSKU_PRODUCTS, TARGETING,
@@ -1486,7 +1485,7 @@ async function deleteZeroStockProduct() {
     if (!hits.length) { log(`ℹ no ${spec.sku} product to delete`); continue; }
     // MUST be `objectIds`: an empty ObjectIds on this endpoint wipes EVERY list entry (see the same
     // warning in seed-standard-products.mjs), so the guard is the non-empty check above.
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: hits.map((h) => h.id), objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries(hits.map((h) => h.id), 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`⚠ ${spec.sku} delete: ${String(e.message).slice(0, 120)}`));
     const residue = await verifyRemoved(find);
     if (residue > 0) throw new Error(`teardown left ${residue} ${spec.sku} product(s) behind`);

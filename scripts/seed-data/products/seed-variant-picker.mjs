@@ -24,8 +24,7 @@ import {
   ROOT, DRY_RUN, VERBOSE, TEARDOWN, BACK_URL, STORE_ID,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, storeMainFulfillmentCenter, buildStoreSeo,
-  writeEnvAliasOverride, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  writeEnvAliasOverride, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   FIXTURE_FILE, SEED_PREFIX, LAYOUT,
   loadFixture, validateFixtureShape, unavailablePairs, leafCategory, buildMasterBody, buildVariationBody, buildVariationPropertyDef,
@@ -235,7 +234,7 @@ async function teardown() {
     found.push(p.id);
   }
   if (found.length && !DRY_RUN) {
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: found, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] });
+    await deleteListEntries(found, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api });
     // Event-based indexation may be off: purge the deleted documents or they linger in search.
     await api('POST', '/api/search/indexes/index', [{ documentType: 'Product', documentIds: found, rebuild: false }], { expectStatus: [200, 204] }).catch(() => {});
   }

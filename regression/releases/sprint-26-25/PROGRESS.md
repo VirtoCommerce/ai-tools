@@ -4,30 +4,30 @@
 
 Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: sprint-26-24 · Env: vcst · 3.1120.0 · 2.66.0-alpha.2764 · Re-pinned 2026-12-23 to the build vc-deploy-dev#7370 deploys (Platform 3.1119.0 -> 3.1120.0 for VCST-5508, theme alpha.2763 -> alpha.2764 for VCST-7415); waves run after it lands, and the first W0 run (REG-2026-12-23-1836-W0, on 3.1119.0 / alpha.2763) is repeated. The stand runs on a database restored 2026-12-23 (vc-deploy-dev#7369) after the 2026-12-21 catalog deletion; Product and Category indexes rebuilt the same day
 
-**Executed 1459 · PASS 733 · FAIL 188 · BLOCKED 81** · ledger 275 rows
+**Executed 1487 · PASS 787 · FAIL 192 · BLOCKED 51** · ledger 249 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | W0 | Smoke gate | Elena Kutasina | DONE | 34 | 34 | 27 | 2 | 0 | 0 | 2 | REG-2026-12-23-1939-W0 |
 | WS | AI Factory stories — full testing (Orders area, configurator, focus zone) | Elena Kutasina | TRIAGED | 231 | 231 | 129 | 29 | 5 | 0 | 35 | REG-2026-12-24-0543-WS |
-| W1 | Security, sign-in & passkeys | Elena Kutasina | TRIAGED | 195 | 195 | 136 | 17 | 17 | 0 | 35 | REG-2026-12-23-2311-W1 |
-| W2 | Cart, checkout & pricing | Elena Kutasina | TRIAGED | 233 | 233 | 141 | 30 | 16 | 0 | 47 | REG-2026-12-23-2133-W2 |
-| W3 | Catalog, search & product page | Elena Kutasina | TRIAGED | 157 | 157 | 85 | 19 | 15 | 0 | 35 | REG-2026-12-24-0143-W3 |
+| W1 | Security, sign-in & passkeys | Elena Kutasina | TRIAGED | 195 | 195 | 137 | 19 | 14 | 0 | 34 | REG-2026-12-23-2311-W1 REG-2026-12-24-2216-WX |
+| W2 | Cart, checkout & pricing | Elena Kutasina | TRIAGED | 233 | 233 | 152 | 30 | 5 | 0 | 36 | REG-2026-12-23-2133-W2 REG-2026-12-24-2216-WX |
+| W3 | Catalog, search & product page | Elena Kutasina | TRIAGED | 157 | 157 | 96 | 19 | 4 | 0 | 24 | REG-2026-12-24-0143-W3 REG-2026-12-24-2216-WX |
 | W4 | Configurable products regression | Elena Kutasina | TRIAGED | 241 | 241 | 38 | 30 | 2 | 0 | 33 | REG-2026-12-24-0258-W4 |
 | W5 | Company, members & lists | Elena Kutasina | TRIAGED | 152 | 152 | 95 | 36 | 6 | 0 | 43 | REG-2026-12-24-0408-W5 |
-| W6 | Shell, UI kit, a11y & i18n — Bridge soft look | Elena Kutasina | TRIAGED | 216 | 216 | 82 | 25 | 20 | 0 | 45 | REG-2026-12-24-0043-W6 |
-| WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W6 | Shell, UI kit, a11y & i18n — Bridge soft look | Elena Kutasina | TRIAGED | 216 | 216 | 94 | 25 | 8 | 0 | 33 | REG-2026-12-24-0043-W6 REG-2026-12-24-2216-WX |
+| WX | Exclusive window — MFA setting + env-wide cases | Elena Kutasina | TRIAGED | 28 | 28 | 19 | 2 | 7 | 0 | 9 | REG-2026-12-24-2359-WX111 |
 
 ## Triage verdicts
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 19 |
+| REAL_BUG | 22 |
 | BY_DESIGN | 7 |
-| TEST_DEFECT | 65 |
-| DATA | 12 |
+| TEST_DEFECT | 70 |
+| DATA | 15 |
 | ENV_CONFIG | 71 |
-| NOT_TESTABLE | 59 |
+| NOT_TESTABLE | 22 |
 | DUPLICATE | 20 |
 | PENDING_DECISION | 22 |
 
@@ -39,8 +39,9 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 | WS | ORD-075 | Filters popover keeps typed but unapplied dates after closing | no |  |
 | WS | ORD-081 | Applied date filter is lost after opening an order and going Back | unknown | (search Jira first) |
 | WS | ORD-102 | One focus ring per date segment (pass); ring colour about 1.8:1 on white, below 3:1 | no |  |
+| W1 | AUTH-015 | Unverified user on a store with EmailVerificationRequired=true + Enabled=true: /connect/token 400 user_is_locked_out and /sign-in shows the… | no |  |
+| W1 | AUTH-019 | Same symptom as AUTH-015 | no |  |
 | W1 | IMP-049 | Impersonating a locked target: grant 400 user_is_temporary_locked_out (correct), but the storefront shows the generic server-is-experiencin… | unknown |  |
-| W1 | OBS-AUTH-080 | On /account/profile the Last name field and the disabled Email field show the placeholder Enter your first name | unknown |  |
 | W2 | CPN-062 | A coupon stored in lowercase (agenttestlc062) is shown as AGENTTESTLC062 on /account/coupons and the copy button copies the uppercased code | no |  |
 | W2 | CPN-015 | superA is shown and copied as SUPERA | no | same defect as CPN-062, file once |
 | W2 | OBS-CHK-008 | Checkout New-address form accepts a last name that order address validation then rejects (ApolloError: 'Last Name' contains invalid charact… | unknown |  |
@@ -50,6 +51,7 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 | W5 | B2C-ORG-078 | A pick made after an admin membership lock is not surfaced as an error the way the case expects | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
 | W6 | A11Y-SORT-003 | Non-sortable address-table headers (Recipient name, Phone, Email, Active) carry aria-sort="none"; the case expects no aria-sort | unknown | (or reopen VCST-6606 — check its fix PR is in 2.66.0-alpha.2764) |
 | W6 | FWL-046 | Focus outline rgb(68,125,156) is 2.97:1 on the dark Coffee footer (case asks ≥ 3:1); 4.51:1 on the white header | unknown |  |
+| WX | MFASF-003 | After Resend the storefront countdown starts at "Resend code in 31 s" while the API answers resendSecondsRemaining=30 | unknown |  |
 
 ## Decisions pending
 
